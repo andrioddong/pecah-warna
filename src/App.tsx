@@ -237,7 +237,6 @@ export function App() {
             auth={auth}
             onSelectDesign={handleSelectDesign}
             onOpenUpload={() => setShowUploadModal(true)}
-            onOpenAdmin={() => setShowAdminModal(true)}
             onDeleteDesign={handleDelete}
             onResetSamples={handleResetSamples}
           />

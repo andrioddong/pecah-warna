@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Lock,
   Plus,
   RotateCcw,
   Search,
@@ -17,7 +16,6 @@ interface GalleryViewProps {
   auth: AuthSessionState;
   onSelectDesign: (design: DesignRecord) => void;
   onOpenUpload: () => void;
-  onOpenAdmin: () => void;
   onDeleteDesign: (design: DesignRecord) => Promise<void>;
   onResetSamples: () => Promise<void>;
 }
@@ -28,7 +26,6 @@ export function GalleryView({
   auth,
   onSelectDesign,
   onOpenUpload,
-  onOpenAdmin,
   onDeleteDesign,
   onResetSamples,
 }: GalleryViewProps) {
@@ -64,29 +61,17 @@ export function GalleryView({
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {auth.isAdmin ? (
-            <button
-              id="gallery-upload-btn"
-              type="button"
-              className="btn btn-primary btn-lg"
-              onClick={onOpenUpload}
-            >
-              <Upload size={16} />
-              Upload SVG Trace
-            </button>
-          ) : (
-            <button
-              id="gallery-admin-login-btn"
-              type="button"
-              className="btn btn-secondary"
-              onClick={onOpenAdmin}
-            >
-              <Lock size={15} />
-              Masuk Admin untuk Upload
-            </button>
-          )}
-        </div>
+        {auth.isAdmin && (
+          <button
+            id="gallery-upload-btn"
+            type="button"
+            className="btn btn-primary btn-lg"
+            onClick={onOpenUpload}
+          >
+            <Upload size={16} />
+            Upload SVG Trace
+          </button>
+        )}
       </div>
 
       {auth.mode === 'demo' && auth.isAdmin && (
@@ -136,7 +121,9 @@ export function GalleryView({
           <p style={{ margin: '0 auto 16px', maxWidth: 380 }}>
             {query
               ? 'Coba kata kunci pencarian lain.'
-              : 'Upload file SVG hasil trace pertama Anda melalui tombol Upload SVG.'}
+              : auth.isAdmin
+                ? 'Upload file SVG hasil trace pertama Anda melalui tombol Upload SVG.'
+                : 'Desain SVG akan ditambahkan oleh Admin.'}
           </p>
           {auth.isAdmin && (
             <button type="button" className="btn btn-primary" onClick={onOpenUpload}>
