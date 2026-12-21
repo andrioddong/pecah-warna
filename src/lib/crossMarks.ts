@@ -1,4 +1,10 @@
-import type { CrossConfig, CrossPoint, CrossPreset, CrossShape } from '../types';
+import type {
+  CrossConfig,
+  CrossPairAxis,
+  CrossPoint,
+  CrossPreset,
+  CrossShape,
+} from '../types';
 
 export interface ArtboardBoundsCm {
   minX: number;
@@ -77,6 +83,68 @@ export function inferDirectionForPoint(
   return 'center';
 }
 
+export function getClosestCrossPairAxis(
+  xCm: number,
+  yCm: number,
+  designWidthCm: number,
+  designHeightCm: number
+): CrossPairAxis {
+  const horizontalDistance = Math.min(Math.abs(xCm), Math.abs(designWidthCm - xCm));
+  const verticalDistance = Math.min(Math.abs(yCm), Math.abs(designHeightCm - yCm));
+  return horizontalDistance <= verticalDistance ? 'horizontal' : 'vertical';
+}
+
+export function reflectCrossPoint(
+  point: CrossPoint,
+  axis: CrossPairAxis,
+  designWidthCm: number,
+  designHeightCm: number
+): Pick<CrossPoint, 'xCm' | 'yCm'> {
+  return {
+    xCm:
+      axis === 'horizontal'
+        ? Number((designWidthCm - point.xCm).toFixed(2))
+        : point.xCm,
+    yCm:
+      axis === 'vertical'
+        ? Number((designHeightCm - point.yCm).toFixed(2))
+        : point.yCm,
+  };
+}
+
+export function resizeCrossPairs(
+  points: CrossPoint[],
+  designWidthCm: number,
+  designHeightCm: number
+): CrossPoint[] {
+  const anchors = new Map(
+    points
+      .filter((point) => point.pairId && point.pairAxis && point.pairAnchor)
+      .map((point) => [point.pairId!, point])
+  );
+
+  return points.map((point) => {
+    if (!point.pairId || !point.pairAxis) return point;
+    const anchor = anchors.get(point.pairId);
+    if (!anchor) return point;
+    const reflected = reflectCrossPoint(
+      anchor,
+      point.pairAxis,
+      designWidthCm,
+      designHeightCm
+    );
+    const isAnchor = point.id === anchor.id;
+    const xCm = isAnchor ? point.xCm : reflected.xCm;
+    const yCm = isAnchor ? point.yCm : reflected.yCm;
+    return {
+      ...point,
+      xCm,
+      yCm,
+      direction: inferDirectionForPoint(xCm, yCm, designWidthCm, designHeightCm),
+    };
+  });
+}
+
 export function createDefaultCrossConfig(
   designWidthCm: number,
   designHeightCm: number
@@ -88,6 +156,7 @@ export function createDefaultCrossConfig(
     offsetCm,
     sizeCm: 1.0,
     strokeMm: 0.35,
+    customMode: 'mirror',
     points: buildPresetPoints('four-sides', designWidthCm, designHeightCm, offsetCm),
   };
 }

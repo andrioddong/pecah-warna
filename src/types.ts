@@ -4,6 +4,8 @@ export type CrossShape = 'crosshair' | 'plus' | 'arrow' | 'tmark' | 'target';
 
 export type CrossPreset = 'left-right' | 'top-bottom' | 'four-sides' | 'custom';
 
+export type CrossPairAxis = 'horizontal' | 'vertical';
+
 /**
  * Coordinates in cm relative to the design box's top-left corner (0, 0).
  * Negative values are outside left/top; values > designWidthCm / designHeightCm are outside right/bottom.
@@ -14,6 +16,11 @@ export interface CrossPoint {
   yCm: number;
   /** Orientation hint used by directional marks like 'arrow' or 'tmark'. */
   direction: 'left' | 'right' | 'top' | 'bottom' | 'center';
+  /** Points with the same pairId are reflected across the design centerline. */
+  pairId?: string;
+  pairAxis?: CrossPairAxis;
+  /** The anchor point stays at its absolute coordinate when artwork is resized. */
+  pairAnchor?: boolean;
 }
 
 export interface CrossConfig {
@@ -25,6 +32,8 @@ export interface CrossConfig {
   sizeCm: number;
   /** Stroke thickness of cross mark in mm. */
   strokeMm: number;
+  /** Default interaction mode while placing custom points. */
+  customMode: 'mirror' | 'manual';
   /** Active cross mark coordinates (always in cm relative to design top-left). */
   points: CrossPoint[];
 }

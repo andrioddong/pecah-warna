@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,12 +13,21 @@ import {
   computeArtboardBounds,
   CROSS_PRESET_OPTIONS,
   CROSS_SHAPE_OPTIONS,
+  getClosestCrossPairAxis,
   getCrossStrokeForBg,
   inferDirectionForPoint,
+  reflectCrossPoint,
   renderCrossMarkSvg,
 } from '../lib/crossMarks';
 import { cropSvgToBounds, svgStringToDataUrl } from '../lib/svgProcessor';
-import type { CrossConfig, CrossPoint, CrossPreset, CrossShape, DesignRecord } from '../types';
+import type {
+  CrossConfig,
+  CrossPairAxis,
+  CrossPoint,
+  CrossPreset,
+  CrossShape,
+  DesignRecord,
+} from '../types';
 
 const SHIRT_SWATCHES = ['#FFFFFF', '#171717', '#1E3A5F', '#6D1A22', '#1D3A2A', '#E9DFC9'];
 
@@ -74,7 +83,10 @@ export function ConfigureView({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
+  const [focusedPointId, setFocusedPointId] = useState<string | null>(null);
   const [alignmentGuides, setAlignmentGuides] = useState<{ x?: number; y?: number }>({});
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
+  const draggedPairRef = useRef(false);
 
   const aspectRatio = viewBox.width / viewBox.height;
 
@@ -117,7 +129,12 @@ export function ConfigureView({
 
   const handlePresetChange = (preset: CrossPreset) => {
     if (preset === 'custom') {
-      onChangeCrossConfig({ ...crossConfig, preset: 'custom', points: [] });
+      onChangeCrossConfig({
+        ...crossConfig,
+        preset: 'custom',
+        customMode: 'mirror',
+        points: [],
+      });
       setSelectedPointId(null);
       setAlignmentGuides({});
       return;
@@ -160,7 +177,7 @@ export function ConfigureView({
 
   const alignPointToGuides = (
     pos: { xCm: number; yCm: number },
-    excludeId?: string
+    excludeIds: Set<string> = new Set()
   ) => {
     const thresholdCm = 0.25;
     let nearestX: number | undefined;
@@ -169,7 +186,7 @@ export function ConfigureView({
     let deltaY = thresholdCm;
 
     crossConfig.points.forEach((point) => {
-      if (point.id === excludeId) return;
+      if (excludeIds.has(point.id)) return;
       const xDistance = Math.abs(pos.xCm - point.xCm);
       const yDistance = Math.abs(pos.yCm - point.yCm);
       if (xDistance < deltaX) {
@@ -195,18 +212,7 @@ export function ConfigureView({
     };
   };
 
-  const handleCanvasPointerMove = (e: PointerEvent<SVGSVGElement>) => {
-    if (crossConfig.preset !== 'custom' || draggingId) return;
-    const pos = clientToSvgCm(e.clientX, e.clientY);
-    if (!pos) return;
-    setAlignmentGuides(alignPointToGuides(pos).guides);
-  };
-
-  const handleCanvasPointerDown = (e: PointerEvent<SVGSVGElement>) => {
-    if (crossConfig.preset !== 'custom') return;
-    if ((e.target as Element).closest('[data-cross-point="true"]')) return;
-    const pos = clientToSvgCm(e.clientX, e.clientY);
-    if (!pos) return;
+  const placeCustomPoint = (pos: { xCm: number; yCm: number }) => {
     const aligned = alignPointToGuides(pos);
     const newPt: CrossPoint = {
       id: `custom-${crypto.randomUUID()}`,
@@ -219,133 +225,273 @@ export function ConfigureView({
         designHeightCm
       ),
     };
+    const points = [...crossConfig.points, newPt];
+    if (crossConfig.customMode === 'mirror') {
+      const axis = getClosestCrossPairAxis(
+        aligned.point.xCm,
+        aligned.point.yCm,
+        designWidthCm,
+        designHeightCm
+      );
+      const reflected = reflectCrossPoint(newPt, axis, designWidthCm, designHeightCm);
+      const isOnCenterline =
+        Math.abs(reflected.xCm - newPt.xCm) < 0.01 &&
+        Math.abs(reflected.yCm - newPt.yCm) < 0.01;
+      if (!isOnCenterline) {
+        const pairId = `pair-${crypto.randomUUID()}`;
+        const anchor = { ...newPt, pairId, pairAxis: axis, pairAnchor: true };
+        const partner: CrossPoint = {
+          ...newPt,
+          id: `custom-${crypto.randomUUID()}`,
+          ...reflected,
+          direction: inferDirectionForPoint(
+            reflected.xCm,
+            reflected.yCm,
+            designWidthCm,
+            designHeightCm
+          ),
+          pairId,
+          pairAxis: axis,
+          pairAnchor: false,
+        };
+        points.splice(points.length - 1, 1, anchor, partner);
+        setLiveAnnouncement('Pasangan cross cermin ditambahkan.');
+      } else {
+        setLiveAnnouncement('Cross ditambahkan di garis tengah.');
+      }
+    } else {
+      setLiveAnnouncement('Cross ditambahkan.');
+    }
     setAlignmentGuides(aligned.guides);
     setSelectedPointId(newPt.id);
     onChangeCrossConfig({
       ...crossConfig,
       preset: 'custom',
-      points: [...crossConfig.points, newPt],
+      points,
     });
+  };
+
+  const handleCanvasPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (crossConfig.preset !== 'custom' || draggingId) return;
+    const pos = clientToSvgCm(e.clientX, e.clientY);
+    if (!pos) return;
+    setAlignmentGuides(alignPointToGuides(pos).guides);
+  };
+
+  const handleCanvasPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (crossConfig.preset !== 'custom') return;
+    if ((e.target as Element).closest('[data-cross-point="true"]')) return;
+    const pos = clientToSvgCm(e.clientX, e.clientY);
+    if (!pos) return;
+    placeCustomPoint(pos);
   };
 
   const handlePointPointerDown = (e: PointerEvent<SVGGElement>, ptId: string) => {
     e.stopPropagation();
     setSelectedPointId(ptId);
     setDraggingId(ptId);
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    const point = crossConfig.points.find((item) => item.id === ptId);
+    draggedPairRef.current = Boolean(point?.pairId);
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handlePointPointerMove = (e: PointerEvent<SVGGElement>) => {
     if (!draggingId) return;
     const pos = clientToSvgCm(e.clientX, e.clientY);
     if (!pos) return;
-    const aligned = alignPointToGuides(pos, draggingId);
+    const selected = crossConfig.points.find((point) => point.id === draggingId);
+    const excludedIds = new Set([draggingId]);
+    if (selected?.pairId) {
+      crossConfig.points
+        .filter((point) => point.pairId === selected.pairId)
+        .forEach((point) => excludedIds.add(point.id));
+    }
+    const aligned = alignPointToGuides(pos, excludedIds);
     setAlignmentGuides(aligned.guides);
-    onChangeCrossConfig({
-      ...crossConfig,
-      preset: 'custom',
-      points: crossConfig.points.map((pt) =>
-        pt.id === draggingId
-          ? {
-              ...pt,
-              xCm: aligned.point.xCm,
-              yCm: aligned.point.yCm,
-              direction: inferDirectionForPoint(
-                aligned.point.xCm,
-                aligned.point.yCm,
-                designWidthCm,
-                designHeightCm
-              ),
-            }
-          : pt
-      ),
-    });
+    updatePointPosition(draggingId, aligned.point.xCm, aligned.point.yCm);
   };
 
   const handlePointPointerUp = () => {
+    if (draggingId && draggedPairRef.current) {
+      setLiveAnnouncement('Pasangan cross cermin dipindahkan.');
+    }
     setDraggingId(null);
+    draggedPairRef.current = false;
     setAlignmentGuides({});
   };
 
   const updatePointCoord = (id: string, axis: 'xCm' | 'yCm', value: string) => {
     const num = parseFloat(value);
-    if (!Number.isFinite(num)) return;
+    if (!Number.isFinite(num)) {
+      setLiveAnnouncement('Koordinat tidak valid; nilai sebelumnya dipertahankan.');
+      return;
+    }
     setSelectedPointId(id);
-    onChangeCrossConfig({
-      ...crossConfig,
-      preset: 'custom',
-      points: crossConfig.points.map((pt) => {
-        if (pt.id !== id) return pt;
-        const nextX = axis === 'xCm' ? num : pt.xCm;
-        const nextY = axis === 'yCm' ? num : pt.yCm;
-        return {
-          ...pt,
-          xCm: nextX,
-          yCm: nextY,
-          direction: inferDirectionForPoint(nextX, nextY, designWidthCm, designHeightCm),
-        };
-      }),
-    });
+    const point = crossConfig.points.find((item) => item.id === id);
+    if (!point) return;
+    const nextX = axis === 'xCm' ? num : point.xCm;
+    const nextY = axis === 'yCm' ? num : point.yCm;
+    updatePointPosition(id, nextX, nextY);
+    if (point.pairId) setLiveAnnouncement('Pasangan cross cermin dipindahkan.');
   };
 
   const removePoint = (id: string) => {
+    const point = crossConfig.points.find((item) => item.id === id);
+    const removeIds = new Set([id]);
+    if (crossConfig.customMode === 'mirror' && point?.pairId) {
+      crossConfig.points
+        .filter((item) => item.pairId === point.pairId)
+        .forEach((item) => removeIds.add(item.id));
+    }
     onChangeCrossConfig({
       ...crossConfig,
       preset: 'custom',
-      points: crossConfig.points.filter((pt) => pt.id !== id),
+      points: crossConfig.points.filter((pt) => !removeIds.has(pt.id)),
     });
-    if (selectedPointId === id) setSelectedPointId(null);
+    if (removeIds.has(selectedPointId ?? '')) setSelectedPointId(null);
+    setLiveAnnouncement(removeIds.size > 1 ? 'Pasangan cross dihapus.' : 'Cross dihapus.');
   };
 
-  const mirrorPoint = (id: string, axis: 'horizontal' | 'vertical') => {
+  const updatePointPosition = (id: string, xCm: number, yCm: number) => {
+    if (!Number.isFinite(xCm) || !Number.isFinite(yCm)) return;
+    xCm = Number(xCm.toFixed(2));
+    yCm = Number(yCm.toFixed(2));
     const source = crossConfig.points.find((point) => point.id === id);
     if (!source) return;
+    const points = crossConfig.points.map((point) => {
+      if (point.id !== id && (!source.pairId || point.pairId !== source.pairId)) return point;
+      const isSource = point.id === id;
+      const next = isSource
+        ? { ...point, xCm, yCm }
+        : source.pairAxis
+          ? {
+              ...point,
+              ...reflectCrossPoint(
+                { ...source, xCm, yCm },
+                source.pairAxis,
+                designWidthCm,
+                designHeightCm
+              ),
+            }
+          : point;
+      return {
+        ...next,
+        ...(source.pairId ? { pairAnchor: isSource } : {}),
+        direction: inferDirectionForPoint(
+          next.xCm,
+          next.yCm,
+          designWidthCm,
+          designHeightCm
+        ),
+      };
+    });
+    onChangeCrossConfig({ ...crossConfig, preset: 'custom', points });
+  };
 
-    const mirroredX =
-      axis === 'horizontal' ? Number((designWidthCm - source.xCm).toFixed(2)) : source.xCm;
-    const mirroredY =
-      axis === 'vertical' ? Number((designHeightCm - source.yCm).toFixed(2)) : source.yCm;
-    const existing = crossConfig.points.find(
-      (point) =>
-        point.id !== source.id &&
-        Math.abs(point.xCm - mirroredX) < 0.01 &&
-        Math.abs(point.yCm - mirroredY) < 0.01
-    );
-    if (existing) {
-      setSelectedPointId(existing.id);
+  const getPointSide = (point: CrossPoint) => {
+    const distances = [
+      { side: 'kiri', distance: Math.abs(point.xCm) },
+      { side: 'kanan', distance: Math.abs(designWidthCm - point.xCm) },
+      { side: 'atas', distance: Math.abs(point.yCm) },
+      { side: 'bawah', distance: Math.abs(designHeightCm - point.yCm) },
+    ];
+    return distances.reduce((nearest, current) =>
+      current.distance < nearest.distance ? current : nearest
+    ).side;
+  };
+
+  const handlePointKeyDown = (e: KeyboardEvent<SVGGElement>, id: string) => {
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      removePoint(id);
       return;
     }
-
-    const mirroredPoint: CrossPoint = {
-      id: `custom-${crypto.randomUUID()}`,
-      xCm: mirroredX,
-      yCm: mirroredY,
-      direction: inferDirectionForPoint(mirroredX, mirroredY, designWidthCm, designHeightCm),
+    const increments: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
     };
-    onChangeCrossConfig({
-      ...crossConfig,
-      preset: 'custom',
-      points: [...crossConfig.points, mirroredPoint],
-    });
-    setSelectedPointId(mirroredPoint.id);
+    const movement = increments[e.key];
+    if (!movement) return;
+    e.preventDefault();
+    const point = crossConfig.points.find((item) => item.id === id);
+    if (!point) return;
+    const step = e.shiftKey ? 1 : 0.1;
+    updatePointPosition(
+      id,
+      Number((point.xCm + movement[0] * step).toFixed(2)),
+      Number((point.yCm + movement[1] * step).toFixed(2))
+    );
+    setSelectedPointId(id);
+    setLiveAnnouncement(
+      point.pairId ? 'Pasangan cross cermin dipindahkan.' : 'Cross dipindahkan.'
+    );
+  };
+
+  const changeCustomMode = (mode: CrossConfig['customMode']) => {
+    if (mode === crossConfig.customMode) return;
+    let points = crossConfig.points;
+    if (mode === 'manual') {
+      points = points.map(({ pairId: _pairId, pairAxis: _pairAxis, pairAnchor: _pairAnchor, ...point }) => point);
+    } else {
+      const used = new Set<string>();
+      const links = new Map<string, { pairId: string; axis: CrossPairAxis; anchor: boolean }>();
+      points.forEach((point, index) => {
+        if (point.pairId || used.has(point.id)) return;
+        const axis = getClosestCrossPairAxis(
+          point.xCm,
+          point.yCm,
+          designWidthCm,
+          designHeightCm
+        );
+        const reflected = reflectCrossPoint(point, axis, designWidthCm, designHeightCm);
+        if (
+          Math.abs(point.xCm - reflected.xCm) < 0.01 &&
+          Math.abs(point.yCm - reflected.yCm) < 0.01
+        ) return;
+        const partner = points.find(
+          (candidate, candidateIndex) =>
+            candidateIndex !== index &&
+            !candidate.pairId &&
+            !used.has(candidate.id) &&
+            Math.abs(candidate.xCm - reflected.xCm) < 0.001 &&
+            Math.abs(candidate.yCm - reflected.yCm) < 0.001
+        );
+        if (!partner) return;
+        const pairId = `pair-${crypto.randomUUID()}`;
+        used.add(point.id);
+        used.add(partner.id);
+        links.set(point.id, { pairId, axis, anchor: true });
+        links.set(partner.id, { pairId, axis, anchor: false });
+      });
+      points = points.map((point) => {
+        const link = links.get(point.id);
+        return link
+          ? {
+              ...point,
+              pairId: link.pairId,
+              pairAxis: link.axis,
+              pairAnchor: link.anchor,
+            }
+          : point;
+      });
+    }
+    onChangeCrossConfig({ ...crossConfig, customMode: mode, points });
+    setLiveAnnouncement(mode === 'mirror' ? 'Mode Cermin aktif.' : 'Mode Manual aktif.');
   };
 
   const addCustomCenterPoint = () => {
-    const next: CrossPoint = {
-      id: `custom-${Date.now()}`,
+    placeCustomPoint({
       xCm: Number((designWidthCm + crossConfig.offsetCm).toFixed(2)),
       yCm: Number((designHeightCm / 2).toFixed(2)),
-      direction: 'right',
-    };
-    onChangeCrossConfig({
-      ...crossConfig,
-      preset: 'custom',
-      points: [...crossConfig.points, next],
     });
-    setSelectedPointId(next.id);
   };
 
   const resetToFourSides = () => {
+    setSelectedPointId(null);
+    setAlignmentGuides({});
+    setLiveAnnouncement('Posisi cross direset ke 4 sisi.');
     onChangeCrossConfig({
       ...crossConfig,
       preset: 'four-sides',
@@ -524,9 +670,35 @@ export function ConfigureView({
               </div>
             ) : (
               <div className="custom-hint-box">
-                <strong>Mode Custom aktif:</strong> Klik area kanvas untuk menambah tanda cross
-                baru, atau <strong>geser (drag)</strong> tanda cross langsung ke posisi yang
-                diinginkan. Garis bantu akan muncul saat posisi sejajar dengan cross lain.
+                <strong>Mode Custom aktif:</strong>{' '}
+                {crossConfig.points.length === 0
+                  ? 'Klik kanvas untuk menempatkan cross.'
+                  : crossConfig.customMode === 'mirror'
+                    ? 'Klik atau geser satu cross; pasangannya mengikuti secara cermin.'
+                    : 'Klik atau geser cross untuk mengatur setiap titik secara mandiri.'}{' '}
+                Garis bantu muncul saat posisi sejajar dengan cross lain.
+                <div
+                  role="group"
+                  aria-label="Mode penempatan cross"
+                  style={{ display: 'flex', gap: 6, marginTop: 8 }}
+                >
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${crossConfig.customMode === 'mirror' ? 'btn-primary' : 'btn-secondary'}`}
+                    aria-pressed={crossConfig.customMode === 'mirror'}
+                    onClick={() => changeCustomMode('mirror')}
+                  >
+                    Cermin
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${crossConfig.customMode === 'manual' ? 'btn-primary' : 'btn-secondary'}`}
+                    aria-pressed={crossConfig.customMode === 'manual'}
+                    onClick={() => changeCustomMode('manual')}
+                  >
+                    Manual
+                  </button>
+                </div>
                 <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                   <button
                     type="button"
@@ -534,7 +706,7 @@ export function ConfigureView({
                     onClick={addCustomCenterPoint}
                   >
                     <Plus size={12} />
-                    Tambah Titik
+                    {crossConfig.customMode === 'mirror' ? 'Tambah Pasangan' : 'Tambah Titik'}
                   </button>
                   <button
                     type="button"
@@ -545,24 +717,7 @@ export function ConfigureView({
                     Reset
                   </button>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={!selectedPointId}
-                    onClick={() => selectedPointId && mirrorPoint(selectedPointId, 'horizontal')}
-                  >
-                    Cermin kiri-kanan
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={!selectedPointId}
-                    onClick={() => selectedPointId && mirrorPoint(selectedPointId, 'vertical')}
-                  >
-                    Cermin atas-bawah
-                  </button>
-                </div>
+                <span className="sr-only" aria-live="polite">{liveAnnouncement}</span>
               </div>
             )}
 
@@ -612,7 +767,7 @@ export function ConfigureView({
                     <input
                       type="number"
                       step="0.1"
-                      aria-label={`X titik ${idx + 1}`}
+                      aria-label={`X titik ${idx + 1}, ${getPointSide(pt)}, ${pt.xCm.toFixed(2)} cm`}
                       value={pt.xCm}
                       onFocus={() => setSelectedPointId(pt.id)}
                       onChange={(e) => updatePointCoord(pt.id, 'xCm', e.target.value)}
@@ -620,7 +775,7 @@ export function ConfigureView({
                     <input
                       type="number"
                       step="0.1"
-                      aria-label={`Y titik ${idx + 1}`}
+                      aria-label={`Y titik ${idx + 1}, ${getPointSide(pt)}, ${pt.yCm.toFixed(2)} cm`}
                       value={pt.yCm}
                       onFocus={() => setSelectedPointId(pt.id)}
                       onChange={(e) => updatePointCoord(pt.id, 'yCm', e.target.value)}
@@ -764,11 +919,34 @@ export function ConfigureView({
                       key={pt.id}
                       data-cross-point="true"
                       className="cross-hit-group"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Cross ${crossConfig.points.indexOf(pt) + 1}, ${getPointSide(pt)}, X ${pt.xCm.toFixed(2)} cm, Y ${pt.yCm.toFixed(2)} cm`}
+                      aria-pressed={isSelected}
+                      onFocus={() => {
+                        setFocusedPointId(pt.id);
+                        setSelectedPointId(pt.id);
+                      }}
+                      onBlur={() => setFocusedPointId(null)}
+                      onKeyDown={(e) => handlePointKeyDown(e, pt.id)}
                       onPointerDown={(e) => handlePointPointerDown(e, pt.id)}
                       onPointerMove={handlePointPointerMove}
                       onPointerUp={handlePointPointerUp}
                       onPointerCancel={handlePointPointerUp}
+                      onLostPointerCapture={handlePointPointerUp}
                     >
+                      {focusedPointId === pt.id && (
+                        <circle
+                          cx={pt.xCm}
+                          cy={pt.yCm}
+                          r={Math.max(crossConfig.sizeCm * 1.15, 1.1)}
+                          fill="none"
+                          stroke="#C83E2B"
+                          strokeWidth={0.06}
+                          strokeDasharray="0.12 0.08"
+                          pointerEvents="none"
+                        />
+                      )}
                       <circle
                         cx={pt.xCm}
                         cy={pt.yCm}

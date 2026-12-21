@@ -10,6 +10,7 @@ import { UploadModal } from './components/UploadModal';
 import {
   buildPresetPoints,
   createDefaultCrossConfig,
+  resizeCrossPairs,
 } from './lib/crossMarks';
 import {
   deleteDesign,
@@ -140,7 +141,12 @@ export function App() {
     setDesignWidthCm(nextW);
     setDesignHeightCm(nextH);
     setCrossConfig((prev) => {
-      if (prev.preset === 'custom') return prev;
+      if (prev.preset === 'custom') {
+        return {
+          ...prev,
+          points: resizeCrossPairs(prev.points, nextW, nextH),
+        };
+      }
       return {
         ...prev,
         points: buildPresetPoints(prev.preset, nextW, nextH, prev.offsetCm),
