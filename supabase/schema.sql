@@ -29,30 +29,26 @@ create policy "Public can read designs"
   on public.designs for select
   using (true);
 
--- Hanya ADMIN yang sudah login boleh UPLOAD / UPDATE / DELETE
--- PENTING: Matikan fitur "Allow new users to sign up" di
--- Supabase Dashboard -> Authentication -> Providers -> Email
--- agar hanya akun kamu yang bisa login.
--- Jika ingin lebih ketat, ganti `auth.role() = 'authenticated'`
--- dengan: `auth.jwt() ->> 'email' = 'email-admin-kamu@domain.com'`
+-- Hanya email admin yang sudah login boleh UPLOAD / UPDATE / DELETE.
+-- Ganti alamat email di bawah dengan email akun admin Supabase sebelum menjalankan.
 drop policy if exists "Admin can insert designs" on public.designs;
 create policy "Admin can insert designs"
   on public.designs for insert
   to authenticated
-  with check (auth.role() = 'authenticated');
+  with check ((auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN');
 
 drop policy if exists "Admin can update designs" on public.designs;
 create policy "Admin can update designs"
   on public.designs for update
   to authenticated
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
+  using ((auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN')
+  with check ((auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN');
 
 drop policy if exists "Admin can delete designs" on public.designs;
 create policy "Admin can delete designs"
   on public.designs for delete
   to authenticated
-  using (auth.role() = 'authenticated');
+  using ((auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN');
 
 -- 3. Storage bucket publik untuk file .svg
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -79,10 +75,16 @@ drop policy if exists "Admin can upload svg files" on storage.objects;
 create policy "Admin can upload svg files"
   on storage.objects for insert
   to authenticated
-  with check (bucket_id = 'svg-designs');
+  with check (
+    bucket_id = 'svg-designs'
+    and (auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN'
+  );
 
 drop policy if exists "Admin can delete svg files" on storage.objects;
 create policy "Admin can delete svg files"
   on storage.objects for delete
   to authenticated
-  using (bucket_id = 'svg-designs');
+  using (
+    bucket_id = 'svg-designs'
+    and (auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN'
+  );

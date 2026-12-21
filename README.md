@@ -21,23 +21,25 @@ Aplikasi web pecah warna solid (*spot color*) khusus desain **vektor SVG hasil t
    - User dapat memilih isi PDF: **Berwarna**, **Hitam-Putih (Film)**, atau **Keduanya**.
    - Format **vektor murni** (bukan raster/PNG) sehingga warna tiap objek masih bisa diubah di **CorelDRAW / Adobe Illustrator**.
 
-## Setup Supabase (Opsional — untuk Mode Cloud)
+## Setup Supabase (untuk Mode Cloud)
 
 Tanpa `.env.local`, aplikasi otomatis berjalan dalam **Mode Demo Lokal** (menggunakan IndexedDB browser + 4 contoh SVG bawaan) agar bisa langsung diuji.
 
 Untuk menghubungkan ke Supabase:
 
-1. Buat project baru di [Supabase](https://supabase.com).
-2. Buka **SQL Editor**, salin & jalankan seluruh isi file [`supabase/schema.sql`](./supabase/schema.sql).
-3. Buka **Authentication → Providers → Email**:
-   - Buat 1 akun admin untuk Anda sendiri di tab **Users**.
-   - Matikan **Allow new users to sign up** agar tidak ada orang lain yang bisa mendaftar & mengupload/menghapus SVG.
-4. Salin `.env.example` menjadi `.env.local` lalu isi:
+1. Gunakan project Supabase Anda di [Dashboard](https://supabase.com/dashboard).
+2. Sebelum menjalankan [`supabase/schema.sql`](./supabase/schema.sql) lewat **SQL Editor**, ganti setiap `GANTI_DENGAN_EMAIL_ADMIN` dengan email akun admin Supabase Anda. Script membuat tabel dan bucket, serta membatasi operasi upload/hapus ke email tersebut.
+3. Buka **Authentication → Users** dan undang atau buat akun admin dengan email yang sama. Email tersebut harus terverifikasi untuk login.
+4. Di pengaturan **Authentication → Sign In / Providers → Email**, matikan pendaftaran publik setelah akun admin dibuat. Aturan RLS tetap membatasi penulisan hanya ke email admin meskipun pengaturan ini berubah.
+5. Salin `.env.example` menjadi `.env.local` lalu isi:
    ```env
    VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
-   VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+   VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+   VITE_ADMIN_EMAIL=admin@contoh.com
    ```
-5. Jalankan ulang `npm run dev`.
+   Publishable key aman digunakan di browser jika RLS sudah aktif; jangan gunakan secret/service-role key di aplikasi frontend.
+6. Untuk GitHub Pages, tambahkan variabel yang sama sebagai repository Actions secrets agar build production terhubung ke Supabase.
+7. Jalankan ulang `npm run dev`.
 
 ## Menjalankan Lokal
 
