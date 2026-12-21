@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Info, LogOut, ShieldCheck, X } from 'lucide-react';
+import { Info, KeyRound, LogOut, ShieldCheck, X } from 'lucide-react';
 import type { AuthSessionState } from '../types';
 
 interface AdminModalProps {
@@ -7,13 +7,18 @@ interface AdminModalProps {
   onClose: () => void;
   onLogin: (email: string, password: string) => Promise<void>;
   onLogout: () => Promise<void>;
+  onUpdatePassword: (password: string) => Promise<void>;
 }
 
-export function AdminModal({ auth, onClose, onLogin, onLogout }: AdminModalProps) {
+export function AdminModal({ auth, onClose, onLogin, onLogout, onUpdatePassword }: AdminModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -34,6 +39,28 @@ export function AdminModal({ auth, onClose, onLogin, onLogout }: AdminModalProps
     try {
       await onLogout();
       onClose();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdatePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (newPassword !== confirmPassword) {
+      setError('Konfirmasi password tidak sama.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await onUpdatePassword(newPassword);
+      setPasswordUpdated(true);
+      setShowPasswordForm(false);
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah password.');
     } finally {
       setLoading(false);
     }
@@ -71,6 +98,82 @@ export function AdminModal({ auth, onClose, onLogin, onLogout }: AdminModalProps
                   dapat mengupload dan menghapus file SVG di galeri.
                 </div>
               </div>
+              {passwordUpdated && (
+                <div className="alert-box alert-success">Password Admin berhasil diperbarui.</div>
+              )}
+              {error && <div className="alert-box alert-error">{error}</div>}
+              {auth.mode === 'supabase' && (
+                showPasswordForm ? (
+                  <form
+                    id="admin-password-update-form"
+                    onSubmit={(e) => void handleUpdatePassword(e)}
+                    style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+                  >
+                    <div>
+                      <label className="field-label" htmlFor="admin-new-password-input">
+                        Password baru
+                      </label>
+                      <input
+                        id="admin-new-password-input"
+                        type="password"
+                        className="input"
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        minLength={6}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="field-label" htmlFor="admin-confirm-password-input">
+                        Ulangi password baru
+                      </label>
+                      <input
+                        id="admin-confirm-password-input"
+                        type="password"
+                        className="input"
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        minLength={6}
+                        required
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-full"
+                      disabled={loading}
+                    >
+                      {loading ? 'Menyimpan...' : 'Simpan Password Baru'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-full"
+                      onClick={() => {
+                        setShowPasswordForm(false);
+                        setError(null);
+                      }}
+                      disabled={loading}
+                    >
+                      Batal
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    id="admin-change-password-btn"
+                    type="button"
+                    className="btn btn-secondary btn-full"
+                    onClick={() => {
+                      setShowPasswordForm(true);
+                      setPasswordUpdated(false);
+                      setError(null);
+                    }}
+                  >
+                    <KeyRound size={15} />
+                    Ubah Password
+                  </button>
+                )
+              )}
               <button
                 id="admin-logout-btn"
                 type="button"

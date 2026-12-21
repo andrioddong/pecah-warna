@@ -124,6 +124,27 @@ export async function signOutAdmin(): Promise<AuthSessionState> {
   return { isConfigured: false, isAdmin: false, email: null, mode: 'demo' };
 }
 
+export async function updateAdminPassword(password: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Ubah password hanya tersedia saat terhubung ke Supabase.');
+  }
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) {
+    throw new Error(`Gagal memeriksa sesi Admin: ${sessionError.message}`);
+  }
+
+  const email = sessionData.session?.user.email?.toLowerCase();
+  if (!email || (adminEmailRestriction && email !== adminEmailRestriction)) {
+    throw new Error('Sesi Admin tidak valid. Silakan masuk kembali.');
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    throw new Error(`Gagal mengubah password: ${error.message}`);
+  }
+}
+
 export async function fetchAllDesigns(): Promise<DesignRecord[]> {
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase

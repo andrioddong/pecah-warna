@@ -18,6 +18,7 @@ import {
   resetDemoSamples,
   signInAdmin,
   signOutAdmin,
+  updateAdminPassword,
   uploadDesignSvg,
 } from './lib/designStore';
 import {
@@ -182,6 +183,11 @@ export function App() {
     showToast('Berhasil keluar dari Mode Admin.');
   };
 
+  const handleAdminPasswordUpdate = async (password: string) => {
+    await updateAdminPassword(password);
+    showToast('Password Admin berhasil diperbarui.', 'success');
+  };
+
   const handleUpload = async (title: string, fileName: string, svgContent: string) => {
     const created = await uploadDesignSvg(title, fileName, svgContent);
     setDesigns((prev) => [created, ...prev]);
@@ -287,6 +293,7 @@ export function App() {
           onClose={() => setShowAdminModal(false)}
           onLogin={handleAdminLogin}
           onLogout={handleAdminLogout}
+          onUpdatePassword={handleAdminPasswordUpdate}
         />
       )}
 
