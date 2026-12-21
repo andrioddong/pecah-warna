@@ -1,0 +1,296 @@
+import type { AuthSessionState, DesignRecord } from '../types';
+import { SAMPLE_DESIGNS } from './sampleDesigns';
+import { analyzeSvgMetadata, sanitizeSvg } from './svgProcessor';
+import {
+  adminEmailRestriction,
+  isSupabaseConfigured,
+  supabase,
+  SUPABASE_BUCKET,
+  SUPABASE_TABLE,
+} from './supabase';
+
+const DB_NAME = 'pecah-warna-local-db';
+const DB_STORE = 'designs';
+const DEMO_ADMIN_KEY = 'pecah-warna-demo-admin';
+
+function openLocalDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(DB_STORE)) {
+        db.createObjectStore(DB_STORE, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function seedLocalSamplesIfNeeded(): Promise<void> {
+  const db = await openLocalDb();
+  const count = await new Promise<number>((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const req = tx.objectStore(DB_STORE).count();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  if (count > 0) return;
+
+  const tx = db.transaction(DB_STORE, 'readwrite');
+  const store = tx.objectStore(DB_STORE);
+  const now = Date.now();
+  SAMPLE_DESIGNS.forEach((sample, idx) => {
+    const sanitized = sanitizeSvg(sample.svgContent);
+    const meta = analyzeSvgMetadata(sanitized);
+    const record: DesignRecord = {
+      id: sample.id,
+      title: sample.title,
+      fileName: sample.fileName,
+      svgContent: sanitized,
+      colorCount: meta.colors.length,
+      aspectRatio: meta.aspectRatio,
+      palette: meta.colors.slice(0, 8),
+      createdAt: new Date(now - idx * 60000).toISOString(),
+      isSample: true,
+    };
+    store.put(record);
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getAuthSession(): Promise<AuthSessionState> {
+  if (isSupabaseConfigured && supabase) {
+    const { data } = await supabase.auth.getSession();
+    const user = data.session?.user;
+    const email = user?.email ?? null;
+    const emailAllowed = !adminEmailRestriction || email?.toLowerCase() === adminEmailRestriction;
+    return {
+      isConfigured: true,
+      isAdmin: Boolean(user && emailAllowed),
+      email,
+      mode: 'supabase',
+    };
+  }
+
+  const isDemoAdmin = localStorage.getItem(DEMO_ADMIN_KEY) === 'true';
+  return {
+    isConfigured: false,
+    isAdmin: isDemoAdmin,
+    email: isDemoAdmin ? 'admin-demo@lokal' : null,
+    mode: 'demo',
+  };
+}
+
+export async function signInAdmin(email: string, password: string): Promise<AuthSessionState> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      throw new Error(error.message || 'Login gagal. Periksa email & password.');
+    }
+    const userEmail = data.user?.email ?? null;
+    if (adminEmailRestriction && userEmail?.toLowerCase() !== adminEmailRestriction) {
+      await supabase.auth.signOut();
+      throw new Error('Akun ini tidak memiliki hak akses admin.');
+    }
+    return {
+      isConfigured: true,
+      isAdmin: true,
+      email: userEmail,
+      mode: 'supabase',
+    };
+  }
+
+  // Local demo mode allows testing admin upload & delete before Supabase keys are added
+  localStorage.setItem(DEMO_ADMIN_KEY, 'true');
+  return {
+    isConfigured: false,
+    isAdmin: true,
+    email: email.trim() || 'admin-demo@lokal',
+    mode: 'demo',
+  };
+}
+
+export async function signOutAdmin(): Promise<AuthSessionState> {
+  if (isSupabaseConfigured && supabase) {
+    await supabase.auth.signOut();
+    return { isConfigured: true, isAdmin: false, email: null, mode: 'supabase' };
+  }
+  localStorage.removeItem(DEMO_ADMIN_KEY);
+  return { isConfigured: false, isAdmin: false, email: null, mode: 'demo' };
+}
+
+export async function fetchAllDesigns(): Promise<DesignRecord[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from(SUPABASE_TABLE)
+      .select('id, title, file_name, storage_path, color_count, aspect_ratio, palette, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Gagal memuat galeri Supabase: ${error.message}`);
+    }
+
+    const records = await Promise.all(
+      (data ?? []).map(async (row) => {
+        const { data: pubUrl } = supabase!.storage
+          .from(SUPABASE_BUCKET)
+          .getPublicUrl(row.storage_path);
+        const resp = await fetch(pubUrl.publicUrl);
+        if (!resp.ok) {
+          throw new Error(`Gagal mengambil file SVG: ${row.file_name}`);
+        }
+        const svgContent = sanitizeSvg(await resp.text());
+        return {
+          id: row.id as string,
+          title: row.title as string,
+          fileName: row.file_name as string,
+          storagePath: row.storage_path as string,
+          svgContent,
+          colorCount: (row.color_count as number) ?? 0,
+          aspectRatio: Number(row.aspect_ratio) || 1,
+          palette: (row.palette as string[]) ?? [],
+          createdAt: row.created_at as string,
+        } satisfies DesignRecord;
+      })
+    );
+    return records;
+  }
+
+  await seedLocalSamplesIfNeeded();
+  const db = await openLocalDb();
+  const list = await new Promise<DesignRecord[]>((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const req = tx.objectStore(DB_STORE).getAll();
+    req.onsuccess = () => resolve(req.result as DesignRecord[]);
+    req.onerror = () => reject(req.error);
+  });
+  return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export async function uploadDesignSvg(
+  title: string,
+  fileName: string,
+  rawSvg: string
+): Promise<DesignRecord> {
+  const sanitized = sanitizeSvg(rawSvg);
+  const meta = analyzeSvgMetadata(sanitized);
+  if (meta.colors.length === 0) {
+    throw new Error('SVG tidak memiliki warna solid (fill/stroke) yang bisa dipisahkan.');
+  }
+
+  const cleanTitle = title.trim() || fileName.replace(/\.svg$/i, '');
+
+  if (isSupabaseConfigured && supabase) {
+    const safeSlug = fileName
+      .replace(/\.svg$/i, '')
+      .replace(/[^a-zA-Z0-9-_]+/g, '-')
+      .toLowerCase();
+    const storagePath = `traces/${Date.now()}-${safeSlug || 'design'}.svg`;
+    const svgBlob = new Blob([sanitized], { type: 'image/svg+xml' });
+
+    const { error: uploadErr } = await supabase.storage
+      .from(SUPABASE_BUCKET)
+      .upload(storagePath, svgBlob, { contentType: 'image/svg+xml', upsert: false });
+
+    if (uploadErr) {
+      throw new Error(`Upload ke Storage gagal: ${uploadErr.message}`);
+    }
+
+    const { data, error: insertErr } = await supabase
+      .from(SUPABASE_TABLE)
+      .insert({
+        title: cleanTitle,
+        file_name: fileName,
+        storage_path: storagePath,
+        color_count: meta.colors.length,
+        aspect_ratio: Number(meta.aspectRatio.toFixed(4)),
+        palette: meta.colors.slice(0, 12),
+      })
+      .select('id, title, file_name, storage_path, color_count, aspect_ratio, palette, created_at')
+      .single();
+
+    if (insertErr || !data) {
+      await supabase.storage.from(SUPABASE_BUCKET).remove([storagePath]);
+      throw new Error(`Simpan metadata gagal: ${insertErr?.message ?? 'Unknown error'}`);
+    }
+
+    return {
+      id: data.id as string,
+      title: data.title as string,
+      fileName: data.file_name as string,
+      storagePath: data.storage_path as string,
+      svgContent: sanitized,
+      colorCount: data.color_count as number,
+      aspectRatio: Number(data.aspect_ratio) || meta.aspectRatio,
+      palette: (data.palette as string[]) ?? meta.colors.slice(0, 12),
+      createdAt: data.created_at as string,
+    };
+  }
+
+  const record: DesignRecord = {
+    id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: cleanTitle,
+    fileName,
+    svgContent: sanitized,
+    colorCount: meta.colors.length,
+    aspectRatio: meta.aspectRatio,
+    palette: meta.colors.slice(0, 12),
+    createdAt: new Date().toISOString(),
+  };
+
+  const db = await openLocalDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+
+  return record;
+}
+
+export async function deleteDesign(record: DesignRecord): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    if (record.storagePath) {
+      const { error: storageErr } = await supabase.storage
+        .from(SUPABASE_BUCKET)
+        .remove([record.storagePath]);
+      if (storageErr) {
+        throw new Error(`Gagal menghapus file SVG di Storage: ${storageErr.message}`);
+      }
+    }
+    const { error: dbErr } = await supabase
+      .from(SUPABASE_TABLE)
+      .delete()
+      .eq('id', record.id);
+    if (dbErr) {
+      throw new Error(`Gagal menghapus data desain: ${dbErr.message}`);
+    }
+    return;
+  }
+
+  const db = await openLocalDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).delete(record.id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function resetDemoSamples(): Promise<DesignRecord[]> {
+  if (isSupabaseConfigured) return fetchAllDesigns();
+  const db = await openLocalDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  return fetchAllDesigns();
+}
