@@ -22,6 +22,7 @@ import {
 } from './lib/designStore';
 import {
   buildUnderbaseLayer,
+  getSvgArtworkBounds,
   mergeColorLayers,
   separateSvgColors,
 } from './lib/svgProcessor';
@@ -111,7 +112,8 @@ export function App() {
 
   const handleSelectDesign = (design: DesignRecord) => {
     try {
-      const { viewBox, layers: extracted } = separateSvgColors(design.svgContent);
+      const { viewBox: sourceViewBox, layers: extracted } = separateSvgColors(design.svgContent);
+      const viewBox = getSvgArtworkBounds(design.svgContent, sourceViewBox);
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));

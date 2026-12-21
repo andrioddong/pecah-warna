@@ -127,6 +127,69 @@ export function extractViewBox(svg: SVGSVGElement): {
   return { x: 0, y: 0, width: w, height: h };
 }
 
+export function getSvgArtworkBounds(
+  rawSvg: string,
+  fallback: { x: number; y: number; width: number; height: number }
+): { x: number; y: number; width: number; height: number } {
+  const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+  const sourceSvg = doc.querySelector('svg');
+  if (!sourceSvg) throw new Error('Elemen <svg> tidak ditemukan di dalam file.');
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const measuringSvg = document.createElementNS(ns, 'svg');
+  measuringSvg.setAttribute('viewBox', `${fallback.x} ${fallback.y} ${fallback.width} ${fallback.height}`);
+  measuringSvg.setAttribute('width', String(fallback.width));
+  measuringSvg.setAttribute('height', String(fallback.height));
+  measuringSvg.style.cssText =
+    'position:fixed;left:-10000px;top:-10000px;opacity:0;pointer-events:none;overflow:visible';
+
+  const group = document.createElementNS(ns, 'g');
+  for (const attr of Array.from(sourceSvg.attributes)) {
+    if (!['viewBox', 'width', 'height', 'xmlns', 'preserveAspectRatio'].includes(attr.name)) {
+      group.setAttribute(attr.name, attr.value);
+    }
+  }
+
+  for (const child of Array.from(sourceSvg.childNodes)) {
+    const clone = document.importNode(child, true);
+    if (clone.nodeType === Node.ELEMENT_NODE && ['style', 'defs'].includes(clone.nodeName)) {
+      measuringSvg.appendChild(clone);
+    } else {
+      group.appendChild(clone);
+    }
+  }
+  measuringSvg.appendChild(group);
+  document.body.appendChild(measuringSvg);
+
+  try {
+    const bounds = group.getBBox();
+    if (
+      Number.isFinite(bounds.x) &&
+      Number.isFinite(bounds.y) &&
+      Number.isFinite(bounds.width) &&
+      Number.isFinite(bounds.height) &&
+      bounds.width > 0 &&
+      bounds.height > 0
+    ) {
+      return { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+    }
+    return fallback;
+  } finally {
+    measuringSvg.remove();
+  }
+}
+
+export function cropSvgToBounds(
+  rawSvg: string,
+  bounds: { x: number; y: number; width: number; height: number }
+): string {
+  const doc = new DOMParser().parseFromString(sanitizeSvg(rawSvg), 'image/svg+xml');
+  const svg = doc.querySelector('svg');
+  if (!svg) throw new Error('Elemen <svg> tidak ditemukan di dalam file.');
+  svg.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`);
+  return new XMLSerializer().serializeToString(svg);
+}
+
 /**
  * Parses basic CSS rules from <style> blocks (common in CorelDRAW & Illustrator exports).
  */

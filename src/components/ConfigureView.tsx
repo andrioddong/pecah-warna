@@ -17,7 +17,7 @@ import {
   inferDirectionForPoint,
   renderCrossMarkSvg,
 } from '../lib/crossMarks';
-import { svgStringToDataUrl } from '../lib/svgProcessor';
+import { cropSvgToBounds, svgStringToDataUrl } from '../lib/svgProcessor';
 import type { CrossConfig, CrossPoint, CrossPreset, CrossShape, DesignRecord } from '../types';
 
 const SHIRT_SWATCHES = ['#FFFFFF', '#171717', '#1E3A5F', '#6D1A22', '#1D3A2A', '#E9DFC9'];
@@ -74,6 +74,7 @@ export function ConfigureView({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
+  const [alignmentGuides, setAlignmentGuides] = useState<{ x?: number; y?: number }>({});
 
   const aspectRatio = viewBox.width / viewBox.height;
 
@@ -116,9 +117,13 @@ export function ConfigureView({
 
   const handlePresetChange = (preset: CrossPreset) => {
     if (preset === 'custom') {
-      onChangeCrossConfig({ ...crossConfig, preset: 'custom' });
+      onChangeCrossConfig({ ...crossConfig, preset: 'custom', points: [] });
+      setSelectedPointId(null);
+      setAlignmentGuides({});
       return;
     }
+    setSelectedPointId(null);
+    setAlignmentGuides({});
     onChangeCrossConfig({
       ...crossConfig,
       preset,
@@ -153,17 +158,68 @@ export function ConfigureView({
     };
   };
 
+  const alignPointToGuides = (
+    pos: { xCm: number; yCm: number },
+    excludeId?: string
+  ) => {
+    const thresholdCm = 0.25;
+    let nearestX: number | undefined;
+    let nearestY: number | undefined;
+    let deltaX = thresholdCm;
+    let deltaY = thresholdCm;
+
+    crossConfig.points.forEach((point) => {
+      if (point.id === excludeId) return;
+      const xDistance = Math.abs(pos.xCm - point.xCm);
+      const yDistance = Math.abs(pos.yCm - point.yCm);
+      if (xDistance < deltaX) {
+        nearestX = point.xCm;
+        deltaX = xDistance;
+      }
+      if (yDistance < deltaY) {
+        nearestY = point.yCm;
+        deltaY = yDistance;
+      }
+    });
+
+    return {
+      point: {
+        ...pos,
+        xCm: nearestX ?? pos.xCm,
+        yCm: nearestY ?? pos.yCm,
+      },
+      guides: {
+        ...(nearestX === undefined ? {} : { x: nearestX }),
+        ...(nearestY === undefined ? {} : { y: nearestY }),
+      },
+    };
+  };
+
+  const handleCanvasPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (crossConfig.preset !== 'custom' || draggingId) return;
+    const pos = clientToSvgCm(e.clientX, e.clientY);
+    if (!pos) return;
+    setAlignmentGuides(alignPointToGuides(pos).guides);
+  };
+
   const handleCanvasPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (crossConfig.preset !== 'custom') return;
     if ((e.target as Element).closest('[data-cross-point="true"]')) return;
     const pos = clientToSvgCm(e.clientX, e.clientY);
     if (!pos) return;
+    const aligned = alignPointToGuides(pos);
     const newPt: CrossPoint = {
-      id: `custom-${Date.now()}`,
-      xCm: pos.xCm,
-      yCm: pos.yCm,
-      direction: inferDirectionForPoint(pos.xCm, pos.yCm, designWidthCm, designHeightCm),
+      id: `custom-${crypto.randomUUID()}`,
+      xCm: aligned.point.xCm,
+      yCm: aligned.point.yCm,
+      direction: inferDirectionForPoint(
+        aligned.point.xCm,
+        aligned.point.yCm,
+        designWidthCm,
+        designHeightCm
+      ),
     };
+    setAlignmentGuides(aligned.guides);
     setSelectedPointId(newPt.id);
     onChangeCrossConfig({
       ...crossConfig,
@@ -183,6 +239,8 @@ export function ConfigureView({
     if (!draggingId) return;
     const pos = clientToSvgCm(e.clientX, e.clientY);
     if (!pos) return;
+    const aligned = alignPointToGuides(pos, draggingId);
+    setAlignmentGuides(aligned.guides);
     onChangeCrossConfig({
       ...crossConfig,
       preset: 'custom',
@@ -190,9 +248,14 @@ export function ConfigureView({
         pt.id === draggingId
           ? {
               ...pt,
-              xCm: pos.xCm,
-              yCm: pos.yCm,
-              direction: inferDirectionForPoint(pos.xCm, pos.yCm, designWidthCm, designHeightCm),
+              xCm: aligned.point.xCm,
+              yCm: aligned.point.yCm,
+              direction: inferDirectionForPoint(
+                aligned.point.xCm,
+                aligned.point.yCm,
+                designWidthCm,
+                designHeightCm
+              ),
             }
           : pt
       ),
@@ -201,11 +264,13 @@ export function ConfigureView({
 
   const handlePointPointerUp = () => {
     setDraggingId(null);
+    setAlignmentGuides({});
   };
 
   const updatePointCoord = (id: string, axis: 'xCm' | 'yCm', value: string) => {
     const num = parseFloat(value);
     if (!Number.isFinite(num)) return;
+    setSelectedPointId(id);
     onChangeCrossConfig({
       ...crossConfig,
       preset: 'custom',
@@ -232,6 +297,39 @@ export function ConfigureView({
     if (selectedPointId === id) setSelectedPointId(null);
   };
 
+  const mirrorPoint = (id: string, axis: 'horizontal' | 'vertical') => {
+    const source = crossConfig.points.find((point) => point.id === id);
+    if (!source) return;
+
+    const mirroredX =
+      axis === 'horizontal' ? Number((designWidthCm - source.xCm).toFixed(2)) : source.xCm;
+    const mirroredY =
+      axis === 'vertical' ? Number((designHeightCm - source.yCm).toFixed(2)) : source.yCm;
+    const existing = crossConfig.points.find(
+      (point) =>
+        point.id !== source.id &&
+        Math.abs(point.xCm - mirroredX) < 0.01 &&
+        Math.abs(point.yCm - mirroredY) < 0.01
+    );
+    if (existing) {
+      setSelectedPointId(existing.id);
+      return;
+    }
+
+    const mirroredPoint: CrossPoint = {
+      id: `custom-${crypto.randomUUID()}`,
+      xCm: mirroredX,
+      yCm: mirroredY,
+      direction: inferDirectionForPoint(mirroredX, mirroredY, designWidthCm, designHeightCm),
+    };
+    onChangeCrossConfig({
+      ...crossConfig,
+      preset: 'custom',
+      points: [...crossConfig.points, mirroredPoint],
+    });
+    setSelectedPointId(mirroredPoint.id);
+  };
+
   const addCustomCenterPoint = () => {
     const next: CrossPoint = {
       id: `custom-${Date.now()}`,
@@ -255,7 +353,18 @@ export function ConfigureView({
     });
   };
 
-  const designDataUrl = useMemo(() => svgStringToDataUrl(design.svgContent), [design.svgContent]);
+  const designDataUrl = useMemo(
+    () =>
+      svgStringToDataUrl(
+        cropSvgToBounds(design.svgContent, {
+          x: viewBox.x,
+          y: viewBox.y,
+          width: viewBox.width,
+          height: viewBox.height,
+        })
+      ),
+    [design.svgContent, viewBox]
+  );
 
   return (
     <section>
@@ -417,7 +526,7 @@ export function ConfigureView({
               <div className="custom-hint-box">
                 <strong>Mode Custom aktif:</strong> Klik area kanvas untuk menambah tanda cross
                 baru, atau <strong>geser (drag)</strong> tanda cross langsung ke posisi yang
-                diinginkan.
+                diinginkan. Garis bantu akan muncul saat posisi sejajar dengan cross lain.
                 <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                   <button
                     type="button"
@@ -434,6 +543,24 @@ export function ConfigureView({
                   >
                     <RotateCcw size={12} />
                     Reset
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={!selectedPointId}
+                    onClick={() => selectedPointId && mirrorPoint(selectedPointId, 'horizontal')}
+                  >
+                    Cermin kiri-kanan
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={!selectedPointId}
+                    onClick={() => selectedPointId && mirrorPoint(selectedPointId, 'vertical')}
+                  >
+                    Cermin atas-bawah
                   </button>
                 </div>
               </div>
@@ -487,6 +614,7 @@ export function ConfigureView({
                       step="0.1"
                       aria-label={`X titik ${idx + 1}`}
                       value={pt.xCm}
+                      onFocus={() => setSelectedPointId(pt.id)}
                       onChange={(e) => updatePointCoord(pt.id, 'xCm', e.target.value)}
                     />
                     <input
@@ -494,6 +622,7 @@ export function ConfigureView({
                       step="0.1"
                       aria-label={`Y titik ${idx + 1}`}
                       value={pt.yCm}
+                      onFocus={() => setSelectedPointId(pt.id)}
                       onChange={(e) => updatePointCoord(pt.id, 'yCm', e.target.value)}
                     />
                     <button
@@ -569,6 +698,8 @@ export function ConfigureView({
                 className={`artboard-svg ${crossConfig.preset === 'custom' ? 'custom-cursor' : ''}`}
                 viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
                 onPointerDown={handleCanvasPointerDown}
+                onPointerMove={handleCanvasPointerMove}
+                onPointerLeave={() => !draggingId && setAlignmentGuides({})}
               >
                 {/* Dashed guide around design bounding box */}
                 <rect
@@ -592,6 +723,31 @@ export function ConfigureView({
                   preserveAspectRatio="none"
                   style={{ pointerEvents: 'none' }}
                 />
+
+                {alignmentGuides.y !== undefined && (
+                  <line
+                    x1={bounds.minX}
+                    y1={alignmentGuides.y}
+                    x2={bounds.maxX}
+                    y2={alignmentGuides.y}
+                    stroke={crossColor}
+                    strokeWidth={Math.max(0.025, bounds.widthCm * 0.0015)}
+                    strokeDasharray={`${bounds.widthCm * 0.012} ${bounds.widthCm * 0.01}`}
+                    pointerEvents="none"
+                  />
+                )}
+                {alignmentGuides.x !== undefined && (
+                  <line
+                    x1={alignmentGuides.x}
+                    y1={bounds.minY}
+                    x2={alignmentGuides.x}
+                    y2={bounds.maxY}
+                    stroke={crossColor}
+                    strokeWidth={Math.max(0.025, bounds.widthCm * 0.0015)}
+                    strokeDasharray={`${bounds.widthCm * 0.012} ${bounds.widthCm * 0.01}`}
+                    pointerEvents="none"
+                  />
+                )}
 
                 {/* Interactive Cross Marks */}
                 {crossConfig.points.map((pt) => {
