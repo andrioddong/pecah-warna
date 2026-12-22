@@ -54,6 +54,12 @@ function isValidCrossSize(raw: string) {
   return Math.abs((value - 0.5) / 0.1 - Math.round((value - 0.5) / 0.1)) < 1e-7;
 }
 
+function isValidPrintDimension(raw: string) {
+  if (raw.trim() === '') return false;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 1 && value <= 120;
+}
+
 function isValidStrokePt(raw: string) {
   if (raw.trim() === '') return false;
   const value = Number(raw);
@@ -87,6 +93,7 @@ function CrossSizeField({
           className="input"
           value={draft}
           aria-invalid={!isValidCrossSize(draft)}
+          aria-describedby={!isValidCrossSize(draft) ? 'cross-size-error' : undefined}
           onChange={(e) => {
             const raw = e.target.value;
             setDraft(raw);
@@ -96,6 +103,11 @@ function CrossSizeField({
         />
         <span className="input-unit">cm</span>
       </div>
+      {!isValidCrossSize(draft) && (
+        <p id="cross-size-error" className="field-error">
+          Masukkan ukuran 0,5–2,2 cm dengan kelipatan 0,1 cm.
+        </p>
+      )}
     </div>
   );
 }
@@ -124,6 +136,7 @@ function CrossStrokeField({
           className="input"
           value={draft}
           aria-invalid={!isValidStrokePt(draft)}
+          aria-describedby={!isValidStrokePt(draft) ? 'cross-stroke-error' : undefined}
           onChange={(e) => {
             const raw = e.target.value;
             setDraft(raw);
@@ -133,6 +146,11 @@ function CrossStrokeField({
         />
         <span className="input-unit">pt</span>
       </div>
+      {!isValidStrokePt(draft) && (
+        <p id="cross-stroke-error" className="field-error">
+          Masukkan tebal garis 0,43–2,83 pt.
+        </p>
+      )}
     </div>
   );
 }
@@ -186,6 +204,9 @@ export function ConfigureView({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const [widthDraft, setWidthDraft] = useState(String(designWidthCm));
+  const [heightDraft, setHeightDraft] = useState(String(designHeightCm));
+  const [dimensionError, setDimensionError] = useState('');
   const [zoom, setZoom] = useState(100);
   const zoomRef = useRef(100);
   const [previewTool, setPreviewTool] = useState<'crosshair' | 'hand'>('crosshair');
@@ -590,19 +611,37 @@ export function ConfigureView({
   };
 
   const handleWidthInput = (raw: string) => {
-    const val = parseFloat(raw);
-    if (!Number.isFinite(val) || val <= 0) return;
-    const clampedW = Math.min(120, Math.max(1, val));
-    const nextH = lockRatio ? Number((clampedW / aspectRatio).toFixed(2)) : designHeightCm;
-    onChangeSize(Number(clampedW.toFixed(2)), nextH);
+    setWidthDraft(raw);
+    if (!isValidPrintDimension(raw)) {
+      setDimensionError('Lebar dan tinggi harus antara 1 dan 120 cm.');
+      return;
+    }
+    const width = Number(Number(raw).toFixed(2));
+    const nextHeight = lockRatio ? Number((width / aspectRatio).toFixed(2)) : designHeightCm;
+    if (!isValidPrintDimension(String(nextHeight))) {
+      setDimensionError('Ukuran hasil rasio harus tetap antara 1 dan 120 cm.');
+      return;
+    }
+    setDimensionError('');
+    setHeightDraft(String(nextHeight));
+    onChangeSize(width, nextHeight);
   };
 
   const handleHeightInput = (raw: string) => {
-    const val = parseFloat(raw);
-    if (!Number.isFinite(val) || val <= 0) return;
-    const clampedH = Math.min(120, Math.max(1, val));
-    const nextW = lockRatio ? Number((clampedH * aspectRatio).toFixed(2)) : designWidthCm;
-    onChangeSize(nextW, Number(clampedH.toFixed(2)));
+    setHeightDraft(raw);
+    if (!isValidPrintDimension(raw)) {
+      setDimensionError('Lebar dan tinggi harus antara 1 dan 120 cm.');
+      return;
+    }
+    const height = Number(Number(raw).toFixed(2));
+    const nextWidth = lockRatio ? Number((height * aspectRatio).toFixed(2)) : designWidthCm;
+    if (!isValidPrintDimension(String(nextWidth))) {
+      setDimensionError('Ukuran hasil rasio harus tetap antara 1 dan 120 cm.');
+      return;
+    }
+    setDimensionError('');
+    setWidthDraft(String(nextWidth));
+    onChangeSize(nextWidth, height);
   };
 
   const clientToSvgCm = (clientX: number, clientY: number) => {
@@ -1149,7 +1188,9 @@ export function ConfigureView({
                     max="120"
                     step="0.5"
                     className="input"
-                    value={designWidthCm}
+                    value={widthDraft}
+                    aria-invalid={Boolean(dimensionError)}
+                    aria-describedby={dimensionError ? 'dimension-error' : undefined}
                     onChange={(e) => handleWidthInput(e.target.value)}
                   />
                   <span className="input-unit">cm</span>
@@ -1180,12 +1221,19 @@ export function ConfigureView({
                     max="120"
                     step="0.5"
                     className="input"
-                    value={designHeightCm}
+                    value={heightDraft}
+                    aria-invalid={Boolean(dimensionError)}
+                    aria-describedby={dimensionError ? 'dimension-error' : undefined}
                     onChange={(e) => handleHeightInput(e.target.value)}
                   />
                   <span className="input-unit">cm</span>
                 </div>
               </div>
+              {dimensionError && (
+                <p id="dimension-error" className="field-error" role="status">
+                  {dimensionError}
+                </p>
+              )}
             </div>
           </div>
 
@@ -1287,6 +1335,8 @@ export function ConfigureView({
                   type="button"
                   className={`shirt-swatch ${shirtBgColor.toUpperCase() === hex ? 'active' : ''}`}
                   style={{ background: hex }}
+                  aria-label={`Pratinjau warna kain ${hex}`}
+                  aria-pressed={shirtBgColor.toUpperCase() === hex}
                   title={`Pratinjau warna kain ${hex}`}
                   onClick={() => onChangeShirtBg(hex)}
                 />
@@ -1294,6 +1344,7 @@ export function ConfigureView({
               <input
                 type="color"
                 className="shirt-color-input"
+                aria-label="Pilih warna kain custom"
                 value={shirtBgColor}
                 title="Pilih warna kain custom"
                 onChange={(e) => onChangeShirtBg(e.target.value.toUpperCase())}
@@ -1344,7 +1395,7 @@ export function ConfigureView({
               onClick={resetPreviewZoom}
             >
               <Maximize2 size={14} />
-              Ajustar
+              Sesuaikan
             </button>
           </div>
 
@@ -1468,7 +1519,7 @@ export function ConfigureView({
                     'crosshair',
                     crossConfig.sizeCm,
                     crossConfig.strokeMm,
-                    isSelected ? '#C83E2B' : crossColor,
+                    isSelected ? '#B83B28' : crossColor,
                   );
                   return (
                     <g
@@ -1502,7 +1553,7 @@ export function ConfigureView({
                           cy={pt.yCm}
                           r={Math.max(crossConfig.sizeCm * 1.15, 1.1)}
                           fill="none"
-                          stroke="#C83E2B"
+                          stroke="#B83B28"
                           strokeWidth={0.06}
                           strokeDasharray="0.12 0.08"
                           pointerEvents="none"

@@ -64,6 +64,7 @@ export function GalleryView({
               id="gallery-search-input"
               type="search"
               className="input"
+              aria-label="Cari nama desain atau file SVG"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama desain atau file SVG..."
@@ -78,6 +79,11 @@ export function GalleryView({
             >
               <Upload size={16} />
               Upload SVG Trace
+            </button>
+          )}
+          {query && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuery('')}>
+              Hapus pencarian
             </button>
           )}
         </div>
@@ -103,20 +109,33 @@ export function GalleryView({
       )}
 
       {loading ? (
-        <div className="empty-state">
-          <p>Memuat galeri desain SVG...</p>
+        <div className="gallery-grid" aria-label="Memuat desain" aria-busy="true">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div className="gallery-skeleton" key={`gallery-loading-${index}`} aria-hidden="true">
+              <div className="gallery-skeleton-thumb" />
+              <div className="gallery-skeleton-lines">
+                <span />
+                <span />
+              </div>
+            </div>
+          ))}
         </div>
       ) : filtered.length === 0 ? (
         <div className="empty-state">
           <Plus size={28} color="var(--ink-muted)" />
-          <h3>Belum ada desain yang cocok</h3>
+          <h3>{query ? 'Tidak ada hasil pencarian' : 'Belum ada desain'}</h3>
           <p style={{ margin: '0 auto 16px', maxWidth: 380 }}>
             {query
-              ? 'Coba kata kunci pencarian lain.'
+              ? `Tidak ada desain yang cocok dengan “${query}”. Hapus pencarian untuk melihat semua desain.`
               : auth.isAdmin
                 ? 'Upload file SVG hasil trace pertama Anda melalui tombol Upload SVG.'
                 : 'Desain SVG akan ditambahkan oleh Admin.'}
           </p>
+          {query && (
+            <button type="button" className="btn btn-secondary" onClick={() => setQuery('')}>
+              Hapus pencarian
+            </button>
+          )}
           {auth.isAdmin && (
             <button type="button" className="btn btn-primary" onClick={onOpenUpload}>
               <Upload size={15} />
@@ -135,7 +154,10 @@ export function GalleryView({
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') onSelectDesign(design);
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectDesign(design);
+                    }
                   }}
                   aria-label={`Pilih desain ${design.title}`}
                 >

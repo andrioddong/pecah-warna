@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Info, KeyRound, LogOut, ShieldCheck, X } from 'lucide-react';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import type { AuthSessionState } from '../types';
 
 interface AdminModalProps {
@@ -11,6 +12,7 @@ interface AdminModalProps {
 }
 
 export function AdminModal({ auth, onClose, onLogin, onLogout, onUpdatePassword }: AdminModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -19,6 +21,7 @@ export function AdminModal({ auth, onClose, onLogin, onLogout, onUpdatePassword 
   const [error, setError] = useState<string | null>(null);
   const [passwordUpdated, setPasswordUpdated] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
+  useDialogFocus(dialogRef, onClose, !loading);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -36,9 +39,12 @@ export function AdminModal({ auth, onClose, onLogin, onLogout, onUpdatePassword 
 
   const handleLogout = async () => {
     setLoading(true);
+    setError(null);
     try {
       await onLogout();
       onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal keluar dari Mode Admin.');
     } finally {
       setLoading(false);
     }
@@ -67,11 +73,23 @@ export function AdminModal({ auth, onClose, onLogin, onLogout, onUpdatePassword 
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+    <div
+      className="modal-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !loading) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="modal-card"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="admin-dialog-title"
+      >
         <div className="modal-header">
-          <h2 className="modal-title">Akses Admin Desain SVG</h2>
-          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Tutup">
+          <h2 id="admin-dialog-title" className="modal-title">Akses Admin Desain SVG</h2>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Tutup" disabled={loading}>
             <X size={18} />
           </button>
         </div>

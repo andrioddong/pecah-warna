@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Download, X } from 'lucide-react';
 import {
   calculatePdfLayout,
@@ -6,6 +6,7 @@ import {
   triggerBlobDownload,
 } from '../lib/pdfExporter';
 import type { ColorLayer, CrossConfig, PdfExportMode } from '../types';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 interface PdfExportModalProps {
   layers: ColorLayer[];
@@ -32,12 +33,14 @@ export function PdfExportModal({
   onClose,
   onExported,
 }: PdfExportModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<PdfExportMode>('both');
   const [gapCm, setGapCm] = useState(1.0);
   const [includeLabels, setIncludeLabels] = useState(true);
   const [includeShirtBgOnColor, setIncludeShirtBgOnColor] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useDialogFocus(dialogRef, onClose, !exporting);
 
   const options = useMemo(
     () => ({
@@ -75,11 +78,23 @@ export function PdfExportModal({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card wide" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+    <div
+      className="modal-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !exporting) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="modal-card wide"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pdf-dialog-title"
+      >
         <div className="modal-header">
-          <h2 className="modal-title">Download PDF Vektor (1 Halaman)</h2>
-          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Tutup">
+          <h2 id="pdf-dialog-title" className="modal-title">Ekspor PDF Vektor (1 Halaman)</h2>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Tutup" disabled={exporting}>
             <X size={18} />
           </button>
         </div>
@@ -94,6 +109,7 @@ export function PdfExportModal({
                 id="pdf-mode-color"
                 type="button"
                 className={`pdf-mode-option ${mode === 'color' ? 'active' : ''}`}
+                aria-pressed={mode === 'color'}
                 onClick={() => setMode('color')}
               >
                 <strong>Berwarna</strong>
@@ -104,6 +120,7 @@ export function PdfExportModal({
                 id="pdf-mode-bw"
                 type="button"
                 className={`pdf-mode-option ${mode === 'bw' ? 'active' : ''}`}
+                aria-pressed={mode === 'bw'}
                 onClick={() => setMode('bw')}
               >
                 <strong>Hitam-Putih</strong>
@@ -114,6 +131,7 @@ export function PdfExportModal({
                 id="pdf-mode-both"
                 type="button"
                 className={`pdf-mode-option ${mode === 'both' ? 'active' : ''}`}
+                aria-pressed={mode === 'both'}
                 onClick={() => setMode('both')}
               >
                 <strong>Keduanya</strong>
@@ -194,7 +212,7 @@ export function PdfExportModal({
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={exporting}>
             Batal
           </button>
           <button
@@ -205,7 +223,7 @@ export function PdfExportModal({
             onClick={() => void handleDownload()}
           >
             <Download size={16} />
-            {exporting ? 'Membuat PDF Vektor...' : 'Unduh PDF Sekarang'}
+            {exporting ? 'Membuat PDF Vektor...' : 'Ekspor PDF Sekarang'}
           </button>
         </div>
       </div>

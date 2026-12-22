@@ -232,17 +232,21 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Lewati ke konten utama
+      </a>
       <Header
         currentStep={step}
         hasSelectedDesign={Boolean(selectedDesign)}
         hasProcessed={hasProcessed}
         auth={auth}
         designCount={designs.length}
+        loadingCount={loadingDesigns}
         onSelectStep={setStep}
         onOpenAdmin={() => setShowAdminModal(true)}
       />
 
-      <main className="main-container">
+      <main id="main-content" className="main-container">
         {step === 'gallery' && (
           <GalleryView
             designs={designs}
