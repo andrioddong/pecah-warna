@@ -51,7 +51,7 @@ Keep text contrast strong and never use color alone to identify selection or sta
 ## Scales (locked)
 
 - Header: sticky, 72px tall, with the three-step workflow centered.
-- Desktop shell: gallery uses a 168px left workbench rail; configure and review use a fluid canvas with a compact floating navigation dock centered near the bottom edge.
+- Desktop shell: gallery uses a 168px full-height left workbench rail aligned with the hero's top edge and extending to the viewport's bottom gutter, with a decorative, clipped full-wordmark watermark at its base; configure and review use a fluid canvas with a compact floating navigation dock centered near the bottom edge.
 - Gallery: 220px pale-cobalt hero, horizontal filter strip, and five columns when space permits.
 - Mobile: compact step header, two-column gallery at 520–767px, one column below 520px, and a four-item bottom navigation dock on every step.
 - Spacing: existing 4px rhythm (`0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`).

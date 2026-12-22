@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -131,7 +131,6 @@ function WorkflowNavigation({
 
 export function App() {
   const [step, setStep] = useState<AppStep>('gallery');
-  const workspaceRef = useRef<HTMLDivElement>(null);
   const [designs, setDesigns] = useState<DesignRecord[]>([]);
   const [loadingDesigns, setLoadingDesigns] = useState(true);
   const [auth, setAuth] = useState<AuthSessionState>({
@@ -177,27 +176,6 @@ export function App() {
       setToast((prev) => (prev?.message === message ? null : prev));
     }, 3200);
   }, []);
-
-  useLayoutEffect(() => {
-    const workspace = workspaceRef.current;
-    if (step !== 'gallery' || !workspace) return;
-
-    const hero = workspace.querySelector<HTMLElement>('.gallery-hero');
-    if (!hero) return;
-
-    const syncHeroHeight = () => {
-      workspace.style.setProperty('--gallery-hero-height', `${hero.getBoundingClientRect().height}px`);
-    };
-
-    syncHeroHeight();
-    const observer = new ResizeObserver(syncHeroHeight);
-    observer.observe(hero);
-
-    return () => {
-      observer.disconnect();
-      workspace.style.removeProperty('--gallery-hero-height');
-    };
-  }, [step]);
 
   // Load initial auth session & SVG gallery
   useEffect(() => {
@@ -352,7 +330,7 @@ export function App() {
         onOpenAdmin={() => setShowAdminModal(true)}
       />
 
-      <div ref={workspaceRef} className={`app-workspace app-workspace--${step}`}>
+      <div className={`app-workspace app-workspace--${step}`}>
         <aside className="workflow-sidebar" aria-label="Menu ruang kerja">
           <button
             type="button"
@@ -377,10 +355,11 @@ export function App() {
             onOpenAdmin={() => setShowAdminModal(true)}
             onOpenPdf={() => setShowPdfModal(true)}
           />
-          <div className="sidebar-note">
-            <span className="sidebar-note-mark" aria-hidden="true">✳</span>
-            <strong>Siap ke meja sablon</strong>
-            <span>Pilih karya, atur ukuran, lalu siapkan lembar warna.</span>
+          <div className="sidebar-watermark" aria-hidden="true">
+            <img
+              src={`${import.meta.env.BASE_URL}assets/pecahwarna-header-logo.png`}
+              alt=""
+            />
           </div>
         </aside>
 

@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Clock3,
   Grid2X2,
-  Heart,
   Layers3,
   List,
   RotateCcw,
   Search,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -26,26 +24,9 @@ interface GalleryViewProps {
   onResetSamples: () => Promise<void>;
 }
 
-type GalleryFilter = 'all' | 'favorites' | 'newest' | 'popular';
-type ColorCategory = 'all' | '1-3' | '4-6' | '7+';
+type GalleryFilter = 'all' | 'newest';
 type GalleryLayout = 'grid' | 'list';
-
-function loadFavorites(): Set<string> {
-  try {
-    const saved = localStorage.getItem('pecahwarna-favorite-designs');
-    const parsed: unknown = saved ? JSON.parse(saved) : [];
-    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function matchesColorCategory(count: number, category: ColorCategory) {
-  if (category === '1-3') return count <= 3;
-  if (category === '4-6') return count >= 4 && count <= 6;
-  if (category === '7+') return count >= 7;
-  return true;
-}
+type ThumbnailPreviewMode = 'grayscale' | 'color';
 
 export function GalleryView({
   designs,
@@ -58,35 +39,21 @@ export function GalleryView({
 }: GalleryViewProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<GalleryFilter>('all');
-  const [category, setCategory] = useState<ColorCategory>('all');
   const [layout, setLayout] = useState<GalleryLayout>('grid');
-  const [favorites, setFavorites] = useState<Set<string>>(loadFavorites);
+  const [thumbnailPreviewMode, setThumbnailPreviewMode] = useState<ThumbnailPreviewMode>('color');
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('pecahwarna-favorite-designs', JSON.stringify([...favorites]));
-    } catch {
-      // Favorites remain available for the current page if browser storage is disabled.
-    }
-  }, [favorites]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const results = designs.filter((design) => {
-      const matchesQuery = !q || design.title.toLowerCase().includes(q) || design.fileName.toLowerCase().includes(q);
-      const matchesFilter = filter !== 'favorites' || favorites.has(design.id);
-      return matchesQuery && matchesFilter && matchesColorCategory(design.colorCount, category);
-    });
+    const results = designs.filter((design) =>
+      !q || design.title.toLowerCase().includes(q) || design.fileName.toLowerCase().includes(q),
+    );
 
     if (filter === 'newest') {
       return results.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     }
-    if (filter === 'popular') {
-      return results.sort((a, b) => b.colorCount - a.colorCount || Date.parse(b.createdAt) - Date.parse(a.createdAt));
-    }
     return results;
-  }, [category, designs, favorites, filter, query]);
+  }, [designs, filter, query]);
 
   const handleDelete = async (design: DesignRecord) => {
     if (!window.confirm(`Hapus desain "${design.title}" dari galeri?`)) return;
@@ -98,19 +65,9 @@ export function GalleryView({
     }
   };
 
-  const toggleFavorite = (id: string) => {
-    setFavorites((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   const clearFilters = () => {
     setQuery('');
     setFilter('all');
-    setCategory('all');
   };
 
   return (
@@ -119,9 +76,6 @@ export function GalleryView({
         <div className="gallery-hero-copy">
           <p className="gallery-kicker"><span aria-hidden="true">✳</span> RUANG KERJA SVG</p>
           <h1 className="page-title" id="gallery-title">Pilih desain, <span>mulai mencetak.</span></h1>
-          <p className="gallery-hero-description">
-            Temukan karya untuk proyek sablon berikutnya, lalu siapkan warna dan ukurannya.
-          </p>
           <div className="gallery-hero-actions">
             <div className="search-box" role="search">
               <Search size={19} aria-hidden="true" />
@@ -201,7 +155,7 @@ export function GalleryView({
       )}
 
       <div className="gallery-toolbar">
-        <div className="gallery-filters" role="group" aria-label="Filter galeri desain">
+        <div className="gallery-filters" role="group" aria-label="Filter dan mode pratinjau galeri">
           <button
             type="button"
             className={`filter-chip ${filter === 'all' ? 'active' : ''}`}
@@ -209,14 +163,6 @@ export function GalleryView({
             onClick={() => setFilter('all')}
           >
             <Layers3 size={17} aria-hidden="true" /> Semua
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${filter === 'favorites' ? 'active' : ''}`}
-            aria-pressed={filter === 'favorites'}
-            onClick={() => setFilter('favorites')}
-          >
-            <Heart size={17} aria-hidden="true" /> Favorit
           </button>
           <button
             type="button"
@@ -228,27 +174,20 @@ export function GalleryView({
           </button>
           <button
             type="button"
-            className={`filter-chip ${filter === 'popular' ? 'active' : ''}`}
-            aria-pressed={filter === 'popular'}
-            title="Urutkan dari desain dengan palet warna terbanyak"
-            onClick={() => setFilter('popular')}
+            className={`filter-chip ${thumbnailPreviewMode === 'grayscale' ? 'active' : ''}`}
+            aria-pressed={thumbnailPreviewMode === 'grayscale'}
+            onClick={() => setThumbnailPreviewMode('grayscale')}
           >
-            <Sparkles size={17} aria-hidden="true" /> Populer
+            Gambar Hitam Putih
           </button>
-          <label className="category-filter">
-            <span className="sr-only">Kategori jumlah warna</span>
-            <select
-              className="gallery-category-select"
-              value={category}
-              aria-label="Kategori jumlah warna"
-              onChange={(event) => setCategory(event.target.value as ColorCategory)}
-            >
-              <option value="all">Kategori</option>
-              <option value="1-3">1–3 warna</option>
-              <option value="4-6">4–6 warna</option>
-              <option value="7+">7+ warna</option>
-            </select>
-          </label>
+          <button
+            type="button"
+            className={`filter-chip ${thumbnailPreviewMode === 'color' ? 'active' : ''}`}
+            aria-pressed={thumbnailPreviewMode === 'color'}
+            onClick={() => setThumbnailPreviewMode('color')}
+          >
+            Gambar Berwarna
+          </button>
         </div>
 
         <div className="gallery-toolbar-side">
@@ -296,18 +235,14 @@ export function GalleryView({
           <span className="empty-state-icon" aria-hidden="true"><Search size={25} /></span>
           <h2>Belum ada desain yang cocok</h2>
           <p>
-            {filter === 'favorites'
-              ? 'Tandai desain dengan ikon hati agar mudah ditemukan di sini.'
-              : query
-                ? 'Coba kata kunci lain atau tampilkan kembali semua desain.'
-                : category !== 'all'
-                  ? 'Belum ada desain dalam kategori warna ini.'
-                  : auth.isAdmin
-                    ? 'Tambahkan SVG hasil trace pertama Anda ke galeri.'
-                    : 'Desain SVG akan ditambahkan oleh admin.'}
+            {query
+              ? 'Coba kata kunci lain atau tampilkan kembali semua desain.'
+              : auth.isAdmin
+                ? 'Tambahkan SVG ke galeri untuk mulai memilih desain.'
+                : 'Desain SVG akan ditambahkan oleh admin.'}
           </p>
           <div className="gallery-empty-actions">
-            {(query || filter !== 'all' || category !== 'all') && (
+            {(query || filter !== 'all') && (
               <button type="button" className="btn btn-secondary" onClick={clearFilters}>
                 Tampilkan semua desain
               </button>
@@ -323,7 +258,6 @@ export function GalleryView({
       ) : (
         <div className={`gallery-grid ${layout === 'list' ? 'list-view' : ''}`}>
           {filtered.map((design) => {
-            const isFavorite = favorites.has(design.id);
             const isDeleting = deletingId === design.id;
             return (
               <article
@@ -340,19 +274,11 @@ export function GalleryView({
                   >
                     {design.isSample && <span className="design-sample-tag">Contoh</span>}
                     <img
+                      className={thumbnailPreviewMode === 'grayscale' ? 'grayscale-preview' : undefined}
                       src={svgStringToDataUrl(design.svgContent)}
                       alt={`Pratinjau desain ${design.title}`}
                       loading="lazy"
                     />
-                  </button>
-                  <button
-                    type="button"
-                    className={`design-favorite ${isFavorite ? 'active' : ''}`}
-                    aria-label={isFavorite ? `Hapus ${design.title} dari favorit` : `Tambahkan ${design.title} ke favorit`}
-                    aria-pressed={isFavorite}
-                    onClick={() => toggleFavorite(design.id)}
-                  >
-                    <Heart size={17} aria-hidden="true" />
                   </button>
                   {auth.isAdmin && (
                     <button
@@ -372,7 +298,6 @@ export function GalleryView({
                   <div className="design-card-heading">
                     <h2 className="design-title">{design.title}</h2>
                     <div className="design-file-meta">
-                      <span title={design.fileName}>{design.fileName}</span>
                       <span className="mono">{design.colorCount} warna</span>
                     </div>
                   </div>
