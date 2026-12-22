@@ -932,7 +932,12 @@ export function ConfigureView({
     });
     setSelectedPointId(nextPoint?.id ?? null);
     setFocusedPointId(null);
-    focusCrossPoint(nextPoint?.id ?? null);
+    setAlignmentGuides({});
+    if (nextPoint) {
+      focusCrossPoint(nextPoint.id);
+    } else {
+      setKeyboardPlacementActive(false);
+    }
     recordCrossAction(before, 'delete', restoredAnchor.id, removeIds.size);
     announceCrossAction(removeIds.size > 1 ? 'Pasangan cross dihapus.' : 'Cross dihapus.');
   };
@@ -1216,14 +1221,6 @@ export function ConfigureView({
               </button>
               <button
                 type="button"
-                className={`btn btn-sm ${crossConfig.customMode === 'manual' ? 'btn-primary' : 'btn-secondary'}`}
-                aria-pressed={crossConfig.customMode === 'manual'}
-                onClick={() => changeCustomMode('manual')}
-              >
-                Manual
-              </button>
-              <button
-                type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={resetCrosses}
               >
@@ -1232,27 +1229,23 @@ export function ConfigureView({
               </button>
             </div>
 
-            <p className="cross-placement-hint">
-              {previewTool === 'crosshair'
-                ? 'Klik di preview untuk memasang cross; mode Cermin memasang pasangannya otomatis.'
-                : 'Seret preview untuk menggeser tampilan. Cross tidak berubah.'}
-            </p>
             <span className="sr-only" aria-live="polite">
               {liveAnnouncement}
             </span>
 
-            <CrossSizeField
-              key={crossConfig.sizeCm}
-              sizeCm={crossConfig.sizeCm}
-              onChange={(sizeCm) => onChangeCrossConfig({ ...crossConfig, sizeCm })}
-            />
+            <div className="cross-size-fields">
+              <CrossSizeField
+                key={crossConfig.sizeCm}
+                sizeCm={crossConfig.sizeCm}
+                onChange={(sizeCm) => onChangeCrossConfig({ ...crossConfig, sizeCm })}
+              />
 
-            <CrossStrokeField
-              key={crossConfig.strokeMm}
-              strokeMm={crossConfig.strokeMm}
-              onChange={(strokeMm) => onChangeCrossConfig({ ...crossConfig, strokeMm })}
-            />
-
+              <CrossStrokeField
+                key={crossConfig.strokeMm}
+                strokeMm={crossConfig.strokeMm}
+                onChange={(strokeMm) => onChangeCrossConfig({ ...crossConfig, strokeMm })}
+              />
+            </div>
           </div>
 
           <button

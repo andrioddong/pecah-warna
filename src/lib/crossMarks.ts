@@ -152,7 +152,7 @@ export function createDefaultCrossConfig(): CrossConfig {
     preset: 'custom',
     offsetCm,
     sizeCm: 1.0,
-    strokeMm: 0.35,
+    strokeMm: Number(((1.5 * 25.4) / 72).toFixed(6)),
     customMode: 'mirror',
     points: [],
   };
