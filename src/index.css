@@ -2409,6 +2409,43 @@ body {
   filter: drop-shadow(0 11px 12px rgba(37, 89, 180, 0.12));
 }
 
+.hero-blob {
+  transform-origin: 205px 115px;
+  animation: heroBlobBreathe 6s var(--ease) infinite;
+}
+
+.hero-screen {
+  transform-origin: 185px 120px;
+  transform-box: fill-box;
+  animation: heroScreenFloat 4.2s var(--ease) infinite;
+}
+
+.hero-spark {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: heroSparkPop 3.6s var(--ease) infinite;
+}
+
+.hero-spark-one { animation-delay: -0.5s; }
+.hero-spark-two { animation-delay: -1.4s; }
+.hero-spark-three { animation-delay: -2.2s; }
+.hero-spark-four { animation-delay: -3.1s; }
+
+@keyframes heroScreenFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-7px) rotate(-0.7deg); }
+}
+
+@keyframes heroBlobBreathe {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.025) rotate(1deg); }
+}
+
+@keyframes heroSparkPop {
+  0%, 100% { opacity: 0.75; transform: scale(0.88) rotate(0deg); }
+  45% { opacity: 1; transform: scale(1.12) rotate(8deg); }
+}
+
 .admin-notice-bar {
   margin: 14px 0 0;
   border-color: #dce6f6;

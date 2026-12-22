@@ -163,18 +163,20 @@ export function GalleryView({
         </div>
         <div className="gallery-hero-art" aria-hidden="true">
           <svg viewBox="0 0 360 230" role="presentation">
-            <path d="M270 25c30 2 44 14 49 37 34 8 45 29 39 61-5 24-25 34-48 38-9 29-34 40-68 31-23 23-58 24-80 2-23 2-42-9-46-29-28-2-41-22-35-49 5-24 23-37 47-38 7-34 32-48 68-37 22-18 50-23 74-16Z" fill="#b9d5ff" opacity=".8" />
-            <rect x="82" y="44" width="206" height="143" rx="17" transform="rotate(-8 82 44)" fill="#155eef" />
-            <rect x="97" y="54" width="178" height="118" rx="10" transform="rotate(-8 97 54)" fill="#f8fbff" />
-            <path d="M126 82 181 66l54 68-102 18-21-46 14-24Z" fill="#d5e6ff" />
-            <path d="m110 147 27-36 22 17 20-30 38 38-91 16-16-5Z" fill="#76a9ff" />
-            <path d="m159 59 44-7-11 34-44 8 11-35Z" fill="#ffbd4a" />
-            <path d="m174 52 15-3-7 22-15 3 7-22Z" fill="#fff" opacity=".9" />
-            <circle cx="70" cy="60" r="9" fill="#ffb84d" />
-            <circle cx="316" cy="173" r="13" fill="#ff826e" />
-            <path d="m69 171 10-19 10 19-10 15-10-15Z" fill="#fff" />
-            <path d="m296 47 5-13 5 13 13 5-13 5-5 13-5-13-13-5 13-5Z" fill="#fff" />
-            <path d="M112 190h148" stroke="#155eef" strokeWidth="8" strokeLinecap="round" opacity=".28" />
+            <path className="hero-blob" d="M270 25c30 2 44 14 49 37 34 8 45 29 39 61-5 24-25 34-48 38-9 29-34 40-68 31-23 23-58 24-80 2-23 2-42-9-46-29-28-2-41-22-35-49 5-24 23-37 47-38 7-34 32-48 68-37 22-18 50-23 74-16Z" fill="#b9d5ff" opacity=".8" />
+            <g className="hero-screen">
+              <rect x="82" y="44" width="206" height="143" rx="17" transform="rotate(-8 82 44)" fill="#155eef" />
+              <rect x="97" y="54" width="178" height="118" rx="10" transform="rotate(-8 97 54)" fill="#f8fbff" />
+              <path d="M126 82 181 66l54 68-102 18-21-46 14-24Z" fill="#d5e6ff" />
+              <path d="m110 147 27-36 22 17 20-30 38 38-91 16-16-5Z" fill="#76a9ff" />
+              <path d="m159 59 44-7-11 34-44 8 11-35Z" fill="#ffbd4a" />
+              <path d="m174 52 15-3-7 22-15 3 7-22Z" fill="#fff" opacity=".9" />
+              <path d="M112 190h148" stroke="#155eef" strokeWidth="8" strokeLinecap="round" opacity=".28" />
+            </g>
+            <circle className="hero-spark hero-spark-one" cx="70" cy="60" r="9" fill="#ffb84d" />
+            <circle className="hero-spark hero-spark-two" cx="316" cy="173" r="13" fill="#ff826e" />
+            <path className="hero-spark hero-spark-three" d="m69 171 10-19 10 19-10 15-10-15Z" fill="#fff" />
+            <path className="hero-spark hero-spark-four" d="m296 47 5-13 5 13 13 5-13 5-5 13-5-13-13-5 13-5Z" fill="#fff" />
           </svg>
         </div>
       </section>

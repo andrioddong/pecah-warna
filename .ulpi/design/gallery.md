@@ -7,7 +7,7 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - Left sidebar: 168px, fixed under header, brand at top, 5-item navigation, demo message at bottom.
 - Header: 72px, centered 3-step workflow, brand area, home, credits/status, admin menu.
 - Main: fluid canvas with 24px outer gutter and a 5-column design grid where available.
-- Gallery hero: 220px, rounded 20px, pale cobalt field, headline on left, compact search control, illustration silhouette on right.
+- Gallery hero: 220px, rounded 20px, pale cobalt field, headline on left, compact search control, and an animated print-workshop illustration on the right. The screen floats gently, the cobalt blob breathes slowly, and decorative sparks pulse at staggered intervals.
 - Filter strip: All, Favorite, Terbaru, Populer, Kategori, grid/list view.
 - Cards: image area checkerboard 4:3, title, filename, palette dots, Preview and Pilih actions.
 
