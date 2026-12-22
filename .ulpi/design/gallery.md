@@ -13,7 +13,7 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - Main: fluid canvas with 24px outer gutter and a 5-column design grid where available.
 - Gallery hero: compact, approximately 180px tall on wide desktop and 170px at tablet widths, rounded 20px, pale cobalt field, headline on left, compact search control separated from the headline by a clear 12–16px gap, and a proportionally reduced animated print-workshop illustration on the right. Remove the supporting sentence “Temukan karya untuk proyek sablon berikutnya, lalu siapkan warna dan ukurannya.” The screen floats gently, the cobalt blob breathes slowly, and decorative sparks pulse at staggered intervals.
 - Filter strip is one mutually exclusive group with four equal-width pills and consistent Lucide icons: Gambar Semua shows every design alphabetically by title; Gambar Terbaru shows every design newest-first by `createdAt`; Gambar Hitam Putih shows designs with exactly one color; Gambar Berwarna shows designs with more than one color. Search composes with the selected filter. Grid/list is a separate display control.
-- Cards: image area checkerboard 4:3, title, color count, palette dots, Preview and Pilih actions. Hide the filename subtext to keep the cards uncluttered.
+- Cards: grid mode retains the checkerboard 4:3 image area, title, color count, palette dots, and Pilih action. In list mode use a compact proof-row: fixed 160px-wide thumbnail, a grouped title/color-count block, palette preview, and a right-sized Pilih action; center contents vertically and avoid large empty horizontal zones. Hide filename subtext.
 
 ## Mobile
 - Keep the compact four-action mobile bottom navigation, restyled as a floating dock centered above the safe area to match the desktop dock.
@@ -27,6 +27,7 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - Hero heading and search control retain a visible 12–16px vertical gap on desktop and mobile, avoiding a cramped stack.
 - Loading: 5 skeleton cards and a skeleton hero.
 - Card: default, hover (border/shadow feedback without translating the card), selected, deleting. No favorite controls or favorite filter.
+- List card: compact horizontal row on desktop/tablet with a 160px thumbnail, grouped metadata and palette, and a button no wider than needed; stack cleanly on narrow mobile screens.
 - Gallery filter states: exactly one of Semua, Terbaru, Gambar Hitam Putih, and Gambar Berwarna is active. The color-count filters use design metadata and do not alter artwork. Empty states explain when a color-count filter has no matches.
 - Upload: only admin can see upload action and delete controls.
 
@@ -36,6 +37,7 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - Card actions remain real buttons, and preview thumb is not the sole action target.
 - Gallery filter controls are keyboard-operable toggle buttons with `aria-pressed`; exactly one of the four gallery filters is active at a time.
 - All four filter pills have equal widths, consistent icon treatment, and horizontally scroll as a group when the viewport is too narrow to show them all.
+- List view aligns each thumbnail, metadata, palette, and action consistently; its button does not stretch across the row and its thumbnail does not dominate the available width.
 - Switching filters must not shift the page horizontally when the result count changes; reserve stable scrollbar space and avoid card translation on hover during content replacement.
 - Sidebar, dock, and filters use semantic nav/buttons with aria-current or aria-pressed.
 - Dock tooltips appear on hover and keyboard focus; disabled actions remain visibly disabled and cannot activate.
@@ -48,6 +50,7 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - The hearts and Favorit/Populer/Kategori controls are absent; all/newest sorting and grid/list controls remain.
 - Semua displays all designs alphabetically by title; Terbaru sorts by `createdAt` descending; Gambar Hitam Putih displays only one-color designs; Gambar Berwarna displays only designs with more than one color.
 - Filter labels are Gambar Semua, Gambar Terbaru, Gambar Hitam Putih, and Gambar Berwarna; all pills have equal widths and an icon.
+- List view uses compact aligned rows, readable metadata, and a content-sized selection action on desktop; on mobile it stacks without clipping or horizontal overflow.
 - Search and upload/delete flows remain functional.
 - The specified supporting sentence is absent and the desktop hero is reduced from its previous 220px minimum to approximately 180px; tablet hero is approximately 170px, while mobile remains content-driven.
 - No horizontal overflow at 375px, 768px, and 1280px.

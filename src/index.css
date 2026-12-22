@@ -3006,12 +3006,12 @@ body {
   }
 
   .gallery-grid.list-view .design-card {
-    flex-direction: row;
+    flex-direction: column;
   }
 
   .gallery-grid.list-view .design-thumb-container {
-    width: 34%;
-    aspect-ratio: 1 / 1;
+    width: 100%;
+    aspect-ratio: 4 / 3;
   }
 
   .gallery-grid.list-view .design-card-body {
@@ -3193,11 +3193,12 @@ body {
 
   .gallery-grid.list-view .design-card {
     flex-direction: row;
-    min-height: 148px;
+    min-height: 132px;
   }
 
   .gallery-grid.list-view .design-thumb-container {
-    width: 188px;
+    width: 160px;
+    flex: 0 0 160px;
     aspect-ratio: 4 / 3;
   }
 
@@ -3205,12 +3206,32 @@ body {
     min-width: 0;
     flex: 1;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(150px, 0.7fr) minmax(150px, 0.55fr);
+    grid-template-columns: minmax(130px, 220px) minmax(80px, 120px) max-content;
+    gap: 12px;
+    padding: 12px 16px;
     align-items: center;
   }
 
+  .gallery-grid.list-view .design-card-details {
+    justify-content: flex-start;
+  }
+
+  .gallery-grid.list-view .palette-dots {
+    max-width: 120px;
+  }
+
+  .gallery-grid.list-view .color-count-tag {
+    display: none;
+  }
+
   .gallery-grid.list-view .design-card-footer {
-    width: 100%;
+    width: auto;
+    justify-self: end;
+  }
+
+  .gallery-grid.list-view .design-card-footer .btn {
+    width: auto;
+    white-space: nowrap;
   }
 }
 
