@@ -1,4 +1,4 @@
-import { Cloud, HardDrive, Lock, ShieldCheck } from 'lucide-react';
+import { House, Lock, ShieldCheck } from 'lucide-react';
 import type { AppStep, AuthSessionState } from '../types';
 
 interface HeaderProps {
@@ -77,17 +77,16 @@ export function Header({
         </nav>
 
         <div className="header-actions">
-          <span
-            className={`mode-indicator ${auth.mode === 'supabase' ? 'cloud' : ''}`}
-            title={
-              auth.mode === 'supabase'
-                ? 'Terhubung ke Supabase Storage & Auth'
-                : 'Mode Demo Lokal (IndexedDB browser). Tambahkan kredensial Supabase di .env.local untuk mode cloud.'
-            }
+          <button
+            id="header-home-btn"
+            type="button"
+            className="btn btn-icon btn-secondary"
+            aria-label="Kembali ke menu utama"
+            title="Menu utama"
+            onClick={() => onSelectStep('gallery')}
           >
-            {auth.mode === 'supabase' ? <Cloud size={12} /> : <HardDrive size={12} />}
-            {auth.mode === 'supabase' ? 'Supabase' : 'Demo Lokal'}
-          </span>
+            <House size={17} />
+          </button>
 
           <button
             id="header-admin-btn"

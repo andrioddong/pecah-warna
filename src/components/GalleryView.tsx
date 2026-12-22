@@ -55,10 +55,6 @@ export function GalleryView({
       <div className="page-intro">
         <div>
           <h1 className="page-title">Galeri Desain SVG</h1>
-          <p className="page-subtitle">
-            Pilih desain vektor hasil trace di bawah untuk mengatur ukuran sablon (cm), memasang
-            tanda cross registrasi, dan memisahkan warnanya menjadi PDF vektor siap afdruk.
-          </p>
         </div>
 
         {auth.isAdmin && (
