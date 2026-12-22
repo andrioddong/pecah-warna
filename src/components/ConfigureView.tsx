@@ -198,6 +198,7 @@ export function ConfigureView({
     yRatio: number;
   } | null>(null);
   const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pointerInteractionRef = useRef(false);
   const pinchRef = useRef<{ startDistance: number; startZoom: number } | null>(null);
   const pendingTouchPlacementRef = useRef<{
     pointerId: number;
@@ -375,6 +376,9 @@ export function ConfigureView({
   }, []);
 
   const handlePreviewPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    pointerInteractionRef.current = true;
+    setKeyboardPlacementActive(false);
+    setFocusedPointId(null);
     if (e.pointerType !== 'touch') return;
     const touches = touchPointersRef.current;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -786,6 +790,7 @@ export function ConfigureView({
       (e.target as Element).closest('[data-cross-point="true"]')
     )
       return;
+    pointerInteractionRef.current = false;
     const increments: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -795,6 +800,7 @@ export function ConfigureView({
     const movement = increments[e.key];
     if (movement) {
       e.preventDefault();
+      setKeyboardPlacementActive(true);
       const step = e.shiftKey ? 1 : 0.1;
       setKeyboardPlacement((current) => ({
         xCm: Number(
@@ -985,6 +991,8 @@ export function ConfigureView({
 
   const handlePointKeyDown = (e: KeyboardEvent<SVGGElement>, id: string) => {
     if (previewToolRef.current !== 'crosshair') return;
+    pointerInteractionRef.current = false;
+    setFocusedPointId(id);
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       removePoint(id);
@@ -1319,7 +1327,7 @@ export function ConfigureView({
                   if (
                     previewToolRef.current === 'crosshair' &&
                     e.target === e.currentTarget &&
-                    e.currentTarget.matches(':focus-visible')
+                    !pointerInteractionRef.current
                   ) {
                     setKeyboardPlacementActive(true);
                   }
@@ -1424,11 +1432,11 @@ export function ConfigureView({
                       aria-pressed={isSelected}
                       aria-disabled={previewTool === 'hand'}
                       style={{ pointerEvents: previewTool === 'hand' ? 'none' : undefined }}
-                      onFocus={(e) => {
+                      onFocus={() => {
                         if (previewToolRef.current !== 'crosshair') return;
                         setSelectedPointId(pt.id);
                         setFocusedPointId(
-                          e.currentTarget.matches(':focus-visible') ? pt.id : null,
+                          pointerInteractionRef.current ? null : pt.id,
                         );
                       }}
                       onBlur={() => setFocusedPointId(null)}
