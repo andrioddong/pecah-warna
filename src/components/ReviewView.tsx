@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Download,
@@ -71,6 +71,16 @@ export function ReviewView({
   const [viewFilter, setViewFilter] = useState<ReviewViewFilter>('both');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [autoThreshold, setAutoThreshold] = useState(48);
+  const [chokeDraft, setChokeDraft] = useState(underbaseConfig.chokeMm.toFixed(1));
+  const chokeDraftRef = useRef(chokeDraft);
+
+  useEffect(() => {
+    const draftValue = Number(chokeDraftRef.current);
+    if (chokeDraftRef.current.trim() !== '' && draftValue === underbaseConfig.chokeMm) return;
+    const nextDraft = underbaseConfig.chokeMm.toFixed(1);
+    chokeDraftRef.current = nextDraft;
+    setChokeDraft(nextDraft);
+  }, [underbaseConfig.chokeMm]);
 
   const bounds = useMemo(
     () => computeArtboardBounds(designWidthCm, designHeightCm, crossConfig, 0.25),
@@ -326,24 +336,50 @@ export function ReviewView({
                 </div>
 
                 <div>
-                  <div className="slider-head">
-                    <span>Choke / Kerut Vektor</span>
-                    <span className="mono">{underbaseConfig.chokeMm.toFixed(1)} mm</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <label className="field-label" htmlFor="underbase-choke-input" style={{ marginBottom: 0 }}>
+                      Choke / Kerut Vektor
+                    </label>
+                    <div className="input-unit-wrap" style={{ width: 100, flexShrink: 0 }}>
+                      <input
+                        id="underbase-choke-input"
+                        type="number"
+                        className="input"
+                        min="0"
+                        max="1"
+                        step="0.1"
+                        value={chokeDraft}
+                        onChange={(e) => {
+                          const { value, valueAsNumber, validity } = e.target;
+                          chokeDraftRef.current = value;
+                          setChokeDraft(value);
+                          if (
+                            value.trim() === '' ||
+                            !validity.valid ||
+                            !Number.isFinite(valueAsNumber)
+                          ) {
+                            return;
+                          }
+                          onChangeUnderbase({
+                            ...underbaseConfig,
+                            chokeMm: valueAsNumber,
+                          });
+                        }}
+                        onBlur={(e) => {
+                          if (
+                            e.target.value.trim() === '' ||
+                            !e.target.validity.valid ||
+                            !Number.isFinite(e.target.valueAsNumber)
+                          ) {
+                            const nextDraft = underbaseConfig.chokeMm.toFixed(1);
+                            chokeDraftRef.current = nextDraft;
+                            setChokeDraft(nextDraft);
+                          }
+                        }}
+                      />
+                      <span className="input-unit">mm</span>
+                    </div>
                   </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="1.0"
-                    step="0.1"
-                    className="range-input"
-                    value={underbaseConfig.chokeMm}
-                    onChange={(e) =>
-                      onChangeUnderbase({
-                        ...underbaseConfig,
-                        chokeMm: parseFloat(e.target.value),
-                      })
-                    }
-                  />
                   <p className="field-hint">
                     0.0 mm menghasilkan siluet blok dasar penuh bersih tanpa celah dalam.
                   </p>

@@ -216,6 +216,42 @@ Bound to [DESIGN.md](./DESIGN.md). Replace slider controls for cross size and st
 - Cognitive load: pass; direct numeric entry replaces imprecise sliders without extra controls.
 - Scored critique: hierarchy 3, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
 
+## Addendum: Numeric choke / kerut control
+
+Bound to [DESIGN.md](./DESIGN.md). In the Underbase controls, replace only the Choke / Kerut Vektor slider with a numeric input field. Follow the supplied visual reference's compact label/value row and existing app input styles; do not alter the Underbase card, toggle, color, or layer-order controls.
+
+### Flow and states
+
+1. The user enters choke amount directly in the **Choke / Kerut Vektor** number field.
+2. Display and edit the existing millimeter value (`mm`) with one decimal place.
+3. Valid input updates the Underbase configuration and preview/export immediately.
+4. Preserve the current range of `0.0`–`1.0 mm` in `0.1 mm` increments. Empty, invalid, or out-of-range input must not write invalid configuration.
+5. Keep the existing explanatory hint for the zero value.
+
+### Accessibility and responsive behavior
+
+- Use a native `type="number"` field with an explicit associated label, `min="0"`, `max="1"`, and `step="0.1"`.
+- Show `mm` next to the input using the established input-unit pattern; retain mono styling for the value.
+- Keep keyboard operation, visible focus, and readable label/unit on narrow layouts.
+- Do not change other range controls, including unrelated sliders elsewhere in Review.
+
+### Acceptance criteria
+
+- [ ] Choke / Kerut Vektor uses a numeric field only; the slider is removed.
+- [ ] The field displays `mm` and preserves the 0.0–1.0 mm range and 0.1 mm increments.
+- [ ] Valid changes update preview and export; invalid/empty/out-of-range values leave the previous value intact.
+- [ ] Zero-value helper text remains and accurately describes the effect.
+- [ ] Underbase color, enable switch, layer order, and unrelated sliders remain unchanged.
+- [ ] Build, lint, and `git diff --check` pass.
+
+### Pre-Flight addendum
+
+- Identity lock: pass; reuse existing number/unit input styles and the supplied reference's row hierarchy.
+- State coverage: pass; valid, empty, invalid, min/max, zero, keyboard, and narrow layouts covered.
+- Accessibility: pass; native numeric input, explicit label, visible unit and focus.
+- Cognitive load: pass; precise direct entry replaces slider interaction without adding controls.
+- Scored critique: hierarchy 3, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
+
 ### Acceptance criteria
 
 - [ ] Custom starts empty, preserving the existing behavior requested for preset marks.
