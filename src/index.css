@@ -489,7 +489,7 @@ button {
 
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -1823,6 +1823,10 @@ button {
   .workbench {
     grid-template-columns: 300px minmax(0, 1fr);
   }
+
+  .gallery-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {
@@ -1863,6 +1867,10 @@ button {
 
   .workbench {
     grid-template-columns: 1fr;
+  }
+
+  .gallery-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .panel-rail {
@@ -1907,6 +1915,11 @@ button {
 
   .header-actions {
     gap: 0;
+  }
+
+  .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 
   #header-admin-btn {
