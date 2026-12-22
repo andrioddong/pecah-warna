@@ -89,9 +89,9 @@ export function getClosestCrossPairAxis(
   designWidthCm: number,
   designHeightCm: number
 ): CrossPairAxis {
-  const horizontalDistance = Math.min(Math.abs(xCm), Math.abs(designWidthCm - xCm));
-  const verticalDistance = Math.min(Math.abs(yCm), Math.abs(designHeightCm - yCm));
-  return horizontalDistance <= verticalDistance ? 'horizontal' : 'vertical';
+  const horizontalOffset = Math.abs(xCm - designWidthCm / 2) / designWidthCm;
+  const verticalOffset = Math.abs(yCm - designHeightCm / 2) / designHeightCm;
+  return horizontalOffset >= verticalOffset ? 'horizontal' : 'vertical';
 }
 
 export function reflectCrossPoint(
