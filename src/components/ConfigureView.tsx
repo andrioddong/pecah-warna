@@ -12,7 +12,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Crosshair,
-  Hand,
   Lock,
   Maximize2,
   Minus,
@@ -1195,32 +1194,17 @@ export function ConfigureView({
 
             <div className="cross-tool-row">
               <span className="field-label">Alat</span>
-              <div className="cross-tool-buttons" role="group" aria-label="Alat pratinjau">
-                <button
-                  id="cross-shape-crosshair"
-                  type="button"
-                  className={`btn btn-sm crosshair-tool ${previewTool === 'crosshair' ? 'btn-primary' : 'btn-secondary'}`}
-                  aria-label="Crosshair"
-                  aria-pressed={previewTool === 'crosshair'}
-                  onClick={() =>
-                    selectPreviewTool(previewTool === 'crosshair' ? 'hand' : 'crosshair')
-                  }
-                >
-                  <Crosshair size={15} />
-                  Crosshair
-                </button>
-                <button
-                  id="preview-tool-hand"
-                  type="button"
-                  className={`btn btn-sm ${previewTool === 'hand' ? 'btn-primary' : 'btn-secondary'}`}
-                  aria-label="Tangan"
-                  aria-pressed={previewTool === 'hand'}
-                  onClick={() => selectPreviewTool('hand')}
-                >
-                  <Hand size={15} />
-                  Tangan
-                </button>
-              </div>
+              <button
+                id="preview-tool-toggle"
+                type="button"
+                className={`btn btn-sm crosshair-tool ${previewTool === 'crosshair' ? 'btn-primary' : 'btn-secondary'}`}
+                aria-label={`Alat pratinjau: ${previewTool === 'crosshair' ? 'Crosshair' : 'Tangan'}`}
+                aria-pressed={previewTool === 'crosshair'}
+                onClick={() => selectPreviewTool(previewTool === 'crosshair' ? 'hand' : 'crosshair')}
+              >
+                <Crosshair size={15} />
+                Crosshair
+              </button>
             </div>
 
             <div className="cross-mode-row" role="group" aria-label="Mode penempatan cross">
