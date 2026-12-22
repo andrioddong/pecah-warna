@@ -195,7 +195,7 @@ export function ReviewView({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onBackToConfigure}>
               <ArrowLeft size={14} />
-              Kembali ke ukuran &amp; cross
+              Ubah Ukuran/Cross
             </button>
             <h1 className="review-summary-title">{design.title}</h1>
           </div>
@@ -226,7 +226,6 @@ export function ReviewView({
             <button
               type="button"
               className={`seg-btn ${viewFilter === 'both' ? 'active' : ''}`}
-              aria-pressed={viewFilter === 'both'}
               onClick={() => setViewFilter('both')}
             >
               Warna + H/P
@@ -234,7 +233,6 @@ export function ReviewView({
             <button
               type="button"
               className={`seg-btn ${viewFilter === 'color' ? 'active' : ''}`}
-              aria-pressed={viewFilter === 'color'}
               onClick={() => setViewFilter('color')}
             >
               Berwarna
@@ -242,7 +240,6 @@ export function ReviewView({
             <button
               type="button"
               className={`seg-btn ${viewFilter === 'bw' ? 'active' : ''}`}
-              aria-pressed={viewFilter === 'bw'}
               onClick={() => setViewFilter('bw')}
             >
               Hitam-Putih
@@ -257,7 +254,7 @@ export function ReviewView({
             onClick={onOpenPdfModal}
           >
             <Download size={16} />
-            Ekspor PDF
+            Download PDF Vektor
           </button>
         </div>
       </div>
@@ -426,18 +423,16 @@ export function ReviewView({
                         id={`select-layer-${layer.id}`}
                         type="checkbox"
                         checked={isSelected}
-                        aria-label={`Pilih ${layer.name} untuk digabung`}
                         onChange={() => toggleSelect(layer.id)}
                         title="Centang untuk gabung warna"
                       />
                       <div
                         className="layer-color-swatch"
                         style={{ background: layer.color }}
-                        title={`Ubah warna ${layer.name}`}
+                        title="Klik untuk ubah warna"
                       >
                         <input
                           type="color"
-                          aria-label={`Warna ${layer.name}`}
                           value={layer.color}
                           onChange={(e) =>
                             updateLayer(layer.id, { color: e.target.value.toUpperCase() })
@@ -456,8 +451,6 @@ export function ReviewView({
                         className="btn btn-ghost btn-icon"
                         style={{ width: 28, height: 28 }}
                         title={layer.visible ? 'Sembunyikan layer' : 'Tampilkan layer'}
-                        aria-label={`${layer.visible ? 'Sembunyikan' : 'Tampilkan'} ${layer.name}`}
-                        aria-pressed={layer.visible}
                         onClick={() => updateLayer(layer.id, { visible: !layer.visible })}
                       >
                         {layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}

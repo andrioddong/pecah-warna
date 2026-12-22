@@ -1,7 +1,6 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { FileUp, Upload, X } from 'lucide-react';
 import { analyzeSvgMetadata, sanitizeSvg, svgStringToDataUrl } from '../lib/svgProcessor';
-import { useDialogFocus } from '../lib/useDialogFocus';
 
 interface UploadModalProps {
   onClose: () => void;
@@ -10,7 +9,6 @@ interface UploadModalProps {
 
 export function UploadModal({ onClose, onUpload }: UploadModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [title, setTitle] = useState('');
   const [fileName, setFileName] = useState('');
@@ -18,7 +16,6 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
   const [palette, setPalette] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  useDialogFocus(dialogRef, onClose, !submitting);
 
   const processFile = async (file: File) => {
     setError(null);
@@ -77,23 +74,11 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !submitting) onClose();
-      }}
-    >
-      <div
-        ref={dialogRef}
-        className="modal-card wide"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="upload-dialog-title"
-      >
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card wide" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="modal-header">
-          <h2 id="upload-dialog-title" className="modal-title">Upload Desain SVG Hasil Trace</h2>
-          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Tutup" disabled={submitting}>
+          <h2 className="modal-title">Upload Desain SVG Hasil Trace</h2>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Tutup">
             <X size={18} />
           </button>
         </div>
@@ -168,7 +153,7 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={submitting}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
             Batal
           </button>
           <button
