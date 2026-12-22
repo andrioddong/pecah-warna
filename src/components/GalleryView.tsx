@@ -24,9 +24,8 @@ interface GalleryViewProps {
   onResetSamples: () => Promise<void>;
 }
 
-type GalleryFilter = 'all' | 'newest';
+type GalleryFilter = 'all' | 'newest' | 'black-and-white' | 'color';
 type GalleryLayout = 'grid' | 'list';
-type ThumbnailPreviewMode = 'grayscale' | 'color';
 
 export function GalleryView({
   designs,
@@ -40,19 +39,27 @@ export function GalleryView({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<GalleryFilter>('all');
   const [layout, setLayout] = useState<GalleryLayout>('grid');
-  const [thumbnailPreviewMode, setThumbnailPreviewMode] = useState<ThumbnailPreviewMode>('color');
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const results = designs.filter((design) =>
-      !q || design.title.toLowerCase().includes(q) || design.fileName.toLowerCase().includes(q),
-    );
+    const results = designs.filter((design) => {
+      const matchesQuery =
+        !q || design.title.toLowerCase().includes(q) || design.fileName.toLowerCase().includes(q);
+      const matchesColorFilter =
+        filter === 'black-and-white'
+          ? design.colorCount === 1
+          : filter === 'color'
+            ? design.colorCount > 1
+            : true;
+
+      return matchesQuery && matchesColorFilter;
+    });
 
     if (filter === 'newest') {
       return results.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     }
-    return results;
+    return results.sort((a, b) => a.title.localeCompare(b.title, 'id', { numeric: true }));
   }, [designs, filter, query]);
 
   const handleDelete = async (design: DesignRecord) => {
@@ -155,7 +162,7 @@ export function GalleryView({
       )}
 
       <div className="gallery-toolbar">
-        <div className="gallery-filters" role="group" aria-label="Filter dan mode pratinjau galeri">
+        <div className="gallery-filters" role="group" aria-label="Filter galeri">
           <button
             type="button"
             className={`filter-chip ${filter === 'all' ? 'active' : ''}`}
@@ -174,17 +181,17 @@ export function GalleryView({
           </button>
           <button
             type="button"
-            className={`filter-chip ${thumbnailPreviewMode === 'grayscale' ? 'active' : ''}`}
-            aria-pressed={thumbnailPreviewMode === 'grayscale'}
-            onClick={() => setThumbnailPreviewMode('grayscale')}
+            className={`filter-chip ${filter === 'black-and-white' ? 'active' : ''}`}
+            aria-pressed={filter === 'black-and-white'}
+            onClick={() => setFilter('black-and-white')}
           >
             Gambar Hitam Putih
           </button>
           <button
             type="button"
-            className={`filter-chip ${thumbnailPreviewMode === 'color' ? 'active' : ''}`}
-            aria-pressed={thumbnailPreviewMode === 'color'}
-            onClick={() => setThumbnailPreviewMode('color')}
+            className={`filter-chip ${filter === 'color' ? 'active' : ''}`}
+            aria-pressed={filter === 'color'}
+            onClick={() => setFilter('color')}
           >
             Gambar Berwarna
           </button>
@@ -237,6 +244,10 @@ export function GalleryView({
           <p>
             {query
               ? 'Coba kata kunci lain atau tampilkan kembali semua desain.'
+              : filter === 'black-and-white'
+                ? 'Belum ada desain dengan satu warna.'
+                : filter === 'color'
+                  ? 'Belum ada desain dengan lebih dari satu warna.'
               : auth.isAdmin
                 ? 'Tambahkan SVG ke galeri untuk mulai memilih desain.'
                 : 'Desain SVG akan ditambahkan oleh admin.'}
@@ -274,7 +285,6 @@ export function GalleryView({
                   >
                     {design.isSample && <span className="design-sample-tag">Contoh</span>}
                     <img
-                      className={thumbnailPreviewMode === 'grayscale' ? 'grayscale-preview' : undefined}
                       src={svgStringToDataUrl(design.svgContent)}
                       alt={`Pratinjau desain ${design.title}`}
                       loading="lazy"

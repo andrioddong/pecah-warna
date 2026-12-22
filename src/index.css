@@ -2601,10 +2601,6 @@ body {
   filter: drop-shadow(0 3px 6px rgba(25, 45, 80, 0.1));
 }
 
-.design-thumb-wrap img.grayscale-preview {
-  filter: grayscale(1) drop-shadow(0 3px 6px rgba(25, 45, 80, 0.1));
-}
-
 .design-card-delete {
   position: absolute;
   z-index: 2;

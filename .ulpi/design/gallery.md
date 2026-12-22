@@ -12,7 +12,7 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - Header: 72px, centered 3-step workflow, brand area, home, credits/status, admin menu.
 - Main: fluid canvas with 24px outer gutter and a 5-column design grid where available.
 - Gallery hero: compact, approximately 180px tall on wide desktop and 170px at tablet widths, rounded 20px, pale cobalt field, headline on left, compact search control, and a proportionally reduced animated print-workshop illustration on the right. Remove the supporting sentence “Temukan karya untuk proyek sablon berikutnya, lalu siapkan warna dan ukurannya.” The screen floats gently, the cobalt blob breathes slowly, and decorative sparks pulse at staggered intervals.
-- Filter strip: Semua, Terbaru, preview-mode choices Gambar Hitam Putih and Gambar Berwarna, plus grid/list view. Preview mode is mutually exclusive and only changes thumbnail rendering; it does not filter or modify the source SVG, palette metadata, or print/export colors.
+- Filter strip is one mutually exclusive group: Semua shows every design alphabetically by title; Terbaru shows every design newest-first by `createdAt`; Gambar Hitam Putih shows designs with exactly one color; Gambar Berwarna shows designs with more than one color. Search composes with the selected filter. Grid/list is a separate display control.
 - Cards: image area checkerboard 4:3, title, color count, palette dots, Preview and Pilih actions. Hide the filename subtext to keep the cards uncluttered.
 
 ## Mobile
@@ -26,14 +26,14 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - Hero stays compact after the supporting sentence is removed; the heading, search control, and illustration remain vertically centered without clipping.
 - Loading: 5 skeleton cards and a skeleton hero.
 - Card: default, hover, selected, deleting. No favorite controls or favorite filter.
-- Gallery preview mode: default colored; black-and-white applies grayscale to thumbnail artwork only; color mode restores original artwork colors. Both modes show the same designs and palette metadata.
+- Gallery filter states: exactly one of Semua, Terbaru, Gambar Hitam Putih, and Gambar Berwarna is active. The color-count filters use design metadata and do not alter artwork. Empty states explain when a color-count filter has no matches.
 - Upload: only admin can see upload action and delete controls.
 
 ## Accessibility
 - Search has label and visible 3px focus ring.
 - Logo images have meaningful alt text when their parent is not already named; if wrapped by the existing home button, avoid duplicate screen-reader announcements and preserve its accessible name.
 - Card actions remain real buttons, and preview thumb is not the sole action target.
-- Preview mode controls are keyboard-operable toggle buttons with `aria-pressed` and announce the active rendering mode; grayscale preview does not alter source data or exported output.
+- Gallery filter controls are keyboard-operable toggle buttons with `aria-pressed`; exactly one of the four gallery filters is active at a time.
 - Sidebar, dock, and filters use semantic nav/buttons with aria-current or aria-pressed.
 - Dock tooltips appear on hover and keyboard focus; disabled actions remain visibly disabled and cannot activate.
 - Touch targets are at least 44px; contrast uses locked tokens.
@@ -43,7 +43,7 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - Gallery matches the supplied reference's overall composition without cloning artwork or copy.
 - Existing SVG selection and processing behavior remains unchanged.
 - The hearts and Favorit/Populer/Kategori controls are absent; all/newest sorting and grid/list controls remain.
-- Selecting Gambar Hitam Putih visibly renders every thumbnail in grayscale; Gambar Berwarna restores the original colors without changing palette data.
+- Semua displays all designs alphabetically by title; Terbaru sorts by `createdAt` descending; Gambar Hitam Putih displays only one-color designs; Gambar Berwarna displays only designs with more than one color.
 - Search and upload/delete flows remain functional.
 - The specified supporting sentence is absent and the desktop hero is reduced from its previous 220px minimum to approximately 180px; tablet hero is approximately 170px, while mobile remains content-driven.
 - No horizontal overflow at 375px, 768px, and 1280px.
