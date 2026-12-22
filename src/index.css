@@ -914,17 +914,6 @@ button {
   outline-offset: 2px;
 }
 
-.cross-mode-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.cross-mode-row .btn {
-  flex: 1 1 auto;
-}
-
 .cross-placement-hint {
   margin: 8px 0 0;
   color: var(--ink-muted);

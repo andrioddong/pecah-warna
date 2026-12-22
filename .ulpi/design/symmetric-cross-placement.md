@@ -321,7 +321,7 @@ Bound to [DESIGN.md](./DESIGN.md) and the user's supplied Configure screenshot. 
 - **Tool:** hide every alternative cross model; show one compact, selected **Crosshair** tool button (crosshair is the default and only supported shape in this workflow). Keep its active styling/focus and accessible selected state.
 - **Position presets:** hide Kiri & Kanan, Atas & Bawah, 4 Sisi, and Custom pills. Custom is the only Configure placement workflow and starts empty.
 - **Distance from design:** remove the offset slider and its value input. Click location is the authoritative distance; do not retain a dead control or change the clicked coordinate based on an offset.
-- **Cermin / Manual / Reset:** keep all three visible in one aligned compact row. Cermin is selected by default. Reset clears marks and selects Cermin.
+- **Mirror behavior / Reset:** keep mirrored placement as the default active behavior without displaying a separate Cermin pill. Place the Crosshair tool and Reset button side by side in one aligned control row. Reset clears marks and restores the default mirrored behavior. Preserve any existing mode logic; do not make a visual or behavioral redesign beyond hiding the redundant Cermin control.
 - **Add Pasangan / Add Titik:** hide the button; canvas click is the single add action and preserves mirrored/manual behavior.
 - Remove the red **“Mode Custom aktif”** alert container and status prose. Replace it, if needed, with one short neutral helper line: “Klik di preview untuk memasang cross; mode Cermin memasang pasangannya otomatis.” No red box or bold active-mode banner.
 - Move **Undo** and **Hapus Cross** to the preview header above the artboard, keeping accessible labels, disabled states, delete-selection behavior, and live announcements. Keep the existing zoom controls and stats usable without crowding; allow responsive wrapping.
@@ -345,7 +345,7 @@ Bound to [DESIGN.md](./DESIGN.md) and the user's supplied Configure screenshot. 
 - [ ] Clicking an artboard point places a cross; in default Cermin mode the reflected partner appears automatically.
 - [ ] Manual mode remains available and preserves independent behavior.
 - [ ] Distance from design is controlled by click location; no slider or dead offset input remains.
-- [ ] Cermin, Manual, and Reset are aligned together; no Add Pasangan/Add Titik action remains.
+- [ ] The Cermin pill is hidden while default mirrored placement remains functional; Crosshair and Reset are aligned side by side; no Add Pasangan/Add Titik action remains.
 - [ ] Reset clears marks and stays in empty Custom/Cermin.
 - [ ] Red custom-mode status box/banner is removed; a concise neutral instruction is used if helpful.
 - [ ] Undo and Hapus Cross appear in the preview header with correct enabled/disabled and selected-cross behavior.

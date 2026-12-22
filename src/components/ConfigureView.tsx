@@ -35,7 +35,6 @@ import {
 } from '../lib/svgProcessor';
 import type {
   CrossConfig,
-  CrossPairAxis,
   CrossPoint,
   CrossPreset,
   DesignRecord,
@@ -1013,58 +1012,6 @@ export function ConfigureView({
     setLiveAnnouncement(point.pairId ? 'Pasangan cross cermin dipindahkan.' : 'Cross dipindahkan.');
   };
 
-  const changeCustomMode = (mode: CrossConfig['customMode']) => {
-    if (mode === crossConfig.customMode) return;
-    const before = captureCrossState();
-    let points = crossConfig.points;
-    if (mode === 'manual') {
-      points = points.map(
-        ({ pairId: _pairId, pairAxis: _pairAxis, pairAnchor: _pairAnchor, ...point }) => point,
-      );
-    } else {
-      const used = new Set<string>();
-      const links = new Map<string, { pairId: string; axis: CrossPairAxis; anchor: boolean }>();
-      points.forEach((point, index) => {
-        if (point.pairId || used.has(point.id)) return;
-        const axis = getClosestCrossPairAxis(point.xCm, designWidthCm);
-        const reflected = reflectCrossPoint(point, axis, designWidthCm, designHeightCm);
-        if (
-          Math.abs(point.xCm - reflected.xCm) < 0.01 &&
-          Math.abs(point.yCm - reflected.yCm) < 0.01
-        )
-          return;
-        const partner = points.find(
-          (candidate, candidateIndex) =>
-            candidateIndex !== index &&
-            !candidate.pairId &&
-            !used.has(candidate.id) &&
-            Math.abs(candidate.xCm - reflected.xCm) < 0.001 &&
-            Math.abs(candidate.yCm - reflected.yCm) < 0.001,
-        );
-        if (!partner) return;
-        const pairId = `pair-${crypto.randomUUID()}`;
-        used.add(point.id);
-        used.add(partner.id);
-        links.set(point.id, { pairId, axis, anchor: true });
-        links.set(partner.id, { pairId, axis, anchor: false });
-      });
-      points = points.map((point) => {
-        const link = links.get(point.id);
-        return link
-          ? {
-              ...point,
-              pairId: link.pairId,
-              pairAxis: link.axis,
-              pairAnchor: link.anchor,
-            }
-          : point;
-      });
-    }
-    onChangeCrossConfig({ ...crossConfig, customMode: mode, points });
-    recordCrossAction(before, 'mode');
-    setLiveAnnouncement(mode === 'mirror' ? 'Mode Cermin aktif.' : 'Mode Manual aktif.');
-  };
-
   const resetCrosses = () => {
     clearCrossHistory();
     setSelectedPointId(null);
@@ -1196,36 +1143,27 @@ export function ConfigureView({
 
             <div className="cross-tool-row">
               <span className="field-label">Alat</span>
-              <button
-                id="preview-tool-toggle"
-                type="button"
-                className={`btn btn-sm crosshair-tool ${previewTool === 'crosshair' ? 'btn-primary' : 'btn-secondary'}`}
-                aria-label={`Alat pratinjau: ${previewTool === 'crosshair' ? 'Crosshair' : 'Tangan'}`}
-                aria-pressed={previewTool === 'crosshair'}
-                onClick={() => selectPreviewTool(previewTool === 'crosshair' ? 'hand' : 'crosshair')}
-              >
-                <Crosshair size={15} />
-                Crosshair
-              </button>
-            </div>
-
-            <div className="cross-mode-row" role="group" aria-label="Mode penempatan cross">
-              <button
-                type="button"
-                className={`btn btn-sm ${crossConfig.customMode === 'mirror' ? 'btn-primary' : 'btn-secondary'}`}
-                aria-pressed={crossConfig.customMode === 'mirror'}
-                onClick={() => changeCustomMode('mirror')}
-              >
-                Cermin
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={resetCrosses}
-              >
-                <RotateCcw size={12} />
-                Reset
-              </button>
+              <div className="cross-tool-buttons">
+                <button
+                  id="preview-tool-toggle"
+                  type="button"
+                  className={`btn btn-sm crosshair-tool ${previewTool === 'crosshair' ? 'btn-primary' : 'btn-secondary'}`}
+                  aria-label={`Alat pratinjau: ${previewTool === 'crosshair' ? 'Crosshair' : 'Tangan'}`}
+                  aria-pressed={previewTool === 'crosshair'}
+                  onClick={() => selectPreviewTool(previewTool === 'crosshair' ? 'hand' : 'crosshair')}
+                >
+                  <Crosshair size={15} />
+                  Crosshair
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={resetCrosses}
+                >
+                  <RotateCcw size={12} />
+                  Reset
+                </button>
+              </div>
             </div>
 
             <span className="sr-only" aria-live="polite">
