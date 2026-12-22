@@ -6,6 +6,7 @@ interface HeaderProps {
   hasSelectedDesign: boolean;
   hasProcessed: boolean;
   auth: AuthSessionState;
+  designCount: number;
   onSelectStep: (step: AppStep) => void;
   onOpenAdmin: () => void;
 }
@@ -15,6 +16,7 @@ export function Header({
   hasSelectedDesign,
   hasProcessed,
   auth,
+  designCount,
   onSelectStep,
   onOpenAdmin,
 }: HeaderProps) {
@@ -87,6 +89,13 @@ export function Header({
           >
             <House size={17} />
           </button>
+          <span
+            className="header-design-count"
+            aria-label={`${designCount} desain tersedia`}
+            title={`${designCount} desain tersedia`}
+          >
+            {designCount}
+          </span>
 
           <button
             id="header-admin-btn"

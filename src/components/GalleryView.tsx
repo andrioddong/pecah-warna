@@ -102,12 +102,6 @@ export function GalleryView({
         </div>
       )}
 
-      <div className="gallery-toolbar">
-        <div className="gallery-meta">
-          <span className="mono">{filtered.length}</span> desain tersedia
-        </div>
-      </div>
-
       {loading ? (
         <div className="empty-state">
           <p>Memuat galeri desain SVG...</p>
