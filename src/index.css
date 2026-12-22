@@ -419,6 +419,12 @@ button {
   max-width: 620px;
 }
 
+.gallery-intro-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 /* ==========================================================================
    Gallery View
    ========================================================================== */
@@ -426,7 +432,7 @@ button {
 .gallery-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   margin-bottom: 20px;
   flex-wrap: wrap;
@@ -434,9 +440,8 @@ button {
 
 .search-box {
   position: relative;
-  flex: 1;
+  flex: 0 1 380px;
   min-width: 240px;
-  max-width: 380px;
 }
 
 .search-box svg {
@@ -1842,6 +1847,14 @@ button {
 
   .main-container {
     padding: 16px;
+  }
+
+  .gallery-intro-actions {
+    flex: 1 1 100%;
+  }
+
+  .gallery-intro-actions .search-box {
+    flex: 1 1 auto;
   }
 
   .canvas-viewport {

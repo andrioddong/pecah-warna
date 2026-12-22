@@ -57,17 +57,30 @@ export function GalleryView({
           <h1 className="page-title">Galeri Desain SVG</h1>
         </div>
 
-        {auth.isAdmin && (
-          <button
-            id="gallery-upload-btn"
-            type="button"
-            className="btn btn-primary btn-lg"
-            onClick={onOpenUpload}
-          >
-            <Upload size={16} />
-            Upload SVG Trace
-          </button>
-        )}
+        <div className="gallery-intro-actions">
+          <div className="search-box">
+            <Search size={16} />
+            <input
+              id="gallery-search-input"
+              type="search"
+              className="input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari nama desain atau file SVG..."
+            />
+          </div>
+          {auth.isAdmin && (
+            <button
+              id="gallery-upload-btn"
+              type="button"
+              className="btn btn-primary btn-lg"
+              onClick={onOpenUpload}
+            >
+              <Upload size={16} />
+              Upload SVG Trace
+            </button>
+          )}
+        </div>
       </div>
 
       {auth.mode === 'demo' && auth.isAdmin && (
@@ -90,17 +103,6 @@ export function GalleryView({
       )}
 
       <div className="gallery-toolbar">
-        <div className="search-box">
-          <Search size={16} />
-          <input
-            id="gallery-search-input"
-            type="search"
-            className="input"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari nama desain atau file SVG..."
-          />
-        </div>
         <div className="gallery-meta">
           <span className="mono">{filtered.length}</span> desain tersedia
         </div>
