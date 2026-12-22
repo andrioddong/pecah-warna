@@ -30,7 +30,11 @@ import {
   reflectCrossPoint,
   renderCrossMarkSvg,
 } from '../lib/crossMarks';
-import { cropSvgToBounds, svgStringToDataUrl } from '../lib/svgProcessor';
+import {
+  cropSvgToBounds,
+  prepareSvgForInlinePreview,
+  svgStringToDataUrl,
+} from '../lib/svgProcessor';
 import type {
   CrossConfig,
   CrossPairAxis,
@@ -265,7 +269,7 @@ export function ConfigureView({
   const previewHeight = viewportSize.height || 400;
   const fitWidth = Math.max(
     1,
-    Math.min(540, previewWidth, previewHeight * previewAspectRatio),
+    Math.min(previewWidth, previewHeight * previewAspectRatio),
   );
   const fitHeight = fitWidth / previewAspectRatio;
   const renderedWidth = fitWidth * (zoom / 100);
@@ -1075,17 +1079,23 @@ export function ConfigureView({
     });
   };
 
-  const designDataUrl = useMemo(
+  const croppedDesignSvg = useMemo(
     () =>
-      svgStringToDataUrl(
-        cropSvgToBounds(design.svgContent, {
-          x: viewBox.x,
-          y: viewBox.y,
-          width: viewBox.width,
-          height: viewBox.height,
-        }),
-      ),
+      cropSvgToBounds(design.svgContent, {
+        x: viewBox.x,
+        y: viewBox.y,
+        width: viewBox.width,
+        height: viewBox.height,
+      }),
     [design.svgContent, viewBox],
+  );
+  const designDataUrl = useMemo(
+    () => svgStringToDataUrl(croppedDesignSvg),
+    [croppedDesignSvg],
+  );
+  const inlineDesignSvg = useMemo(
+    () => prepareSvgForInlinePreview(croppedDesignSvg, designWidthCm, designHeightCm),
+    [croppedDesignSvg, designWidthCm, designHeightCm],
   );
 
   return (
@@ -1430,15 +1440,10 @@ export function ConfigureView({
                   strokeDasharray={`${bounds.widthCm * 0.015} ${bounds.widthCm * 0.012}`}
                 />
 
-                {/* Design Vector Preview */}
-                <image
-                  href={designDataUrl}
-                  x={0}
-                  y={0}
-                  width={designWidthCm}
-                  height={designHeightCm}
-                  preserveAspectRatio="none"
+                {/* Keep artwork in the SVG scene as vectors to avoid bitmap compositing seams at zoom. */}
+                <g
                   style={{ pointerEvents: 'none' }}
+                  dangerouslySetInnerHTML={{ __html: inlineDesignSvg }}
                 />
 
                 {alignmentGuides.y !== undefined && (

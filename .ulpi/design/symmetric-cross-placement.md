@@ -415,6 +415,38 @@ Bound to [DESIGN.md](./DESIGN.md). Make the Crosshair tool explicitly toggleable
 - Cognitive load: pass; explicit tools prevent click-to-place/pan ambiguity.
 - Scored critique: hierarchy 4, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
 
+## Addendum: Clean zoomed artwork rendering and taller workspace
+
+Bound to [DESIGN.md](./DESIGN.md) and the user's supplied screenshot. The defect is thin white streaks/seams rendered through the artwork at zoom, not the dark dashed alignment guides. Preserve alignment guides and magnetic snapping. Diagnose and fix the artboard's visual rendering/compositing so zooming does not produce white lines that are absent from the source artwork. Use more of the available desktop viewport height for the preview so the artboard does not end with a large unused region below it.
+
+### Interaction and layout rules
+
+- Preserve the dark dashed cursor/alignment guide lines and existing magnetic snap feedback; these are not the defect.
+- Inspect the SVG source, generated `designDataUrl`, artboard `<image>` rendering, SVG clip/bounds, compositing, and zoom CSS for the cause of white streaks. Fix only the rendering cause; do not cover the artwork with a mask or hide meaningful artwork details.
+- Verify the white streaks are absent both at fit and at zoom, and that the actual source artwork remains otherwise pixel/visually consistent.
+- Do not alter the dashed design bounds rectangle or artwork content.
+- Keep preview height responsive to available viewport height; on desktop, increase the canvas viewport to use most of the available vertical room after header, stats, and zoom controls. Retain a practical minimum, avoid a fixed oversized height, and ensure the page can scroll when necessary.
+- On narrow/mobile viewports, use a moderate height that keeps controls and the preview usable without forcing the page into excessive scrolling.
+- Preserve zoom, pan, Crosshair/Tangan tool behavior, pointer coordinate mapping, placement, snap, and export.
+
+### Acceptance criteria
+
+- [ ] The screenshot-like white streaks/seams through artwork are absent at 100% and zoomed levels; source artwork detail is preserved.
+- [ ] Dark dashed alignment guides remain available and magnetic snapping still works on X/Y.
+- [ ] Leaving the artboard, changing tools, or ending placement/drag cannot leave stale alignment guides.
+- [ ] Existing design-boundary dashed rectangle and actual artwork remain unchanged.
+- [ ] Preview extends substantially farther down on tall desktop screens, using available viewport height while keeping its zoom controls visible.
+- [ ] Responsive/mobile height remains practical and there is no horizontal overflow.
+- [ ] Preview zoom, pan, click placement, mark drag, mirror/manual, undo/delete, build, lint, and diff checks remain correct.
+
+### Pre-Flight addendum
+
+- Identity lock: pass; no visual redesign, only correct rendering artifacts and use available canvas space.
+- State coverage: pass; zoomed idle, snap drag, pointer leave, tool change, tall desktop, and mobile covered.
+- Accessibility: pass; controls and active snap feedback remain available; no new keyboard interaction.
+- Cognitive load: pass; remove idle visual noise and reduce unused workspace.
+- Scored critique: hierarchy 4, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
+
 ### Acceptance criteria
 
 - [ ] Custom starts empty, preserving the existing behavior requested for preset marks.
@@ -443,5 +475,5 @@ Bound to [DESIGN.md](./DESIGN.md). Make the Crosshair tool explicitly toggleable
 
 - **Target:** React/Vite engineering agent.
 - **Design system:** Existing PecahWarna CSS component system. Reuse its controls and tokens; do not add or reimplement a component library.
-- **Implementation:** Update custom cross behavior, bounded undo history, live guides, magnetic snapping, zoom, the compact Crosshair-first workflow, and explicit Crosshair/Hand preview tools in `src/components/ConfigureView.tsx`, `src/App.tsx`, and `src/index.css`; add pair metadata/helpers in `src/types.ts` and `src/lib/crossMarks.ts` only as needed. Ensure PDF/export paths consume the resulting point list without changes to mark geometry.
+- **Implementation:** Update custom cross behavior, bounded undo history, live guides, magnetic snapping, zoom, the compact Crosshair-first workflow, explicit Crosshair/Hand preview tools, and responsive preview workspace sizing in `src/components/ConfigureView.tsx`, `src/App.tsx`, and `src/index.css`; add pair metadata/helpers in `src/types.ts` and `src/lib/crossMarks.ts` only as needed. Ensure PDF/export paths consume the resulting point list without changes to mark geometry.
 - **Instruction:** Implement exactly this spec. Theme the design system with our locked tokens; do not redesign or re-implement its components.

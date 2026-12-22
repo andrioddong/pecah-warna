@@ -1039,7 +1039,7 @@ button {
 
 .canvas-viewport {
   padding: 20px 24px;
-  height: clamp(360px, 55vh, 560px);
+  height: clamp(440px, calc(100dvh - 200px), 960px);
   background: var(--bg-subtle);
   display: block;
   overflow: auto;
@@ -1833,6 +1833,10 @@ button {
     padding: 16px;
   }
 
+  .canvas-viewport {
+    height: clamp(360px, 50vh, 560px);
+  }
+
   .workbench {
     grid-template-columns: 1fr;
   }
@@ -1887,6 +1891,7 @@ button {
 
   .canvas-viewport {
     padding: 16px;
+    height: clamp(280px, 42vh, 380px);
   }
 
   .canvas-topbar {

@@ -190,6 +190,99 @@ export function cropSvgToBounds(
   return new XMLSerializer().serializeToString(svg);
 }
 
+function splitCssSelectorList(selectorList: string): string[] {
+  const selectors: string[] = [];
+  let start = 0;
+  let parentheses = 0;
+  let brackets = 0;
+  let quote: '"' | "'" | null = null;
+  let escaped = false;
+
+  for (let index = 0; index < selectorList.length; index += 1) {
+    const character = selectorList[index];
+    if (escaped) {
+      escaped = false;
+    } else if (character === '\\') {
+      escaped = true;
+    } else if (quote) {
+      if (character === quote) quote = null;
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === '(') {
+      parentheses += 1;
+    } else if (character === ')') {
+      parentheses -= 1;
+    } else if (character === '[') {
+      brackets += 1;
+    } else if (character === ']') {
+      brackets -= 1;
+    } else if (character === ',' && parentheses === 0 && brackets === 0) {
+      selectors.push(selectorList.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+
+  selectors.push(selectorList.slice(start).trim());
+  return selectors.filter(Boolean);
+}
+
+function scopeSvgStyles(svg: SVGSVGElement, scopeSelector: string): void {
+  const scopeSelectorText = (selector: string) => {
+    if (selector === ':root' || selector === 'svg') return scopeSelector;
+    if (selector.startsWith(':root')) {
+      return selector.replace(/^:root(?=$|[\s>+~.#:[(])/, scopeSelector);
+    }
+    if (/^svg(?=$|[\s>+~.#:[(])/.test(selector)) {
+      return selector.replace(/^svg/, scopeSelector);
+    }
+    return `${scopeSelector} ${selector}`;
+  };
+
+  const scopeRules = (rules: CSSRuleList) => {
+    for (const rule of Array.from(rules)) {
+      if (rule.type === CSSRule.STYLE_RULE) {
+        const styleRule = rule as CSSStyleRule;
+        styleRule.selectorText = splitCssSelectorList(styleRule.selectorText)
+          .map(scopeSelectorText)
+          .join(', ');
+      } else if ('cssRules' in rule) {
+        scopeRules((rule as CSSGroupingRule).cssRules);
+      }
+    }
+  };
+
+  svg.querySelectorAll('style').forEach((styleElement) => {
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(styleElement.textContent ?? '');
+      scopeRules(sheet.cssRules);
+      styleElement.textContent = Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
+    } catch {
+      // Keep unsupported source CSS intact rather than dropping artwork styling.
+    }
+  });
+}
+
+export function prepareSvgForInlinePreview(
+  croppedSvg: string,
+  width: number,
+  height: number,
+): string {
+  const doc = new DOMParser().parseFromString(croppedSvg, 'image/svg+xml');
+  const svg = doc.querySelector('svg');
+  if (!svg) throw new Error('Elemen <svg> tidak ditemukan di dalam file.');
+
+  svg.setAttribute('x', '0');
+  svg.setAttribute('y', '0');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('data-pecahwarna-artwork', 'true');
+  scopeSvgStyles(svg, '[data-pecahwarna-artwork="true"]');
+
+  return new XMLSerializer().serializeToString(svg);
+}
+
 /**
  * Parses basic CSS rules from <style> blocks (common in CorelDRAW & Illustrator exports).
  */
