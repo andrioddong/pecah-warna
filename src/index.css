@@ -1039,7 +1039,7 @@ button {
 
 .canvas-viewport {
   padding: 20px 24px;
-  height: clamp(440px, calc(100dvh - 200px), 960px);
+  height: clamp(360px, calc(100dvh - 340px), 720px);
   background: var(--bg-subtle);
   display: block;
   overflow: auto;
