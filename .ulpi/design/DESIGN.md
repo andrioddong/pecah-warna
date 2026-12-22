@@ -1,59 +1,66 @@
 ---
 project: PecahWarna Sablon
 register: product
-aesthetic_direction: technical / utilitarian
-color_strategy: full-palette
+aesthetic_direction: playful workshop / cobalt workflow
+color_strategy: cobalt with warm print-shop accents
 design_system: Existing PecahWarna CSS component system
-design_variance: 3
+design_variance: 5
 motion_intensity: 2
-visual_density: 5
+visual_density: 4
 ---
 
 ## Design Read
 
-A practical printmaking workbench: familiar controls stay quiet so artwork dimensions and registration marks remain the focus.
+A cheerful screen-printing workshop: cobalt guides the three-step path from artwork to print-ready sheets, while open, pale-blue surfaces keep the artwork easy to scan. Controls feel sturdy and direct, with small warm accents that suggest ink, paper, and the hands-on process.
 
 ## Signature
 
-The live SVG artboard is the product's signature. It shows the artwork, print bounds, registration marks, and their placement together before export.
+The gallery is the front workbench: a wide pale-cobalt search panel, compact filters, and a five-column field of SVG proofs. The original artwork stays the focus; decorative workshop shapes are abstract and do not imitate customer designs. Configure and review remain the practical production tools behind the gallery.
 
 ## Color (locked)
 
-Use the existing application tokens in `src/index.css`. This feature adds no new palette values.
+Use the existing application tokens in `src/index.css`.
 
-| role | OKLCH | hex | use |
-|------|-------|-----|-----|
-| background | `oklch(0.964 0.007 89)` | `#f5f3ee` | Application background |
-| surface | `oklch(1.000 0.000 90)` | `#ffffff` | Panels and controls |
-| subtle | `oklch(0.940 0.010 88)` | `#eeebe4` | Quiet fills |
-| text | `oklch(0.199 0.004 107)` | `#161614` | Primary text |
-| secondary text | `oklch(0.409 0.010 92)` | `#4c4a44` | Supporting text |
-| muted text | `oklch(0.556 0.013 90)` | `#76736b` | Labels and metadata |
-| border | `oklch(0.907 0.013 87)` | `#e4e0d7` | Dividers and outlines |
-| accent | `oklch(0.562 0.178 31)` | `#c83e2b` | Primary action and selected mark |
-| accent hover | `oklch(0.490 0.157 31)` | `#a73120` | Hovered accent action |
-| success | `oklch(0.448 0.108 151)` | `#166534` | Success |
-| warning | `oklch(0.473 0.125 46)` | `#92400e` | Warning |
-| danger | `oklch(0.505 0.190 28)` | `#b91c1c` | Destructive action |
+| role | hex | use |
+|------|-----|-----|
+| background | `#f4f7ff` | Cool, open studio canvas |
+| surface | `#ffffff` | Cards, header, and controls |
+| subtle | `#edf2fb` | Quiet fills and inactive workflow steps |
+| artwork canvas | `#f9fbff` | SVG preview and print work area |
+| text | `#17233b` | Primary text |
+| secondary text | `#45536b` | Supporting copy |
+| muted text | `#64728a` | Metadata and labels |
+| border | `#dce5f3` | Dividers and outlines |
+| accent | `#155eef` | Primary action, current step, and focus ring |
+| accent hover | `#0d4bc3` | Hovered primary action |
+| accent soft | `#e9f1ff` | Selected navigation and filter states |
+| warm highlight | `#ffbd4a` | Small, decorative workshop detail only |
+| success | `#166534` | Completed processing and success feedback |
+| warning | `#92400e` | Warnings |
+| danger | `#b91c1c` | Destructive actions |
 
-Contrast pairs used by this feature: primary text on app background, 15.1:1; secondary text on white, 8.1:1; muted text on white, 4.7:1; white on accent, 5.0:1. Keep selected marks additionally identifiable by their position and focus outline, not color alone.
+Keep text contrast strong and never use color alone to identify selection or state. Favor the cobalt accent; warm highlights belong only in small decorative details, not as a second action color.
 
 ## Type (locked)
 
 | role | family | use | notes |
 |------|--------|-----|-------|
-| display and body | Plus Jakarta Sans | Headings, labels, instructions | Existing application family; preserve current weights |
+| display and body | Plus Jakarta Sans | Headings, labels, instructions | Existing application family; use expressive display sizing and clear body rhythm |
 | utility | JetBrains Mono | Coordinates and dimensions | Existing application mono token |
 
 ## Scales (locked)
 
+- Header: sticky, 72px tall, with the three-step workflow centered.
+- Desktop shell: 168px left workbench rail and a fluid content canvas.
+- Gallery: 220px pale-cobalt hero, horizontal filter strip, and five columns when space permits.
+- Mobile: compact step header, two-column gallery at 520–767px, one column below 520px, and a four-item bottom navigation.
 - Spacing: existing 4px rhythm (`0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`).
-- Radius: existing tokens `6, 9, 12, 16, 999px`; do not introduce new radii.
+- Radius: existing tokens `6, 9, 12, 16, 999px`; use softer radii for the hero and card surfaces.
 - Motion: existing `--ease: cubic-bezier(0.22, 1, 0.36, 1)`; transitions are brief and functional. Respect `prefers-reduced-motion`.
-- Icons: existing Lucide React family.
+- Icons: Lucide React, one consistent stroke weight.
 
 ## Voice
 
-Register: plain, practical Indonesian. Use consistent action words such as “Pilih”, “Geser”, “Cermin”, “Manual”, and “Reset”. Avoid unexplained jargon.
+Register: plain, practical Indonesian, with the light confidence of a working studio. Use direct verbs such as “Pilih”, “Atur”, “Cermin”, and “Reset”. Avoid unexplained jargon and inflated promises.
 
-Every screen must read as the same product if placed side by side.
+The gallery can feel playful; configure and review should remain clear, steady tools for the same printmaking workflow.

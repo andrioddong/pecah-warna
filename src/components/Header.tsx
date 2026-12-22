@@ -26,7 +26,7 @@ export function Header({
         <button
           id="brand-home-btn"
           type="button"
-          className="brand-btn"
+          className="brand-btn header-brand-btn"
           aria-label="PecahWarna — Galeri desain"
           onClick={() => onSelectStep('gallery')}
         >
@@ -35,7 +35,7 @@ export function Header({
               <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="2" />
               <line x1="12" y1="2" x2="12" y2="22" stroke="currentColor" strokeWidth="2" />
               <line x1="2" y1="12" x2="22" y2="12" stroke="currentColor" strokeWidth="2" />
-              <circle cx="12" cy="12" r="2.2" fill="#C83E2B" />
+              <circle cx="12" cy="12" r="2.2" fill="currentColor" />
             </svg>
           </span>
           <span className="brand-text">
@@ -49,6 +49,8 @@ export function Header({
             id="nav-step-gallery"
             type="button"
             className={`step-tab ${currentStep === 'gallery' ? 'active' : hasSelectedDesign ? 'completed' : ''}`}
+            aria-label="Langkah 1: Galeri SVG"
+            aria-current={currentStep === 'gallery' ? 'step' : undefined}
             onClick={() => onSelectStep('gallery')}
           >
             <span className="step-num">1</span>
@@ -59,7 +61,9 @@ export function Header({
             id="nav-step-configure"
             type="button"
             className={`step-tab ${currentStep === 'configure' ? 'active' : hasProcessed ? 'completed' : ''}`}
+            aria-label="Langkah 2: Ukuran dan tanda silang"
             disabled={!hasSelectedDesign}
+            aria-current={currentStep === 'configure' ? 'step' : undefined}
             onClick={() => onSelectStep('configure')}
           >
             <span className="step-num">2</span>
@@ -70,7 +74,9 @@ export function Header({
             id="nav-step-review"
             type="button"
             className={`step-tab ${currentStep === 'review' ? 'active' : ''}`}
+            aria-label="Langkah 3: Review dan PDF"
             disabled={!hasProcessed}
+            aria-current={currentStep === 'review' ? 'step' : undefined}
             onClick={() => onSelectStep('review')}
           >
             <span className="step-num">3</span>
@@ -83,7 +89,7 @@ export function Header({
             id="header-home-btn"
             type="button"
             className="btn btn-icon btn-secondary"
-            aria-label="Kembali ke menu utama"
+            aria-label="Kembali ke galeri desain"
             title="Menu utama"
             onClick={() => onSelectStep('gallery')}
           >
@@ -101,6 +107,7 @@ export function Header({
             id="header-admin-btn"
             type="button"
             className={`btn btn-sm ${auth.isAdmin ? 'btn-dark' : 'btn-secondary'}`}
+            aria-label={auth.isAdmin ? 'Buka pengaturan admin' : 'Masuk sebagai admin'}
             onClick={onOpenAdmin}
           >
             {auth.isAdmin ? <ShieldCheck size={14} /> : <Lock size={14} />}

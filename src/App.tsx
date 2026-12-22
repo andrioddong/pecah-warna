@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileCheck2,
+  FileDown,
+  Images,
+  Ruler,
+  Settings,
+} from 'lucide-react';
 import { AdminModal } from './components/AdminModal';
 import { ConfigureView } from './components/ConfigureView';
 import { GalleryView } from './components/GalleryView';
@@ -40,6 +48,85 @@ import type {
 interface ToastState {
   message: string;
   tone: 'default' | 'success' | 'error';
+}
+
+function scrollToTop() {
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  window.scrollTo({ top: 0, behavior });
+}
+
+interface WorkflowNavigationProps {
+  currentStep: AppStep;
+  canConfigure: boolean;
+  canReview: boolean;
+  canExport: boolean;
+  onSelectStep: (step: AppStep) => void;
+  onOpenAdmin: () => void;
+  onOpenPdf: () => void;
+  mobile?: boolean;
+}
+
+function WorkflowNavigation({
+  currentStep,
+  canConfigure,
+  canReview,
+  canExport,
+  onSelectStep,
+  onOpenAdmin,
+  onOpenPdf,
+  mobile = false,
+}: WorkflowNavigationProps) {
+  return (
+    <nav
+      className={mobile ? 'mobile-bottom-nav' : 'workflow-sidebar-nav'}
+      aria-label={mobile ? 'Navigasi bawah' : 'Navigasi ruang kerja'}
+    >
+      <button
+        type="button"
+        className={`workflow-nav-item ${currentStep === 'gallery' ? 'active' : ''}`}
+        aria-current={currentStep === 'gallery' ? 'page' : undefined}
+        onClick={() => onSelectStep('gallery')}
+      >
+        <Images size={19} aria-hidden="true" />
+        <span>Galeri</span>
+      </button>
+      <button
+        type="button"
+        className={`workflow-nav-item ${currentStep === 'configure' ? 'active' : ''}`}
+        aria-current={currentStep === 'configure' ? 'page' : undefined}
+        disabled={!canConfigure}
+        onClick={() => onSelectStep('configure')}
+      >
+        <Ruler size={19} aria-hidden="true" />
+        <span>Atur ukuran</span>
+      </button>
+      <button
+        type="button"
+        className={`workflow-nav-item ${currentStep === 'review' ? 'active' : ''}`}
+        aria-current={currentStep === 'review' ? 'page' : undefined}
+        disabled={!canReview}
+        onClick={() => onSelectStep('review')}
+      >
+        <FileCheck2 size={19} aria-hidden="true" />
+        <span>Review</span>
+      </button>
+      {!mobile && (
+        <button
+          type="button"
+          className="workflow-nav-item"
+          disabled={!canExport}
+          onClick={onOpenPdf}
+        >
+          <FileDown size={19} aria-hidden="true" />
+          <span>Ekspor PDF</span>
+        </button>
+      )}
+      <button type="button" className="workflow-nav-item" onClick={onOpenAdmin}>
+        <Settings size={19} aria-hidden="true" />
+        <span>Akun admin</span>
+      </button>
+    </nav>
+  );
 }
 
 export function App() {
@@ -131,7 +218,7 @@ export function App() {
       setHasProcessed(false);
       setUnderbaseConfig((prev) => ({ ...prev, enabled: false }));
       setStep('configure');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToTop();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal membaca SVG.', 'error');
     }
@@ -162,7 +249,7 @@ export function App() {
     }
     setHasProcessed(true);
     setStep('review');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTop();
     showToast(`Berhasil memecah ${layers.length} warna solid.`, 'success');
   };
 
@@ -232,6 +319,7 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
       <Header
         currentStep={step}
         hasSelectedDesign={Boolean(selectedDesign)}
@@ -242,58 +330,108 @@ export function App() {
         onOpenAdmin={() => setShowAdminModal(true)}
       />
 
-      <main className="main-container">
-        {step === 'gallery' && (
-          <GalleryView
-            designs={designs}
-            loading={loadingDesigns}
-            auth={auth}
-            onSelectDesign={handleSelectDesign}
-            onOpenUpload={() => setShowUploadModal(true)}
-            onDeleteDesign={handleDelete}
-            onResetSamples={handleResetSamples}
+      <div className="app-workspace">
+        <aside className="workflow-sidebar" aria-label="Menu ruang kerja">
+          <button
+            type="button"
+            className="sidebar-brand"
+            aria-label="PecahWarna — Galeri desain"
+            onClick={() => setStep('gallery')}
+          >
+            <span className="brand-mark" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="2" />
+                <line x1="12" y1="2" x2="12" y2="22" stroke="currentColor" strokeWidth="2" />
+                <line x1="2" y1="12" x2="22" y2="12" stroke="currentColor" strokeWidth="2" />
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+              </svg>
+            </span>
+            <span className="sidebar-brand-copy">
+              <span className="brand-name">PecahWarna</span>
+              <span className="brand-sub">Studio sablon SVG</span>
+            </span>
+          </button>
+          <p className="sidebar-eyebrow">RUANG KERJA</p>
+          <WorkflowNavigation
+            currentStep={step}
+            canConfigure={Boolean(selectedDesign)}
+            canReview={hasProcessed}
+            canExport={Boolean(selectedDesign && hasProcessed)}
+            onSelectStep={setStep}
+            onOpenAdmin={() => setShowAdminModal(true)}
+            onOpenPdf={() => setShowPdfModal(true)}
           />
-        )}
+          <div className="sidebar-note">
+            <span className="sidebar-note-mark" aria-hidden="true">✳</span>
+            <strong>Siap ke meja sablon</strong>
+            <span>Pilih karya, atur ukuran, lalu siapkan lembar warna.</span>
+          </div>
+        </aside>
 
-        {step === 'configure' && selectedDesign && (
-          <ConfigureView
-            key={selectedDesign.id}
-            design={selectedDesign}
-            viewBox={svgViewBox}
-            designWidthCm={designWidthCm}
-            designHeightCm={designHeightCm}
-            lockRatio={lockRatio}
-            crossConfig={crossConfig}
-            shirtBgColor={shirtBgColor}
-            onChangeSize={handleChangeSize}
-            onToggleLockRatio={() => setLockRatio((v) => !v)}
-            onChangeCrossConfig={setCrossConfig}
-            onChangeShirtBg={setShirtBgColor}
-            onBackToGallery={() => setStep('gallery')}
-            onProcess={handleProcess}
-          />
-        )}
+        <main id="main-content" className="main-container" tabIndex={-1}>
+          {step === 'gallery' && (
+            <GalleryView
+              designs={designs}
+              loading={loadingDesigns}
+              auth={auth}
+              onSelectDesign={handleSelectDesign}
+              onOpenUpload={() => setShowUploadModal(true)}
+              onDeleteDesign={handleDelete}
+              onResetSamples={handleResetSamples}
+            />
+          )}
+  
+          {step === 'configure' && selectedDesign && (
+            <ConfigureView
+              key={selectedDesign.id}
+              design={selectedDesign}
+              viewBox={svgViewBox}
+              designWidthCm={designWidthCm}
+              designHeightCm={designHeightCm}
+              lockRatio={lockRatio}
+              crossConfig={crossConfig}
+              shirtBgColor={shirtBgColor}
+              onChangeSize={handleChangeSize}
+              onToggleLockRatio={() => setLockRatio((v) => !v)}
+              onChangeCrossConfig={setCrossConfig}
+              onChangeShirtBg={setShirtBgColor}
+              onBackToGallery={() => setStep('gallery')}
+              onProcess={handleProcess}
+            />
+          )}
+  
+          {step === 'review' && selectedDesign && (
+            <ReviewView
+              design={selectedDesign}
+              viewBox={svgViewBox}
+              designWidthCm={designWidthCm}
+              designHeightCm={designHeightCm}
+              crossConfig={crossConfig}
+              shirtBgColor={shirtBgColor}
+              layers={layers}
+              underbaseConfig={underbaseConfig}
+              onChangeShirtBg={setShirtBgColor}
+              onChangeLayers={setLayers}
+              onMergeSelected={handleMergeSelected}
+              onResetLayers={handleResetLayers}
+              onChangeUnderbase={setUnderbaseConfig}
+              onBackToConfigure={() => setStep('configure')}
+              onOpenPdfModal={() => setShowPdfModal(true)}
+            />
+          )}
+        </main>
+      </div>
 
-        {step === 'review' && selectedDesign && (
-          <ReviewView
-            design={selectedDesign}
-            viewBox={svgViewBox}
-            designWidthCm={designWidthCm}
-            designHeightCm={designHeightCm}
-            crossConfig={crossConfig}
-            shirtBgColor={shirtBgColor}
-            layers={layers}
-            underbaseConfig={underbaseConfig}
-            onChangeShirtBg={setShirtBgColor}
-            onChangeLayers={setLayers}
-            onMergeSelected={handleMergeSelected}
-            onResetLayers={handleResetLayers}
-            onChangeUnderbase={setUnderbaseConfig}
-            onBackToConfigure={() => setStep('configure')}
-            onOpenPdfModal={() => setShowPdfModal(true)}
-          />
-        )}
-      </main>
+      <WorkflowNavigation
+        mobile
+        currentStep={step}
+        canConfigure={Boolean(selectedDesign)}
+        canReview={hasProcessed}
+        canExport={Boolean(selectedDesign && hasProcessed)}
+        onSelectStep={setStep}
+        onOpenAdmin={() => setShowAdminModal(true)}
+        onOpenPdf={() => setShowPdfModal(true)}
+      />
 
       {showAdminModal && (
         <AdminModal
