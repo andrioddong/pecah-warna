@@ -122,11 +122,6 @@ export function ConfigureView({
     onChangeSize(nextW, Number(clampedH.toFixed(2)));
   };
 
-  const applyQuickWidth = (w: number) => {
-    const h = Number((w / aspectRatio).toFixed(2));
-    onChangeSize(w, h);
-  };
-
   const handlePresetChange = (preset: CrossPreset) => {
     if (preset === 'custom') {
       onChangeCrossConfig({
@@ -593,23 +588,6 @@ export function ConfigureView({
               </div>
             </div>
 
-            <div className="chip-row">
-              {[
-                { label: 'Logo 8 cm', w: 8 },
-                { label: 'Dada 12 cm', w: 12 },
-                { label: 'A4 20 cm', w: 20 },
-                { label: 'A3 28 cm', w: 28 },
-              ].map((preset) => (
-                <button
-                  key={preset.w}
-                  type="button"
-                  className={`chip-btn ${Math.abs(designWidthCm - preset.w) < 0.2 ? 'active' : ''}`}
-                  onClick={() => applyQuickWidth(preset.w)}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="panel-card">
