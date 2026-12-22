@@ -15,7 +15,7 @@ A cheerful screen-printing workshop: cobalt guides the three-step path from artw
 
 ## Signature
 
-The gallery is the front workbench: a wide pale-cobalt search panel, compact filters, and a five-column field of SVG proofs. The original artwork stays the focus; decorative workshop shapes are abstract and do not imitate customer designs. Configure and review remain the practical production tools behind the gallery.
+A compact, floating bottom dock keeps the gallery, sizing, review, export, and admin actions within easy reach without taking space from the print workbench. The dock uses cobalt selection and restrained icon motion; the wide pale-cobalt hero and field of SVG proofs remain the gallery's visual anchor.
 
 ## Color (locked)
 
@@ -51,9 +51,9 @@ Keep text contrast strong and never use color alone to identify selection or sta
 ## Scales (locked)
 
 - Header: sticky, 72px tall, with the three-step workflow centered.
-- Desktop shell: 168px left workbench rail and a fluid content canvas.
+- Desktop shell: fluid workbench canvas with a compact floating navigation dock centered near the bottom edge; no persistent left rail.
 - Gallery: 220px pale-cobalt hero, horizontal filter strip, and five columns when space permits.
-- Mobile: compact step header, two-column gallery at 520–767px, one column below 520px, and a four-item bottom navigation.
+- Mobile: compact step header, two-column gallery at 520–767px, one column below 520px, and a four-item bottom navigation dock.
 - Spacing: existing 4px rhythm (`0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`).
 - Radius: existing tokens `6, 9, 12, 16, 999px`; use softer radii for the hero and card surfaces.
 - Motion: existing `--ease: cubic-bezier(0.22, 1, 0.36, 1)`; transitions are brief and functional. Respect `prefers-reduced-motion`.
