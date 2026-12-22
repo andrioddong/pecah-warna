@@ -145,19 +145,16 @@ export function resizeCrossPairs(
   });
 }
 
-export function createDefaultCrossConfig(
-  designWidthCm: number,
-  designHeightCm: number
-): CrossConfig {
+export function createDefaultCrossConfig(): CrossConfig {
   const offsetCm = 1.2;
   return {
     shape: 'crosshair',
-    preset: 'four-sides',
+    preset: 'custom',
     offsetCm,
     sizeCm: 1.0,
     strokeMm: 0.35,
     customMode: 'mirror',
-    points: buildPresetPoints('four-sides', designWidthCm, designHeightCm, offsetCm),
+    points: [],
   };
 }
 

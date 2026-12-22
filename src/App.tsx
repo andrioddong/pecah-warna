@@ -66,7 +66,7 @@ export function App() {
   const [lockRatio, setLockRatio] = useState(true);
   const [shirtBgColor, setShirtBgColor] = useState('#FFFFFF');
   const [crossConfig, setCrossConfig] = useState<CrossConfig>(() =>
-    createDefaultCrossConfig(20, 20)
+    createDefaultCrossConfig()
   );
 
   // Separation review state (ephemeral — NOT stored in Supabase!)
@@ -125,7 +125,7 @@ export function App() {
       setDesignWidthCm(defaultW);
       setDesignHeightCm(defaultH);
       setLockRatio(true);
-      setCrossConfig(createDefaultCrossConfig(defaultW, defaultH));
+      setCrossConfig(createDefaultCrossConfig());
       setOriginalLayers(extracted);
       setLayers(extracted);
       setHasProcessed(false);
@@ -256,6 +256,7 @@ export function App() {
 
         {step === 'configure' && selectedDesign && (
           <ConfigureView
+            key={selectedDesign.id}
             design={selectedDesign}
             viewBox={svgViewBox}
             designWidthCm={designWidthCm}

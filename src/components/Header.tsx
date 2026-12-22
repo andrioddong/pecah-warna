@@ -25,6 +25,7 @@ export function Header({
           id="brand-home-btn"
           type="button"
           className="brand-btn"
+          aria-label="PecahWarna — Galeri desain"
           onClick={() => onSelectStep('gallery')}
         >
           <span className="brand-mark" aria-hidden="true">

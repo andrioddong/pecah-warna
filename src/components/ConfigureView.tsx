@@ -1,4 +1,6 @@
 import {
+  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -6,12 +8,21 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent,
 } from 'react';
-import { ArrowLeft, ArrowRight, Lock, Plus, RotateCcw, Trash2, Undo2, Unlock } from 'lucide-react';
 import {
-  buildPresetPoints,
+  ArrowLeft,
+  ArrowRight,
+  Crosshair,
+  Lock,
+  Maximize2,
+  Minus,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Undo2,
+  Unlock,
+} from 'lucide-react';
+import {
   computeArtboardBounds,
-  CROSS_PRESET_OPTIONS,
-  CROSS_SHAPE_OPTIONS,
   getClosestCrossPairAxis,
   getCrossStrokeForBg,
   inferDirectionForPoint,
@@ -24,7 +35,6 @@ import type {
   CrossPairAxis,
   CrossPoint,
   CrossPreset,
-  CrossShape,
   DesignRecord,
 } from '../types';
 
@@ -134,7 +144,7 @@ interface CrossStateSnapshot {
 
 interface CrossHistoryEntry {
   before: CrossStateSnapshot;
-  action: 'place' | 'move' | 'coordinate' | 'mode' | 'delete';
+  action: 'place' | 'move' | 'mode' | 'delete';
   restoreFocusId?: string;
   deletedPointCount?: number;
 }
@@ -155,24 +165,6 @@ interface ConfigureViewProps {
   onProcess: () => void;
 }
 
-function ShapeMiniIcon({ shape }: { shape: CrossShape }) {
-  const markup = renderCrossMarkSvg(
-    { id: 'ico', xCm: 0, yCm: 0, direction: 'left' },
-    shape,
-    18,
-    16,
-    'currentColor',
-  );
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="-12 -12 24 24"
-      dangerouslySetInnerHTML={{ __html: markup }}
-    />
-  );
-}
-
 export function ConfigureView({
   design,
   viewBox,
@@ -189,9 +181,39 @@ export function ConfigureView({
   onProcess,
 }: ConfigureViewProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const [zoom, setZoom] = useState(100);
+  const zoomRef = useRef(100);
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
+  const pendingZoomAnchorRef = useRef<{
+    clientX: number;
+    clientY: number;
+    xRatio: number;
+    yRatio: number;
+  } | null>(null);
+  const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ startDistance: number; startZoom: number } | null>(null);
+  const pendingTouchPlacementRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+  } | null>(null);
+  const panRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  } | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
   const [focusedPointId, setFocusedPointId] = useState<string | null>(null);
+  const [keyboardPlacement, setKeyboardPlacement] = useState(() => ({
+    xCm: designWidthCm / 2,
+    yCm: designHeightCm / 2,
+  }));
+  const [keyboardPlacementActive, setKeyboardPlacementActive] = useState(false);
   const [alignmentGuides, setAlignmentGuides] = useState<{
     x?: number;
     y?: number;
@@ -203,16 +225,22 @@ export function ConfigureView({
     before: CrossStateSnapshot;
     pointerId: number;
   } | null>(null);
-  const coordinateEditRef = useRef<CrossStateSnapshot | null>(null);
-
   const aspectRatio = viewBox.width / viewBox.height;
+
+  useEffect(() => {
+    const needsCustomPreset = crossConfig.preset !== 'custom';
+    if (crossConfig.shape === 'crosshair' && !needsCustomPreset) return;
+    onChangeCrossConfig({
+      ...crossConfig,
+      shape: 'crosshair',
+      preset: 'custom',
+      ...(needsCustomPreset ? { customMode: 'mirror' as const, points: [] } : {}),
+    });
+  }, [crossConfig, onChangeCrossConfig]);
 
   // Keep the custom canvas viewBox independent of cross positions so dragging marks
   // never zooms or shifts the artwork preview.
-  const canvasPadding =
-    crossConfig.preset === 'custom'
-      ? Math.max(4, crossConfig.offsetCm + crossConfig.sizeCm / 2 + 1.2)
-      : 0.8;
+  const canvasPadding = Math.max(4, crossConfig.sizeCm / 2 + 1.2);
   const bounds = useMemo(
     () =>
       crossConfig.preset === 'custom'
@@ -227,6 +255,185 @@ export function ConfigureView({
         : computeArtboardBounds(designWidthCm, designHeightCm, crossConfig, canvasPadding),
     [designWidthCm, designHeightCm, crossConfig, canvasPadding],
   );
+  const previewAspectRatio = bounds.widthCm / bounds.heightCm;
+  const previewWidth = viewportSize.width || 540;
+  const previewHeight = viewportSize.height || 400;
+  const fitWidth = Math.max(
+    1,
+    Math.min(540, previewWidth, previewHeight * previewAspectRatio),
+  );
+  const fitHeight = fitWidth / previewAspectRatio;
+  const renderedWidth = fitWidth * (zoom / 100);
+  const renderedHeight = fitHeight * (zoom / 100);
+  const panMarginX =
+    zoom > 100 ? (previewWidth - fitWidth) / 2 : zoom < 100 ? (fitWidth - renderedWidth) / 2 : 0;
+  const panMarginY =
+    zoom > 100 ? (previewHeight - fitHeight) / 2 : zoom < 100 ? (fitHeight - renderedHeight) / 2 : 0;
+  const workspaceWidth = Math.max(previewWidth, renderedWidth) + panMarginX * 2;
+  const workspaceHeight = Math.max(previewHeight, renderedHeight) + panMarginY * 2;
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const updateSize = () => {
+      const style = window.getComputedStyle(viewport);
+      const nextSize = {
+        width:
+          viewport.offsetWidth -
+          Number.parseFloat(style.borderLeftWidth) -
+          Number.parseFloat(style.borderRightWidth) -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight),
+        height:
+          viewport.offsetHeight -
+          Number.parseFloat(style.borderTopWidth) -
+          Number.parseFloat(style.borderBottomWidth) -
+          Number.parseFloat(style.paddingTop) -
+          Number.parseFloat(style.paddingBottom),
+      };
+      setViewportSize((current) =>
+        current.width === nextSize.width && current.height === nextSize.height ? current : nextSize,
+      );
+    };
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const anchor = pendingZoomAnchorRef.current;
+    const viewport = viewportRef.current;
+    const sheet = sheetRef.current;
+    if (!anchor || !viewport || !sheet) return;
+    const viewportRect = viewport.getBoundingClientRect();
+    const sheetRect = sheet.getBoundingClientRect();
+    const contentLeft =
+      sheetRect.left - viewportRect.left - viewport.clientLeft + viewport.scrollLeft;
+    const contentTop =
+      sheetRect.top - viewportRect.top - viewport.clientTop + viewport.scrollTop;
+    viewport.scrollLeft =
+      contentLeft + anchor.xRatio * sheetRect.width -
+      (anchor.clientX - viewportRect.left - viewport.clientLeft);
+    viewport.scrollTop =
+      contentTop + anchor.yRatio * sheetRect.height -
+      (anchor.clientY - viewportRect.top - viewport.clientTop);
+    pendingZoomAnchorRef.current = null;
+  }, [zoom, renderedWidth, renderedHeight]);
+
+  const setZoomAroundPoint = (nextZoom: number, clientX?: number, clientY?: number) => {
+    const next = Math.max(50, Math.min(300, Math.round(nextZoom)));
+    if (next === zoomRef.current) return;
+    if (next === 100) {
+      pendingZoomAnchorRef.current = null;
+      zoomRef.current = 100;
+      setZoom(100);
+      viewportRef.current?.scrollTo({ left: 0, top: 0 });
+      return;
+    }
+    const viewport = viewportRef.current;
+    const sheet = sheetRef.current;
+    if (viewport && sheet) {
+      const viewportRect = viewport.getBoundingClientRect();
+      const sheetRect = sheet.getBoundingClientRect();
+      const anchorX = clientX ?? viewportRect.left + viewport.clientLeft + viewport.clientWidth / 2;
+      const anchorY = clientY ?? viewportRect.top + viewport.clientTop + viewport.clientHeight / 2;
+      pendingZoomAnchorRef.current = {
+        clientX: anchorX,
+        clientY: anchorY,
+        xRatio: Math.max(0, Math.min(1, (anchorX - sheetRect.left) / sheetRect.width)),
+        yRatio: Math.max(0, Math.min(1, (anchorY - sheetRect.top) / sheetRect.height)),
+      };
+    }
+    zoomRef.current = next;
+    setZoom(next);
+  };
+
+  const resetPreviewZoom = () => {
+    pendingZoomAnchorRef.current = null;
+    zoomRef.current = 100;
+    setZoom(100);
+    viewportRef.current?.scrollTo({ left: 0, top: 0 });
+  };
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || e.deltaY === 0) return;
+      e.preventDefault();
+      setZoomAroundPoint(zoomRef.current + (e.deltaY < 0 ? 25 : -25), e.clientX, e.clientY);
+    };
+    viewport.addEventListener('wheel', handleWheel, { passive: false });
+    return () => viewport.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  const handlePreviewPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'touch') return;
+    const touches = touchPointersRef.current;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size >= 2 && !dragRef.current) {
+      pendingTouchPlacementRef.current = null;
+      panRef.current = null;
+      const [first, second] = Array.from(touches.values());
+      pinchRef.current = {
+        startDistance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
+        startZoom: zoomRef.current,
+      };
+    }
+  };
+
+  const handlePreviewPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') {
+      const touches = touchPointersRef.current;
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size >= 2 && pinchRef.current && !dragRef.current) {
+        const [first, second] = Array.from(touches.values());
+        const midpointX = (first.x + second.x) / 2;
+        const midpointY = (first.y + second.y) / 2;
+        const distance = Math.hypot(second.x - first.x, second.y - first.y);
+        setZoomAroundPoint(
+          pinchRef.current.startZoom * (distance / pinchRef.current.startDistance),
+          midpointX,
+          midpointY,
+        );
+      }
+    }
+
+    const pan = touchPointersRef.current.size >= 2 ? null : panRef.current;
+    if (pan?.pointerId === e.pointerId) {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+      viewport.scrollLeft = pan.scrollLeft - (e.clientX - pan.startX);
+      viewport.scrollTop = pan.scrollTop - (e.clientY - pan.startY);
+    }
+  };
+
+  const handlePreviewPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const pendingPlacement = pendingTouchPlacementRef.current;
+    if (pendingPlacement?.pointerId === e.pointerId) {
+      pendingTouchPlacementRef.current = null;
+      if (
+        !pinchRef.current &&
+        Math.hypot(e.clientX - pendingPlacement.startX, e.clientY - pendingPlacement.startY) < 8
+      ) {
+        const pos = clientToSvgCm(e.clientX, e.clientY);
+        if (pos) placeCustomPoint(pos);
+      }
+    }
+    if (panRef.current?.pointerId === e.pointerId) panRef.current = null;
+    if (e.pointerType === 'touch') {
+      touchPointersRef.current.delete(e.pointerId);
+      if (touchPointersRef.current.size === 0) pinchRef.current = null;
+    }
+  };
+
+  const handlePreviewPointerCancel = () => {
+    pendingTouchPlacementRef.current = null;
+    panRef.current = null;
+    pinchRef.current = null;
+    touchPointersRef.current.clear();
+  };
 
   // Actual tight export bounds (without extra custom workspace padding)
   const exportBounds = useMemo(
@@ -271,7 +478,6 @@ export function ConfigureView({
   const clearCrossHistory = () => {
     historyRef.current = [];
     setUndoCount(0);
-    coordinateEditRef.current = null;
   };
 
   const announceCrossAction = (message: string) => {
@@ -298,6 +504,7 @@ export function ConfigureView({
     setUndoCount(historyRef.current.length);
     onChangeCrossConfig({
       ...crossConfig,
+      shape: 'crosshair',
       preset: entry.before.preset,
       customMode: entry.before.customMode,
       points: entry.before.points.map((point) => ({ ...point })),
@@ -349,19 +556,6 @@ export function ConfigureView({
     undoCrossAction();
   };
 
-  const beginCoordinateEdit = (pointId: string) => {
-    setSelectedPointId(pointId);
-    coordinateEditRef.current = captureCrossState(pointId);
-  };
-
-  const finishCoordinateEdit = () => {
-    const before = coordinateEditRef.current;
-    coordinateEditRef.current = null;
-    if (!before) return;
-    const after = captureCrossState(selectedPointId);
-    if (!sameCrossState(before, after)) recordCrossAction(before, 'coordinate');
-  };
-
   const handleWidthInput = (raw: string) => {
     const val = parseFloat(raw);
     if (!Number.isFinite(val) || val <= 0) return;
@@ -376,40 +570,6 @@ export function ConfigureView({
     const clampedH = Math.min(120, Math.max(1, val));
     const nextW = lockRatio ? Number((clampedH * aspectRatio).toFixed(2)) : designWidthCm;
     onChangeSize(nextW, Number(clampedH.toFixed(2)));
-  };
-
-  const handlePresetChange = (preset: CrossPreset) => {
-    clearCrossHistory();
-    if (preset === 'custom') {
-      onChangeCrossConfig({
-        ...crossConfig,
-        preset: 'custom',
-        customMode: 'mirror',
-        points: [],
-      });
-      setSelectedPointId(null);
-      setAlignmentGuides({});
-      return;
-    }
-    setSelectedPointId(null);
-    setAlignmentGuides({});
-    onChangeCrossConfig({
-      ...crossConfig,
-      preset,
-      points: buildPresetPoints(preset, designWidthCm, designHeightCm, crossConfig.offsetCm),
-    });
-  };
-
-  const handleOffsetChange = (offsetCm: number) => {
-    if (crossConfig.preset === 'custom') {
-      onChangeCrossConfig({ ...crossConfig, offsetCm });
-    } else {
-      onChangeCrossConfig({
-        ...crossConfig,
-        offsetCm,
-        points: buildPresetPoints(crossConfig.preset, designWidthCm, designHeightCm, offsetCm),
-      });
-    }
   };
 
   const clientToSvgCm = (clientX: number, clientY: number) => {
@@ -525,18 +685,77 @@ export function ConfigureView({
   };
 
   const handleCanvasPointerMove = (e: PointerEvent<SVGSVGElement>) => {
-    if (crossConfig.preset !== 'custom' || draggingId) return;
+    if (
+      crossConfig.preset !== 'custom' ||
+      draggingId ||
+      panRef.current ||
+      touchPointersRef.current.size > 1
+    )
+      return;
     const pos = clientToSvgCm(e.clientX, e.clientY);
     if (!pos) return;
     setAlignmentGuides(alignPointToGuides(pos).guides);
   };
 
   const handleCanvasPointerDown = (e: PointerEvent<SVGSVGElement>) => {
-    if (crossConfig.preset !== 'custom') return;
     if ((e.target as Element).closest('[data-cross-point="true"]')) return;
+    if (e.button !== 0) return;
+    if (e.pointerType === 'touch' && touchPointersRef.current.size > 0) return;
+    if (zoom > 100 && e.button === 0) {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+      panRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        scrollLeft: viewport.scrollLeft,
+        scrollTop: viewport.scrollTop,
+      };
+      setAlignmentGuides({});
+      viewport.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      return;
+    }
+    if (crossConfig.preset !== 'custom') return;
+    if (e.pointerType === 'touch') {
+      pendingTouchPlacementRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+      };
+      return;
+    }
     const pos = clientToSvgCm(e.clientX, e.clientY);
     if (!pos) return;
     placeCustomPoint(pos);
+  };
+
+  const handleCanvasKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
+    if (e.defaultPrevented || (e.target as Element).closest('[data-cross-point="true"]')) return;
+    const increments: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const movement = increments[e.key];
+    if (movement) {
+      e.preventDefault();
+      const step = e.shiftKey ? 1 : 0.1;
+      setKeyboardPlacement((current) => ({
+        xCm: Number(
+          Math.max(bounds.minX, Math.min(bounds.maxX, current.xCm + movement[0] * step)).toFixed(2),
+        ),
+        yCm: Number(
+          Math.max(bounds.minY, Math.min(bounds.maxY, current.yCm + movement[1] * step)).toFixed(2),
+        ),
+      }));
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      placeCustomPoint(keyboardPlacement);
+    }
   };
 
   const handlePointPointerDown = (e: PointerEvent<SVGGElement>, ptId: string) => {
@@ -603,21 +822,6 @@ export function ConfigureView({
     setFocusedPointId(drag.before.focusedPointId);
     setDraggingId(null);
     setAlignmentGuides({});
-  };
-
-  const updatePointCoord = (id: string, axis: 'xCm' | 'yCm', value: string) => {
-    const num = parseFloat(value);
-    if (!Number.isFinite(num)) {
-      setLiveAnnouncement('Koordinat tidak valid; nilai sebelumnya dipertahankan.');
-      return;
-    }
-    setSelectedPointId(id);
-    const point = crossConfig.points.find((item) => item.id === id);
-    if (!point) return;
-    const nextX = axis === 'xCm' ? num : point.xCm;
-    const nextY = axis === 'yCm' ? num : point.yCm;
-    updatePointPosition(id, nextX, nextY);
-    if (point.pairId) setLiveAnnouncement('Pasangan cross cermin dipindahkan.');
   };
 
   const removePoint = (id: string) => {
@@ -773,22 +977,18 @@ export function ConfigureView({
     setLiveAnnouncement(mode === 'mirror' ? 'Mode Cermin aktif.' : 'Mode Manual aktif.');
   };
 
-  const addCustomCenterPoint = () => {
-    placeCustomPoint({
-      xCm: Number((designWidthCm + crossConfig.offsetCm).toFixed(2)),
-      yCm: Number((designHeightCm / 2).toFixed(2)),
-    });
-  };
-
-  const resetToFourSides = () => {
+  const resetCrosses = () => {
     clearCrossHistory();
     setSelectedPointId(null);
+    setFocusedPointId(null);
     setAlignmentGuides({});
-    setLiveAnnouncement('Posisi cross direset ke 4 sisi.');
+    setLiveAnnouncement('Cross direset. Klik preview untuk memasang cross baru.');
     onChangeCrossConfig({
       ...crossConfig,
-      preset: 'four-sides',
-      points: buildPresetPoints('four-sides', designWidthCm, designHeightCm, crossConfig.offsetCm),
+      shape: 'crosshair',
+      preset: 'custom',
+      customMode: 'mirror',
+      points: [],
     });
   };
 
@@ -806,7 +1006,7 @@ export function ConfigureView({
   );
 
   return (
-    <section>
+    <section onKeyDown={handleUndoShortcut}>
       <div className="workbench">
         {/* Left Control Rail */}
         <aside className="panel-rail">
@@ -895,146 +1095,59 @@ export function ConfigureView({
             </div>
           </div>
 
-          <div className="panel-card">
+          <div className="panel-card cross-config-card">
             <div className="panel-card-header">
-              <h2 className="panel-title">Bentuk Cross / Panah</h2>
+              <h2 className="panel-title">Penempatan Cross</h2>
             </div>
 
-            <div className="shape-grid">
-              {CROSS_SHAPE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  id={`cross-shape-${opt.id}`}
-                  type="button"
-                  className={`shape-option ${crossConfig.shape === opt.id ? 'active' : ''}`}
-                  title={opt.desc}
-                  onClick={() => onChangeCrossConfig({ ...crossConfig, shape: opt.id })}
-                >
-                  <ShapeMiniIcon shape={opt.id} />
-                  <span>{opt.label}</span>
-                </button>
-              ))}
+            <div className="cross-tool-row">
+              <span className="field-label">Alat</span>
+              <button
+                id="cross-shape-crosshair"
+                type="button"
+                className="btn btn-secondary btn-sm crosshair-tool"
+                aria-label="Crosshair, alat aktif"
+                aria-pressed="true"
+                onClick={() => onChangeCrossConfig({ ...crossConfig, shape: 'crosshair' })}
+              >
+                <Crosshair size={15} />
+                Crosshair
+              </button>
             </div>
 
-            <div className="panel-card-header" style={{ marginTop: 16, marginBottom: 8 }}>
-              <h2 className="panel-title">Posisi Cross</h2>
+            <div className="cross-mode-row" role="group" aria-label="Mode penempatan cross">
+              <button
+                type="button"
+                className={`btn btn-sm ${crossConfig.customMode === 'mirror' ? 'btn-primary' : 'btn-secondary'}`}
+                aria-pressed={crossConfig.customMode === 'mirror'}
+                onClick={() => changeCustomMode('mirror')}
+              >
+                Cermin
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${crossConfig.customMode === 'manual' ? 'btn-primary' : 'btn-secondary'}`}
+                aria-pressed={crossConfig.customMode === 'manual'}
+                onClick={() => changeCustomMode('manual')}
+              >
+                Manual
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={resetCrosses}
+              >
+                <RotateCcw size={12} />
+                Reset
+              </button>
             </div>
 
-            <div className="preset-grid">
-              {CROSS_PRESET_OPTIONS.map((preset) => (
-                <button
-                  key={preset.id}
-                  id={`cross-preset-${preset.id}`}
-                  type="button"
-                  className={`chip-btn ${crossConfig.preset === preset.id ? 'active' : ''}`}
-                  onClick={() => handlePresetChange(preset.id)}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-
-            {crossConfig.preset !== 'custom' ? (
-              <div className="slider-row">
-                <div className="slider-head">
-                  <span>Jarak dari Desain</span>
-                  <span className="mono">{crossConfig.offsetCm.toFixed(1)} cm</span>
-                </div>
-                <input
-                  id="cross-offset-slider"
-                  type="range"
-                  min="0.3"
-                  max="4.0"
-                  step="0.1"
-                  className="range-input"
-                  value={crossConfig.offsetCm}
-                  onChange={(e) => handleOffsetChange(parseFloat(e.target.value))}
-                />
-              </div>
-            ) : (
-              <div className="custom-hint-box" onKeyDown={handleUndoShortcut}>
-                <strong>Mode Custom aktif:</strong>{' '}
-                {crossConfig.points.length === 0
-                  ? 'Klik kanvas untuk menempatkan cross.'
-                  : crossConfig.customMode === 'mirror'
-                    ? 'Klik atau geser satu cross; pasangannya mengikuti secara cermin.'
-                    : 'Klik atau geser cross untuk mengatur setiap titik secara mandiri.'}{' '}
-                Garis bantu muncul saat posisi sejajar dengan cross lain.
-                <div
-                  role="group"
-                  aria-label="Mode penempatan cross"
-                  style={{
-                    display: 'flex',
-                    gap: 6,
-                    marginTop: 8,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${crossConfig.customMode === 'mirror' ? 'btn-primary' : 'btn-secondary'}`}
-                    aria-pressed={crossConfig.customMode === 'mirror'}
-                    onClick={() => changeCustomMode('mirror')}
-                  >
-                    Cermin
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${crossConfig.customMode === 'manual' ? 'btn-primary' : 'btn-secondary'}`}
-                    aria-pressed={crossConfig.customMode === 'manual'}
-                    onClick={() => changeCustomMode('manual')}
-                  >
-                    Manual
-                  </button>
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: 6,
-                    marginTop: 8,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={addCustomCenterPoint}
-                  >
-                    <Plus size={12} />
-                    {crossConfig.customMode === 'mirror' ? 'Tambah Pasangan' : 'Tambah Titik'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={resetToFourSides}
-                  >
-                    <RotateCcw size={12} />
-                    Reset
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    disabled={undoCount === 0}
-                    onClick={undoCrossAction}
-                  >
-                    <Undo2 size={12} />
-                    Undo
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger-ghost btn-sm"
-                    disabled={!crossConfig.points.some((point) => point.id === selectedPointId)}
-                    onClick={() => selectedPointId && removePoint(selectedPointId)}
-                  >
-                    <Trash2 size={12} />
-                    Hapus Cross
-                  </button>
-                </div>
-                <span className="sr-only" aria-live="polite">
-                  {liveAnnouncement}
-                </span>
-              </div>
-            )}
+            <p className="cross-placement-hint">
+              Klik di preview untuk memasang cross; mode Cermin memasang pasangannya otomatis.
+            </p>
+            <span className="sr-only" aria-live="polite">
+              {liveAnnouncement}
+            </span>
 
             <CrossSizeField
               key={crossConfig.sizeCm}
@@ -1048,44 +1161,6 @@ export function ConfigureView({
               onChange={(strokeMm) => onChangeCrossConfig({ ...crossConfig, strokeMm })}
             />
 
-            {crossConfig.preset === 'custom' && crossConfig.points.length > 0 && (
-              <div className="point-list">
-                {crossConfig.points.map((pt, idx) => (
-                  <div key={pt.id} className="point-item">
-                    <span className="mono" style={{ fontWeight: 700, color: 'var(--ink-muted)' }}>
-                      #{idx + 1}
-                    </span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      aria-label={`X titik ${idx + 1}, ${getPointSide(pt)}, ${pt.xCm.toFixed(2)} cm`}
-                      value={pt.xCm}
-                      onFocus={() => beginCoordinateEdit(pt.id)}
-                      onChange={(e) => updatePointCoord(pt.id, 'xCm', e.target.value)}
-                      onBlur={finishCoordinateEdit}
-                    />
-                    <input
-                      type="number"
-                      step="0.1"
-                      aria-label={`Y titik ${idx + 1}, ${getPointSide(pt)}, ${pt.yCm.toFixed(2)} cm`}
-                      value={pt.yCm}
-                      onFocus={() => beginCoordinateEdit(pt.id)}
-                      onChange={(e) => updatePointCoord(pt.id, 'yCm', e.target.value)}
-                      onBlur={finishCoordinateEdit}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-danger-ghost btn-icon"
-                      style={{ width: 24, height: 24, padding: 2 }}
-                      onClick={() => removePoint(pt.id)}
-                      title="Hapus titik cross"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
           <button
@@ -1120,6 +1195,27 @@ export function ConfigureView({
               </span>
             </div>
 
+            <div className="cross-preview-actions" role="group" aria-label="Aksi cross">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={undoCount === 0}
+                onClick={undoCrossAction}
+              >
+                <Undo2 size={12} />
+                Undo
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger-ghost btn-sm"
+                disabled={!crossConfig.points.some((point) => point.id === selectedPointId)}
+                onClick={() => selectedPointId && removePoint(selectedPointId)}
+              >
+                <Trash2 size={12} />
+                Hapus Cross
+              </button>
+            </div>
+
             <div className="shirt-picker">
               <span>Warna Kain:</span>
               {SHIRT_SWATCHES.map((hex) => (
@@ -1142,15 +1238,79 @@ export function ConfigureView({
             </div>
           </div>
 
-          <div className="canvas-viewport">
-            <div className="artboard-sheet" style={{ backgroundColor: shirtBgColor }}>
+          <div className="canvas-zoom-bar" role="group" aria-label="Kontrol zoom preview">
+            <span className="zoom-indicator" aria-label={`Skala preview: ${zoom}%`}>
+              {zoom}%
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              aria-label="Perkecil preview"
+              title="Perkecil preview"
+              disabled={zoom <= 50}
+              onClick={() => setZoomAroundPoint(zoomRef.current - 25)}
+            >
+              <Minus size={16} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              aria-label="Perbesar preview"
+              title="Perbesar preview"
+              disabled={zoom >= 300}
+              onClick={() => setZoomAroundPoint(zoomRef.current + 25)}
+            >
+              <Plus size={16} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-label="Sesuaikan preview"
+              title="Sesuaikan preview"
+              disabled={zoom === 100}
+              onClick={resetPreviewZoom}
+            >
+              <Maximize2 size={14} />
+              Ajustar
+            </button>
+          </div>
+
+          <div
+            ref={viewportRef}
+            className="canvas-viewport"
+            tabIndex={0}
+            aria-label="Pratinjau artboard yang dapat digeser saat diperbesar"
+            onPointerDown={handlePreviewPointerDown}
+            onPointerMove={handlePreviewPointerMove}
+            onPointerUp={handlePreviewPointerUp}
+            onPointerCancel={handlePreviewPointerCancel}
+          >
+            <div
+              className="canvas-workspace"
+              style={{ width: workspaceWidth, height: workspaceHeight }}
+            >
+              <div
+                ref={sheetRef}
+                className="artboard-sheet"
+                style={{ width: renderedWidth, backgroundColor: shirtBgColor }}
+              >
               <svg
                 ref={svgRef}
-                className={`artboard-svg ${crossConfig.preset === 'custom' ? 'custom-cursor' : ''}`}
+                className={`artboard-svg ${crossConfig.preset === 'custom' ? 'custom-cursor' : ''} ${zoom > 100 ? 'pan-cursor' : ''}`}
                 viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
                 tabIndex={crossConfig.preset === 'custom' ? 0 : -1}
-                aria-label={crossConfig.preset === 'custom' ? 'Kanvas penempatan cross' : undefined}
-                onKeyDown={handleUndoShortcut}
+                aria-label={
+                  crossConfig.preset === 'custom'
+                    ? 'Kanvas penempatan cross. Gunakan tombol panah untuk memilih posisi, lalu Enter atau Spasi untuk memasang.'
+                    : undefined
+                }
+                onFocus={(e) => {
+                  if (e.target === e.currentTarget) setKeyboardPlacementActive(true);
+                }}
+                onBlur={(e) => {
+                  if (e.target === e.currentTarget) setKeyboardPlacementActive(false);
+                }}
+                onKeyDown={handleCanvasKeyDown}
                 onPointerDown={handleCanvasPointerDown}
                 onPointerEnter={handleCanvasPointerMove}
                 onPointerMove={handleCanvasPointerMove}
@@ -1204,12 +1364,38 @@ export function ConfigureView({
                   />
                 )}
 
+                {keyboardPlacementActive && (
+                  <g
+                    aria-hidden="true"
+                    pointerEvents="none"
+                    opacity="0.7"
+                    dangerouslySetInnerHTML={{
+                      __html: renderCrossMarkSvg(
+                        {
+                          id: 'keyboard-placement',
+                          ...keyboardPlacement,
+                          direction: inferDirectionForPoint(
+                            keyboardPlacement.xCm,
+                            keyboardPlacement.yCm,
+                            designWidthCm,
+                            designHeightCm,
+                          ),
+                        },
+                        'crosshair',
+                        crossConfig.sizeCm,
+                        crossConfig.strokeMm,
+                        crossColor,
+                      ),
+                    }}
+                  />
+                )}
+
                 {/* Interactive Cross Marks */}
                 {crossConfig.points.map((pt) => {
                   const isSelected = selectedPointId === pt.id || draggingId === pt.id;
                   const markup = renderCrossMarkSvg(
                     pt,
-                    crossConfig.shape,
+                    'crosshair',
                     crossConfig.sizeCm,
                     crossConfig.strokeMm,
                     isSelected ? '#C83E2B' : crossColor,
@@ -1260,20 +1446,10 @@ export function ConfigureView({
                   );
                 })}
               </svg>
+              </div>
             </div>
           </div>
 
-          <div className="canvas-footer-hint">
-            <span>
-              Tip: Kamu tetap bisa menggeser tanda cross langsung di kanvas kapan saja (otomatis
-              beralih ke mode <strong>Custom</strong>).
-            </span>
-            <span className="mono">
-              {crossConfig.preset === 'custom'
-                ? 'Klik kanvas = tambah cross'
-                : `Preset: ${crossConfig.preset}`}
-            </span>
-          </div>
         </div>
       </div>
     </section>

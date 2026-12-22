@@ -876,11 +876,52 @@ button {
   font-size: 11.5px;
 }
 
+.cross-tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cross-tool-row .field-label {
+  margin: 0;
+}
+
+.crosshair-tool {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-hover);
+}
+
+.crosshair-tool:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.cross-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.cross-mode-row .btn {
+  flex: 1 1 auto;
+}
+
+.cross-placement-hint {
+  margin: 8px 0 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 /* ==========================================================================
    Canvas Viewport (Configure)
    ========================================================================== */
 
 .canvas-stage-card {
+  min-width: 0;
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
@@ -912,6 +953,13 @@ button {
 .canvas-stats strong {
   color: var(--ink-primary);
   font-family: var(--font-mono);
+}
+
+.cross-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .shirt-picker {
@@ -964,20 +1012,51 @@ button {
   border-radius: 50%;
 }
 
-.canvas-viewport {
-  padding: 20px 24px;
-  min-height: 440px;
-  background: var(--bg-subtle);
+.canvas-zoom-bar {
+  min-height: 44px;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.canvas-zoom-bar .btn:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.zoom-indicator {
+  min-width: 52px;
+  margin-right: 4px;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.canvas-viewport {
+  padding: 20px 24px;
+  height: clamp(360px, 55vh, 560px);
+  background: var(--bg-subtle);
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
   position: relative;
 }
 
+.canvas-workspace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .artboard-sheet {
+  flex: 0 0 auto;
   position: relative;
-  width: 100%;
-  max-width: 540px;
   border-radius: var(--radius-xs);
   box-shadow: 0 12px 32px rgba(22, 22, 20, 0.12), 0 0 0 1px rgba(22, 22, 20, 0.08);
   overflow: hidden;
@@ -994,6 +1073,14 @@ button {
 
 .artboard-svg.custom-cursor {
   cursor: crosshair;
+}
+
+.artboard-svg.pan-cursor {
+  cursor: grab;
+}
+
+.artboard-svg.pan-cursor:active {
+  cursor: grabbing;
 }
 
 .cross-hit-group {
@@ -1759,9 +1846,54 @@ button {
 }
 
 @media (max-width: 520px) {
+  .header-inner {
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .brand-text {
+    display: none;
+  }
+
+  .step-nav {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .step-tab {
+    padding: 5px 6px;
+  }
+
+  .step-num {
+    width: 18px;
+    height: 18px;
+  }
+
+  .header-actions {
+    gap: 0;
+  }
+
+  #header-admin-btn {
+    padding: 6px 8px;
+  }
+
   .canvas-viewport {
     padding: 16px;
-    min-height: 360px;
+  }
+
+  .canvas-topbar {
+    padding: 12px;
+    align-items: flex-start;
+  }
+
+  .canvas-stats {
+    flex: 1 1 100%;
+    gap: 6px 12px;
+  }
+
+  .cross-preview-actions {
+    flex: 1 1 100%;
+    order: 3;
   }
 
   .page-title {

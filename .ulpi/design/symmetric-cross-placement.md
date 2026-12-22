@@ -252,6 +252,116 @@ Bound to [DESIGN.md](./DESIGN.md). In the Underbase controls, replace only the C
 - Cognitive load: pass; precise direct entry replaces slider interaction without adding controls.
 - Scored critique: hierarchy 3, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
 
+## Addendum: Zoomable artboard preview
+
+Bound to [DESIGN.md](./DESIGN.md). Make the Configure view's live artboard preview zoomable for closer inspection and cross placement. Zoom is view-only: it must not change print dimensions, cross coordinates, artwork scale in the exported PDF, or the fixed relationship between installed crosses and the artwork.
+
+### Flow: Inspect the preview
+
+1. The artboard starts at **100%** (fit-to-preview).
+2. The user zooms in/out with compact `−` / `+` buttons near the preview and can return to fit with **Ajustar**.
+3. Mouse/trackpad wheel over the preview zooms around the pointer; on touch screens, pinch zooms around the gesture midpoint.
+4. At zoom above 100%, the user can pan the enlarged artboard by dragging empty canvas or using the viewport's native scrolling. Crosses remain individually draggable in Custom mode.
+5. Resetting to fit recenters the artboard and returns zoom to 100%.
+
+### Component and interaction rules
+
+- Reuse the existing technical/utilitarian style, compact buttons, Lucide icons, and tokens in [DESIGN.md](./DESIGN.md). Do not redesign the artboard or introduce new color treatments.
+- Zoom range: 50% to 300%; button increments: 25%; clamp rather than wrap. Display the current percentage in a concise, readable label.
+- Provide accessible button names (`Perkecil preview`, `Perbesar preview`, `Sesuaikan preview`), disabled state at limits, and a visible focus ring.
+- Wheel/pinch handling must be scoped to the preview so page scrolling remains normal elsewhere. Avoid intercepting browser zoom gestures with modifier keys.
+- Zoom/pan must preserve existing SVG pointer-to-cm conversion, cross placement, right-click deletion, drag snapping, and guide behavior at every zoom level.
+- Ensure the preview remains navigable at high zoom on narrow screens, with no page-level horizontal overflow.
+- Do not add per-frame screen-reader announcements. The zoom percentage is available in the accessible status label; button interaction must keep its focus.
+- Zoom is ephemeral view state and resets to 100% when changing designs or leaving the Configure view. It must not enter export data.
+
+### States and edge cases
+
+- **Fit (100%):** show whole artboard centered.
+- **Zoomed:** show enlarged artboard with a usable way to reach every region.
+- **Minimum/maximum:** corresponding zoom button disabled; wheel/pinch clamps to the same limits.
+- **Pointer over cross:** custom cross dragging takes precedence over panning; pointer-to-coordinate mapping stays exact.
+- **Pointer over empty canvas:** pan only when zoomed; at fit, retain click-to-place behavior in Custom.
+- **Touch pinch:** zoom around midpoint; one-finger cross interaction preserves existing behavior.
+- **Wheel outside preview / Ctrl or Cmd wheel:** leave browser/page zoom and scrolling behavior untouched.
+- **Reset:** restore fit and centered content without changing any design or cross state.
+
+### Acceptance criteria
+
+- [ ] Preview can zoom from 50% to 300% using visible buttons and preview wheel; touch pinch works where supported.
+- [ ] Zoom indicator and fit action reflect current state; limits disable/clamp correctly.
+- [ ] At high zoom, users can reach all artboard regions by panning/scrolling without page-level horizontal overflow.
+- [ ] Placement, drag, guides, snap, and delete hit-testing remain accurate at 50%, 100%, and 300%.
+- [ ] At 100%, Custom click-to-place remains unchanged; panning does not trigger placement.
+- [ ] Zoom only changes preview rendering; print size, cross coordinates, and PDF export output are unchanged.
+- [ ] Zoom resets on design change/Configure exit; build, lint, and diff check pass.
+
+### Pre-Flight addendum
+
+- Identity lock: pass; only compact functional controls are added, using existing tokens and icon family.
+- State coverage: pass; fit, zoom limits, pan, cross hit testing, touch, wheel, reset, and route/design changes covered.
+- Accessibility: pass; named controls, disabled limits, visible focus, readable status, keyboard operation.
+- Cognitive load: pass; familiar zoom controls and one fit action, with no extra panel.
+- Scored critique: hierarchy 3, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
+
+## Addendum: Compact Crosshair-first Configure workflow
+
+Bound to [DESIGN.md](./DESIGN.md) and the user's supplied Configure screenshot. Design Read: a focused registration workbench where the Crosshair tool, artboard click, and automatic mirror pair are the whole primary workflow. Keep the technical/utilitarian identity; remove redundant choice surfaces instead of replacing them with new decoration.
+
+### Primary flow
+
+1. Enter Configure with **Crosshair** as the only available mark tool and active by default; the cursor visibly communicates cross placement.
+2. The user clicks the desired coordinate on the artboard. In default **Cermin** mode, place the selected cross and its reflected partner automatically; distance from the design edge is exactly the user's clicked position, not a separate offset value.
+3. **Manual** remains available for independent cross placement/movement.
+4. User selects a cross on the artboard, then uses **Undo** or **Hapus Cross** in the preview header. Right-click and keyboard deletion continue to work.
+5. **Reset** clears placed crosses and remains in empty Custom/Cermin, ready for a new placement. It must not switch to a hidden four-sides preset.
+
+### Compact control specification
+
+- **Tool:** hide every alternative cross model; show one compact, selected **Crosshair** tool button (crosshair is the default and only supported shape in this workflow). Keep its active styling/focus and accessible selected state.
+- **Position presets:** hide Kiri & Kanan, Atas & Bawah, 4 Sisi, and Custom pills. Custom is the only Configure placement workflow and starts empty.
+- **Distance from design:** remove the offset slider and its value input. Click location is the authoritative distance; do not retain a dead control or change the clicked coordinate based on an offset.
+- **Cermin / Manual / Reset:** keep all three visible in one aligned compact row. Cermin is selected by default. Reset clears marks and selects Cermin.
+- **Add Pasangan / Add Titik:** hide the button; canvas click is the single add action and preserves mirrored/manual behavior.
+- Remove the red **“Mode Custom aktif”** alert container and status prose. Replace it, if needed, with one short neutral helper line: “Klik di preview untuk memasang cross; mode Cermin memasang pasangannya otomatis.” No red box or bold active-mode banner.
+- Move **Undo** and **Hapus Cross** to the preview header above the artboard, keeping accessible labels, disabled states, delete-selection behavior, and live announcements. Keep the existing zoom controls and stats usable without crowding; allow responsive wrapping.
+- Hide the per-cross X/Y coordinate input list. Preserve cross selection, drag, keyboard arrow movement, Delete/Backspace, right-click delete, snap guides, mirrored movement, and Undo. Keep accessible point labels with current coordinates on the artboard.
+- Keep **Ukuran Cross** and **Tebal Garis Cross** numeric fields (cm and pt respectively); they remain visible and functional.
+
+### States and edge cases
+
+- Initial Configure state: Crosshair active, empty Custom, Cermin active, Undo/delete disabled, zoom at fit.
+- Selected cross: enable Hapus Cross; Undo enabled only when history exists.
+- Empty reset: no marks, empty Custom, Cermin selected, no stale undo action, preview remains fit/zoom state as already specified.
+- Manual mode: clicking places one cross and drag/edit/delete remains independent; clicking Cermin restores pair behavior as existing implementation specifies.
+- Centerline click: keep existing no-duplicate behavior.
+- Keyboard: Crosshair tool is reachable and exposes its selected state; artboard placement/selection, arrows, Delete/Backspace, Undo shortcut, and zoom buttons remain usable.
+- Responsive header: Undo/delete sit above preview and wrap without overlap with design stats, shirt color, or zoom controls.
+
+### Acceptance criteria
+
+- [ ] Crosshair is the only visible mark-shape option and is active by default; preview cursor communicates placement.
+- [ ] Position preset buttons are hidden; Configure opens in empty Custom mode.
+- [ ] Clicking an artboard point places a cross; in default Cermin mode the reflected partner appears automatically.
+- [ ] Manual mode remains available and preserves independent behavior.
+- [ ] Distance from design is controlled by click location; no slider or dead offset input remains.
+- [ ] Cermin, Manual, and Reset are aligned together; no Add Pasangan/Add Titik action remains.
+- [ ] Reset clears marks and stays in empty Custom/Cermin.
+- [ ] Red custom-mode status box/banner is removed; a concise neutral instruction is used if helpful.
+- [ ] Undo and Hapus Cross appear in the preview header with correct enabled/disabled and selected-cross behavior.
+- [ ] Coordinate editor list is hidden but dragging, keyboard movement/deletion, context-menu deletion, undo, snap, and mirror work.
+- [ ] Existing size and stroke numeric inputs, guide/snapping behavior, preview zoom, export geometry, and PDF output remain correct.
+- [ ] Header and control row remain readable at desktop and narrow widths; no clipping/overflow.
+- [ ] Build, lint, and `git diff --check` pass; browser-check place, mirrored placement, manual placement, selected delete/undo, reset, and responsive header.
+
+### Pre-Flight addendum
+
+- Identity lock: pass; existing PecahWarna controls, spacing, colors, and typography only.
+- State coverage: pass; empty/default, selected, mirrored/manual, reset, keyboard, right-click, undo, zoom, and responsive layout covered.
+- Accessibility: pass; selected tool/mode semantics, point labels, keyboard behaviors, focus-visible controls, disabled actions, and concise announcements retained.
+- Layout craft and cognitive load: pass; one placement tool and one click-to-place action replace redundant presets and pair-add action.
+- Scored critique: hierarchy 4, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
+
 ### Acceptance criteria
 
 - [ ] Custom starts empty, preserving the existing behavior requested for preset marks.
@@ -280,5 +390,5 @@ Bound to [DESIGN.md](./DESIGN.md). In the Underbase controls, replace only the C
 
 - **Target:** React/Vite engineering agent.
 - **Design system:** Existing PecahWarna CSS component system. Reuse its controls and tokens; do not add or reimplement a component library.
-- **Implementation:** Update the custom cross behavior, bounded undo history, live guides, and magnetic snapping in `src/components/ConfigureView.tsx`; add pair metadata/helpers in `src/types.ts` and `src/lib/crossMarks.ts` only as needed. Ensure PDF/export paths consume the resulting point list without changes to mark geometry.
+- **Implementation:** Update custom cross behavior, bounded undo history, live guides, magnetic snapping, zoom, and the compact Crosshair-first Configure workflow in `src/components/ConfigureView.tsx`, `src/App.tsx`, and `src/index.css`; add pair metadata/helpers in `src/types.ts` and `src/lib/crossMarks.ts` only as needed. Ensure PDF/export paths consume the resulting point list without changes to mark geometry.
 - **Instruction:** Implement exactly this spec. Theme the design system with our locked tokens; do not redesign or re-implement its components.
