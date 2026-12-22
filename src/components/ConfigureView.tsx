@@ -676,9 +676,7 @@ export function ConfigureView({
     if (crossConfig.customMode === 'mirror') {
       const axis = getClosestCrossPairAxis(
         aligned.point.xCm,
-        aligned.point.yCm,
         designWidthCm,
-        designHeightCm,
       );
       const reflected = reflectCrossPoint(newPt, axis, designWidthCm, designHeightCm);
       const isOnCenterline =
@@ -1024,7 +1022,7 @@ export function ConfigureView({
       const links = new Map<string, { pairId: string; axis: CrossPairAxis; anchor: boolean }>();
       points.forEach((point, index) => {
         if (point.pairId || used.has(point.id)) return;
-        const axis = getClosestCrossPairAxis(point.xCm, point.yCm, designWidthCm, designHeightCm);
+        const axis = getClosestCrossPairAxis(point.xCm, designWidthCm);
         const reflected = reflectCrossPoint(point, axis, designWidthCm, designHeightCm);
         if (
           Math.abs(point.xCm - reflected.xCm) < 0.01 &&

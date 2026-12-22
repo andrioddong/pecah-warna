@@ -85,13 +85,13 @@ export function inferDirectionForPoint(
 
 export function getClosestCrossPairAxis(
   xCm: number,
-  yCm: number,
   designWidthCm: number,
-  designHeightCm: number
 ): CrossPairAxis {
-  const horizontalOffset = Math.abs(xCm - designWidthCm / 2) / designWidthCm;
-  const verticalOffset = Math.abs(yCm - designHeightCm / 2) / designHeightCm;
-  return horizontalOffset >= verticalOffset ? 'horizontal' : 'vertical';
+  const centerBandHalfWidth = designWidthCm * 0.1;
+  const isNearHorizontalCenter =
+    Math.abs(xCm - designWidthCm / 2) <= centerBandHalfWidth;
+
+  return isNearHorizontalCenter ? 'vertical' : 'horizontal';
 }
 
 export function reflectCrossPoint(
