@@ -17,7 +17,6 @@ import {
   Minus,
   Plus,
   RotateCcw,
-  Trash2,
   Undo2,
   Unlock,
 } from 'lucide-react';
@@ -1280,27 +1279,6 @@ export function ConfigureView({
               </span>
             </div>
 
-            <div className="cross-preview-actions" role="group" aria-label="Aksi cross">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={undoCount === 0}
-                onClick={undoCrossAction}
-              >
-                <Undo2 size={12} />
-                Undo
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger-ghost btn-sm"
-                disabled={!crossConfig.points.some((point) => point.id === selectedPointId)}
-                onClick={() => selectedPointId && removePoint(selectedPointId)}
-              >
-                <Trash2 size={12} />
-                Hapus Cross
-              </button>
-            </div>
-
             <div className="shirt-picker">
               <span>Warna Kain:</span>
               {SHIRT_SWATCHES.map((hex) => (
@@ -1324,6 +1302,16 @@ export function ConfigureView({
           </div>
 
           <div className="canvas-zoom-bar" role="group" aria-label="Kontrol zoom preview">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-label="Undo"
+              disabled={undoCount === 0}
+              onClick={undoCrossAction}
+            >
+              <Undo2 size={12} />
+              Undo
+            </button>
             <span className="zoom-indicator" aria-label={`Skala preview: ${zoom}%`}>
               {zoom}%
             </span>
