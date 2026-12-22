@@ -90,11 +90,30 @@ export function ConfigureView({
 
   const aspectRatio = viewBox.width / viewBox.height;
 
-  // Give generous visual padding in custom mode so users can click anywhere outside the design
-  const canvasPadding = crossConfig.preset === 'custom' ? Math.max(2.2, crossConfig.offsetCm + 1.2) : 0.8;
+  // Keep the custom canvas viewBox independent of cross positions so dragging marks
+  // never zooms or shifts the artwork preview.
+  const canvasPadding =
+    crossConfig.preset === 'custom'
+      ? Math.max(4, crossConfig.offsetCm + crossConfig.sizeCm / 2 + 1.2)
+      : 0.8;
   const bounds = useMemo(
-    () => computeArtboardBounds(designWidthCm, designHeightCm, crossConfig, canvasPadding),
-    [designWidthCm, designHeightCm, crossConfig, canvasPadding]
+    () =>
+      crossConfig.preset === 'custom'
+        ? {
+            minX: -canvasPadding,
+            minY: -canvasPadding,
+            maxX: designWidthCm + canvasPadding,
+            maxY: designHeightCm + canvasPadding,
+            widthCm: designWidthCm + canvasPadding * 2,
+            heightCm: designHeightCm + canvasPadding * 2,
+          }
+        : computeArtboardBounds(designWidthCm, designHeightCm, crossConfig, canvasPadding),
+    [
+      designWidthCm,
+      designHeightCm,
+      crossConfig,
+      canvasPadding,
+    ]
   );
 
   // Actual tight export bounds (without extra custom workspace padding)
