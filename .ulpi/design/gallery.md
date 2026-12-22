@@ -42,6 +42,7 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - Switching filters must not shift the page horizontally when the result count changes; reserve stable scrollbar space and avoid card translation on hover during content replacement.
 - Sidebar, dock, and filters use semantic nav/buttons with aria-current or aria-pressed.
 - Dock tooltips appear on hover and keyboard focus; disabled actions remain visibly disabled and cannot activate.
+- Desktop gallery sidebar labels remain inline with their icons on hover and keyboard focus; dock tooltip positioning applies only when navigation is in dock mode.
 - Touch targets are at least 44px; contrast uses locked tokens.
 - `prefers-reduced-motion` disables card translation and smooth scrolling.
 
