@@ -74,6 +74,148 @@ Let users place cross marks on the live artboard, keeping opposing marks mirrore
 - Announce mode changes and pair placement/movement with a polite live region; do not announce every pointer-move coordinate.
 - Keep visible keyboard focus and respect `prefers-reduced-motion`.
 
+## Addendum: Undo and delete misplaced crosses
+
+Bound to the product language in [DESIGN.md](./DESIGN.md). Keep these as compact utility actions within the existing Custom controls; do not add a dialog, new panel, or new visual system.
+
+### Flow: Correct a misplaced cross
+
+1. In Custom, click a cross to select it or drag it to a new position.
+2. **Undo** reverses the most recent cross placement, move, coordinate edit, mode link/unlink, or deletion. A drag gesture is one undo step regardless of pointer-move event count.
+3. **Hapus Cross** deletes the selected mark. In Cermin mode, deleting either member deletes the linked pair together. In Manual mode, delete only that mark.
+4. After deletion, clear selection and focus the next sensible remaining cross, or return focus to the placement canvas when none remain.
+5. Undoing deletion restores the removed mark(s), their coordinates, and pair relationship, and selects the restored anchor.
+
+### States and edge cases
+
+- No history: Undo is disabled.
+- No selected cross: delete is disabled.
+- Repeated undo: restore one complete user action per activation until history is empty.
+- New edit after undo: discard the redo branch; redo is out of scope.
+- Preset change / Reset: clear the custom-cross undo history so stale custom actions cannot reappear in another preset. This does not undo unrelated size, garment color, shape, or artwork changes.
+- Pointer cancel/lost capture: cancel the incomplete drag and do not add an undo entry.
+- Empty cross list after deletion: retain Custom mode and show the existing empty-canvas placement instruction.
+- History is bounded to 30 committed actions to avoid unbounded memory growth.
+
+### Control specification
+
+- **Undo**: secondary compact button using existing Lucide `Undo2` icon and label `Undo`. Disabled when history is empty. `Ctrl+Z` / `Cmd+Z` invokes it while focus is within cross controls/artboard, except when focus is in a text or numeric input being edited.
+- **Hapus Cross**: danger-ghost compact button using existing `Trash2` icon and label `Hapus Cross`. Disabled without a selected point. No confirmation for a reversible action.
+- Keep buttons in the Custom control cluster beside `Tambah Pasangan` / `Tambah Titik` and `Reset`; on narrow screens allow wrapping without clipping.
+- Announce successful undo and deletion briefly with the existing polite live region. Do not announce every pointer movement.
+- Buttons use current token colors, radius, typography, and focus styling from `src/index.css`.
+
+### Acceptance criteria
+
+- [ ] Undo restores the previous cross coordinates after a drag, in both Cermin and Manual modes.
+- [ ] One whole drag counts as one undo, not one entry per pointer move.
+- [ ] Undo restores the correct number and positions of marks after placement and deletion.
+- [ ] Delete is disabled until a cross is selected.
+- [ ] Deleting either member in Cermin mode removes the whole pair; Undo restores the exact pair.
+- [ ] Deleting in Manual mode removes only the selected mark.
+- [ ] Right-clicking a cross suppresses the native context menu and deletes that cross (or its linked pair in Cermin mode) as one undoable action; right-clicking empty canvas keeps its existing behavior.
+- [ ] Reset/preset change cannot be undone into stale custom state.
+- [ ] Ctrl/Cmd+Z works from cross interaction controls and does not intercept editing in numeric inputs.
+- [ ] Keyboard and screen-reader users receive button states and concise action announcements.
+- [ ] Build and lint pass; verify empty history, undo placement, undo one drag, pair deletion/undo, manual deletion, and history after Reset.
+
+### Pre-Flight addendum
+
+- Identity lock: pass; reuse existing compact and danger-ghost buttons and tokens.
+- State coverage: pass; empty history, no selection, pair/manual behavior, reset, repeated undo, redo-branch discard, and pointer cancellation covered.
+- Accessibility: pass at handoff level; disabled semantics, keyboard shortcut, focus restoration, and polite announcements specified.
+- Cognitive load: pass; two direct, contextual actions, no confirmation or extra dialog.
+- Scored critique: hierarchy 3, consistency 4, accessibility 3, state coverage 4, restraint 4. No axis is 2 or below.
+
+## Addendum: Live guides and cross magnet snapping
+
+Bound to [DESIGN.md](./DESIGN.md). Keep the live SVG artboard fixed; use its existing alignment guides and snap behavior without adding panels or changing artwork scale.
+
+### Flow: Align a cross to another installed cross
+
+1. While in Custom, pointer entry into the artboard immediately displays a horizontal and vertical guide intersecting at the pointer's artboard coordinate, even when no cross is near.
+2. As the pointer moves, both guides track it continuously.
+3. When either guide approaches the center coordinate of an installed cross, that axis snaps to the exact coordinate and the corresponding guide locks visibly to the installed cross. The other axis remains free unless it independently snaps.
+4. Search every eligible installed cross regardless of its screen/artboard side. For example, dragging a cross on the left must snap to an existing cross on the right when their guide coordinates align.
+5. Use the same live preview and magnetic snap during adding and dragging, in both Cermin and Manual modes. In Cermin mode, keep the linked partner reflected after the anchor snaps.
+6. On pointer leave, hide guides; during an active drag, keep guides visible until release/cancel.
+
+### States and edge cases
+
+- **Hover without nearby cross:** show two free guides following pointer; do not alter any point.
+- **One-axis magnet:** snap only that axis, even when the cross that provides it is on the opposite side.
+- **Both-axis magnet:** snap both coordinates independently, which may use different reference crosses.
+- **Dragging a linked pair:** exclude both members of the dragged pair as snap references, preventing self-snapping; all other installed crosses remain eligible.
+- **First cross / no eligible references:** guides still follow the pointer and placement stays unsnapped.
+- **Pointer leave:** hide guides when idle; never clear them mid-drag.
+- **Pointer cancel/lost capture:** finish/cancel interaction cleanly and hide guides.
+- **Touch:** preserve pointer-based placement and dragging; guides update on touch movement without hover-only assumptions.
+
+### Interaction and accessibility
+
+- Reuse the existing horizontal and vertical SVG guide lines and their contrast behavior.
+- Free guides follow the pointer; snapped guides align exactly with the reference cross coordinate. Preserve existing snap tolerance, unless actual artboard-coordinate conversion shows it is too small for usable magnetic feedback.
+- Do not add per-frame screen-reader announcements. Existing placement/move announcements remain action-based.
+- Keyboard coordinate editing and Undo are unchanged.
+
+### Acceptance criteria
+
+- [ ] Entering the preview in Custom immediately shows both guide lines at the pointer; moving the pointer moves both.
+- [ ] With an installed cross on the right, moving a cross on the left within snap tolerance snaps to the right cross's X or Y coordinate as the corresponding guide crosses it.
+- [ ] X and Y snap independently; two different reference crosses may supply each axis.
+- [ ] Snapping works when placing and dragging in both Cermin and Manual modes.
+- [ ] Dragging a linked pair does not snap to either member of that same pair but can snap to any other cross.
+- [ ] Snapped coordinates are exact; visual guides reflect snap state, not only proximity.
+- [ ] Leaving the artboard hides idle guides; active drag keeps them visible until completion.
+- [ ] Existing artwork position/scale, cross undo, right-click delete, and PDF coordinates remain correct.
+- [ ] Build and lint pass; test opposite-side snap on X and Y, one/both-axis snap, and drag/placement.
+
+### Pre-Flight addendum
+
+- Identity lock: pass; existing artboard and guide styling only.
+- State coverage: pass; free hover, one/two-axis snap, opposite-side reference, empty reference set, linked-pair exclusion, leave, touch, and cancel covered.
+- Accessibility: pass; no noisy per-frame announcements and existing keyboard controls remain unchanged.
+- Cognitive load: pass; guides provide direct visual feedback without new controls.
+- Scored critique: hierarchy 3, consistency 4, accessibility 3, state coverage 4, restraint 4. No axis is 2 or below.
+
+## Addendum: Numeric cross size and stroke controls
+
+Bound to [DESIGN.md](./DESIGN.md). Replace slider controls for cross size and stroke thickness with labeled numeric fields only. Keep the existing compact utility styling and unit treatment; do not add alternate slider controls.
+
+### Flow: Enter cross dimensions
+
+1. The user types the cross size in centimeters in the **Ukuran Cross** number field.
+2. The user types the stroke thickness in points in the **Tebal Garis Cross** number field; show `pt` as the unit.
+3. Valid changes immediately update the cross preview and PDF using the existing configuration shape.
+
+### Behavior and states
+
+- **Ukuran Cross:** numeric input, cm; preserve the existing range `0.5`–`2.2` cm and `0.1` cm step.
+- **Tebal Garis Cross:** numeric input, pt; keep the underlying `strokeMm` storage and convert accurately using `1 pt = 25.4 / 72 mm`. Preserve the existing effective range of `0.15`–`1.0 mm` (approximately `0.43`–`2.83 pt`); use `0.01 pt` input precision.
+- Use native number inputs with explicit labels, `min`, `max`, and `step`. Do not render any range/slider input for these two properties.
+- Reject empty, non-finite, or out-of-range values without sending invalid values to the SVG or PDF. Use the app's existing form-field error/validation pattern if feedback is needed; do not silently write NaN.
+- Display current values using the input itself and existing mono/unit styling. The size unit remains `cm`; thickness unit is `pt`.
+- On narrow screens, fields stack naturally with the existing control column. Keyboard users can focus and adjust values with native number-input behavior; labels and units remain programmatically associated.
+- Preset offset slider and unrelated controls are unchanged.
+
+### Acceptance criteria
+
+- [ ] Ukuran Cross is a number field in cm and no longer a slider.
+- [ ] Tebal Garis Cross is a number field with visible `pt` unit and no longer a slider.
+- [ ] Editing either field immediately updates rendered marks and PDF geometry.
+- [ ] Point-to-millimeter conversion is accurate and the existing effective thickness limits/default survive display and editing.
+- [ ] Empty/invalid/out-of-range values do not change the current cross configuration or emit invalid geometry.
+- [ ] Labels, focus state, and unit are accessible; mobile layout does not clip fields.
+- [ ] Other sliders, including cross offset, remain unchanged; build and lint pass.
+
+### Pre-Flight addendum
+
+- Identity lock: pass; reuse existing number-input and mono/unit styles.
+- State coverage: pass; valid edit, empty/invalid value, bounds, precision conversion, keyboard, and narrow layout covered.
+- Accessibility: pass; explicit labels, native number semantics, and visible unit.
+- Cognitive load: pass; direct numeric entry replaces imprecise sliders without extra controls.
+- Scored critique: hierarchy 3, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
+
 ### Acceptance criteria
 
 - [ ] Custom starts empty, preserving the existing behavior requested for preset marks.
@@ -102,5 +244,5 @@ Let users place cross marks on the live artboard, keeping opposing marks mirrore
 
 - **Target:** React/Vite engineering agent.
 - **Design system:** Existing PecahWarna CSS component system. Reuse its controls and tokens; do not add or reimplement a component library.
-- **Implementation:** Update the custom cross behavior in `src/components/ConfigureView.tsx`; add pair metadata/helpers in `src/types.ts` and `src/lib/crossMarks.ts` only as needed. Ensure PDF/export paths consume the resulting point list without changes to mark geometry.
+- **Implementation:** Update the custom cross behavior, bounded undo history, live guides, and magnetic snapping in `src/components/ConfigureView.tsx`; add pair metadata/helpers in `src/types.ts` and `src/lib/crossMarks.ts` only as needed. Ensure PDF/export paths consume the resulting point list without changes to mark geometry.
 - **Instruction:** Implement exactly this spec. Theme the design system with our locked tokens; do not redesign or re-implement its components.
