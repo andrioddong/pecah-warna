@@ -30,18 +30,12 @@ export function Header({
           aria-label="PecahWarna — Galeri desain"
           onClick={() => onSelectStep('gallery')}
         >
-          <span className="brand-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="2" />
-              <line x1="12" y1="2" x2="12" y2="22" stroke="currentColor" strokeWidth="2" />
-              <line x1="2" y1="12" x2="22" y2="12" stroke="currentColor" strokeWidth="2" />
-              <circle cx="12" cy="12" r="2.2" fill="currentColor" />
-            </svg>
-          </span>
-          <span className="brand-text">
-            <span className="brand-name">PecahWarna</span>
-            <span className="brand-sub">Sablon Vektor SVG</span>
-          </span>
+          <img
+            className="header-brand-logo"
+            src={`${import.meta.env.BASE_URL}assets/pecahwarna-header-logo.png`}
+            alt=""
+            aria-hidden="true"
+          />
         </button>
 
         <nav className="step-nav" aria-label="Tahapan pecah warna">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -131,6 +131,7 @@ function WorkflowNavigation({
 
 export function App() {
   const [step, setStep] = useState<AppStep>('gallery');
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const [designs, setDesigns] = useState<DesignRecord[]>([]);
   const [loadingDesigns, setLoadingDesigns] = useState(true);
   const [auth, setAuth] = useState<AuthSessionState>({
@@ -176,6 +177,27 @@ export function App() {
       setToast((prev) => (prev?.message === message ? null : prev));
     }, 3200);
   }, []);
+
+  useLayoutEffect(() => {
+    const workspace = workspaceRef.current;
+    if (step !== 'gallery' || !workspace) return;
+
+    const hero = workspace.querySelector<HTMLElement>('.gallery-hero');
+    if (!hero) return;
+
+    const syncHeroHeight = () => {
+      workspace.style.setProperty('--gallery-hero-height', `${hero.getBoundingClientRect().height}px`);
+    };
+
+    syncHeroHeight();
+    const observer = new ResizeObserver(syncHeroHeight);
+    observer.observe(hero);
+
+    return () => {
+      observer.disconnect();
+      workspace.style.removeProperty('--gallery-hero-height');
+    };
+  }, [step]);
 
   // Load initial auth session & SVG gallery
   useEffect(() => {
@@ -330,7 +352,7 @@ export function App() {
         onOpenAdmin={() => setShowAdminModal(true)}
       />
 
-      <div className={`app-workspace app-workspace--${step}`}>
+      <div ref={workspaceRef} className={`app-workspace app-workspace--${step}`}>
         <aside className="workflow-sidebar" aria-label="Menu ruang kerja">
           <button
             type="button"
@@ -338,18 +360,12 @@ export function App() {
             aria-label="PecahWarna — Galeri desain"
             onClick={() => setStep('gallery')}
           >
-            <span className="brand-mark" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="2" />
-                <line x1="12" y1="2" x2="12" y2="22" stroke="currentColor" strokeWidth="2" />
-                <line x1="2" y1="12" x2="22" y2="12" stroke="currentColor" strokeWidth="2" />
-                <circle cx="12" cy="12" r="2.2" fill="currentColor" />
-              </svg>
-            </span>
-            <span className="sidebar-brand-copy">
-              <span className="brand-name">PecahWarna</span>
-              <span className="brand-sub">Studio sablon SVG</span>
-            </span>
+            <img
+              className="sidebar-brand-logo"
+              src={`${import.meta.env.BASE_URL}assets/pecahwarna-sidebar-logo.png`}
+              alt=""
+              aria-hidden="true"
+            />
           </button>
           <p className="sidebar-eyebrow">RUANG KERJA</p>
           <WorkflowNavigation
