@@ -1316,7 +1316,11 @@ export function ConfigureView({
                     : undefined
                 }
                 onFocus={(e) => {
-                  if (previewToolRef.current === 'crosshair' && e.target === e.currentTarget) {
+                  if (
+                    previewToolRef.current === 'crosshair' &&
+                    e.target === e.currentTarget &&
+                    e.currentTarget.matches(':focus-visible')
+                  ) {
                     setKeyboardPlacementActive(true);
                   }
                 }}
@@ -1420,10 +1424,12 @@ export function ConfigureView({
                       aria-pressed={isSelected}
                       aria-disabled={previewTool === 'hand'}
                       style={{ pointerEvents: previewTool === 'hand' ? 'none' : undefined }}
-                      onFocus={() => {
+                      onFocus={(e) => {
                         if (previewToolRef.current !== 'crosshair') return;
-                        setFocusedPointId(pt.id);
                         setSelectedPointId(pt.id);
+                        setFocusedPointId(
+                          e.currentTarget.matches(':focus-visible') ? pt.id : null,
+                        );
                       }}
                       onBlur={() => setFocusedPointId(null)}
                       onKeyDown={(e) => handlePointKeyDown(e, pt.id)}
