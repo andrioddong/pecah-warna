@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Crosshair,
+  Hand,
   Lock,
   Maximize2,
   Minus,
@@ -185,6 +186,9 @@ export function ConfigureView({
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(100);
   const zoomRef = useRef(100);
+  const [previewTool, setPreviewTool] = useState<'crosshair' | 'hand'>('crosshair');
+  const previewToolRef = useRef<'crosshair' | 'hand'>('crosshair');
+  const [isPanning, setIsPanning] = useState(false);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const pendingZoomAnchorRef = useRef<{
     clientX: number;
@@ -224,6 +228,7 @@ export function ConfigureView({
   const dragRef = useRef<{
     before: CrossStateSnapshot;
     pointerId: number;
+    captureElement: SVGGElement;
   } | null>(null);
   const aspectRatio = viewBox.width / viewBox.height;
 
@@ -375,6 +380,7 @@ export function ConfigureView({
     if (touches.size >= 2 && !dragRef.current) {
       pendingTouchPlacementRef.current = null;
       panRef.current = null;
+      setIsPanning(false);
       const [first, second] = Array.from(touches.values());
       pinchRef.current = {
         startDistance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
@@ -398,6 +404,26 @@ export function ConfigureView({
           midpointY,
         );
       }
+      const pendingPlacement = pendingTouchPlacementRef.current;
+      if (
+        zoomRef.current > 100 &&
+        previewToolRef.current === 'crosshair' &&
+        pendingPlacement?.pointerId === e.pointerId &&
+        Math.hypot(e.clientX - pendingPlacement.startX, e.clientY - pendingPlacement.startY) >= 8
+      ) {
+        const viewport = viewportRef.current;
+        pendingTouchPlacementRef.current = null;
+        if (viewport) {
+          panRef.current = {
+            pointerId: e.pointerId,
+            startX: pendingPlacement.startX,
+            startY: pendingPlacement.startY,
+            scrollLeft: viewport.scrollLeft,
+            scrollTop: viewport.scrollTop,
+          };
+          setIsPanning(true);
+        }
+      }
     }
 
     const pan = touchPointersRef.current.size >= 2 ? null : panRef.current;
@@ -414,6 +440,7 @@ export function ConfigureView({
     if (pendingPlacement?.pointerId === e.pointerId) {
       pendingTouchPlacementRef.current = null;
       if (
+        previewToolRef.current === 'crosshair' &&
         !pinchRef.current &&
         Math.hypot(e.clientX - pendingPlacement.startX, e.clientY - pendingPlacement.startY) < 8
       ) {
@@ -421,7 +448,10 @@ export function ConfigureView({
         if (pos) placeCustomPoint(pos);
       }
     }
-    if (panRef.current?.pointerId === e.pointerId) panRef.current = null;
+    if (panRef.current?.pointerId === e.pointerId) {
+      panRef.current = null;
+      setIsPanning(false);
+    }
     if (e.pointerType === 'touch') {
       touchPointersRef.current.delete(e.pointerId);
       if (touchPointersRef.current.size === 0) pinchRef.current = null;
@@ -431,6 +461,7 @@ export function ConfigureView({
   const handlePreviewPointerCancel = () => {
     pendingTouchPlacementRef.current = null;
     panRef.current = null;
+    setIsPanning(false);
     pinchRef.current = null;
     touchPointersRef.current.clear();
   };
@@ -686,6 +717,7 @@ export function ConfigureView({
 
   const handleCanvasPointerMove = (e: PointerEvent<SVGSVGElement>) => {
     if (
+      previewToolRef.current !== 'crosshair' ||
       crossConfig.preset !== 'custom' ||
       draggingId ||
       panRef.current ||
@@ -698,10 +730,26 @@ export function ConfigureView({
   };
 
   const handleCanvasPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (previewToolRef.current === 'hand') {
+      if (e.button !== 0) return;
+      if (e.pointerType === 'touch' && touchPointersRef.current.size > 1) return;
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+      panRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        scrollLeft: viewport.scrollLeft,
+        scrollTop: viewport.scrollTop,
+      };
+      setAlignmentGuides({});
+      setIsPanning(true);
+      viewport.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      return;
+    }
     if ((e.target as Element).closest('[data-cross-point="true"]')) return;
-    if (e.button !== 0) return;
-    if (e.pointerType === 'touch' && touchPointersRef.current.size > 0) return;
-    if (zoom > 100 && e.button === 0) {
+    if (zoom > 100 && e.pointerType !== 'touch' && e.button === 1) {
       const viewport = viewportRef.current;
       if (!viewport) return;
       panRef.current = {
@@ -716,6 +764,8 @@ export function ConfigureView({
       e.preventDefault();
       return;
     }
+    if (e.button !== 0) return;
+    if (e.pointerType === 'touch' && touchPointersRef.current.size > 1) return;
     if (crossConfig.preset !== 'custom') return;
     if (e.pointerType === 'touch') {
       pendingTouchPlacementRef.current = {
@@ -731,7 +781,12 @@ export function ConfigureView({
   };
 
   const handleCanvasKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
-    if (e.defaultPrevented || (e.target as Element).closest('[data-cross-point="true"]')) return;
+    if (
+      previewToolRef.current !== 'crosshair' ||
+      e.defaultPrevented ||
+      (e.target as Element).closest('[data-cross-point="true"]')
+    )
+      return;
     const increments: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -759,6 +814,7 @@ export function ConfigureView({
   };
 
   const handlePointPointerDown = (e: PointerEvent<SVGGElement>, ptId: string) => {
+    if (previewToolRef.current !== 'crosshair') return;
     e.stopPropagation();
     setSelectedPointId(ptId);
     if (e.button !== 0) return;
@@ -766,11 +822,13 @@ export function ConfigureView({
     dragRef.current = {
       before: captureCrossState(ptId),
       pointerId: e.pointerId,
+      captureElement: e.currentTarget,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handlePointContextMenu = (e: ReactMouseEvent<SVGGElement>, ptId: string) => {
+    if (previewToolRef.current !== 'crosshair') return;
     e.preventDefault();
     e.stopPropagation();
     setSelectedPointId(ptId);
@@ -778,7 +836,7 @@ export function ConfigureView({
   };
 
   const handlePointPointerMove = (e: PointerEvent<SVGGElement>) => {
-    if (!draggingId) return;
+    if (previewToolRef.current !== 'crosshair' || !draggingId) return;
     const pos = clientToSvgCm(e.clientX, e.clientY);
     if (!pos) return;
     const selected = crossConfig.points.find((point) => point.id === draggingId);
@@ -822,6 +880,30 @@ export function ConfigureView({
     setFocusedPointId(drag.before.focusedPointId);
     setDraggingId(null);
     setAlignmentGuides({});
+  };
+
+  const selectPreviewTool = (nextTool: 'crosshair' | 'hand') => {
+    const activeDrag = dragRef.current;
+    if (activeDrag) {
+      finishPointDrag(activeDrag.pointerId);
+      if (activeDrag.captureElement.hasPointerCapture(activeDrag.pointerId)) {
+        activeDrag.captureElement.releasePointerCapture(activeDrag.pointerId);
+      }
+    }
+
+    const activePan = panRef.current;
+    const viewport = viewportRef.current;
+    if (activePan && viewport?.hasPointerCapture(activePan.pointerId)) {
+      viewport.releasePointerCapture(activePan.pointerId);
+    }
+    pendingTouchPlacementRef.current = null;
+    panRef.current = null;
+    setIsPanning(false);
+    pinchRef.current = null;
+    touchPointersRef.current.clear();
+    setAlignmentGuides({});
+    previewToolRef.current = nextTool;
+    setPreviewTool(nextTool);
   };
 
   const removePoint = (id: string) => {
@@ -898,6 +980,7 @@ export function ConfigureView({
   };
 
   const handlePointKeyDown = (e: KeyboardEvent<SVGGElement>, id: string) => {
+    if (previewToolRef.current !== 'crosshair') return;
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       removePoint(id);
@@ -1102,17 +1185,32 @@ export function ConfigureView({
 
             <div className="cross-tool-row">
               <span className="field-label">Alat</span>
-              <button
-                id="cross-shape-crosshair"
-                type="button"
-                className="btn btn-secondary btn-sm crosshair-tool"
-                aria-label="Crosshair, alat aktif"
-                aria-pressed="true"
-                onClick={() => onChangeCrossConfig({ ...crossConfig, shape: 'crosshair' })}
-              >
-                <Crosshair size={15} />
-                Crosshair
-              </button>
+              <div className="cross-tool-buttons" role="group" aria-label="Alat pratinjau">
+                <button
+                  id="cross-shape-crosshair"
+                  type="button"
+                  className={`btn btn-sm crosshair-tool ${previewTool === 'crosshair' ? 'btn-primary' : 'btn-secondary'}`}
+                  aria-label="Crosshair"
+                  aria-pressed={previewTool === 'crosshair'}
+                  onClick={() =>
+                    selectPreviewTool(previewTool === 'crosshair' ? 'hand' : 'crosshair')
+                  }
+                >
+                  <Crosshair size={15} />
+                  Crosshair
+                </button>
+                <button
+                  id="preview-tool-hand"
+                  type="button"
+                  className={`btn btn-sm ${previewTool === 'hand' ? 'btn-primary' : 'btn-secondary'}`}
+                  aria-label="Tangan"
+                  aria-pressed={previewTool === 'hand'}
+                  onClick={() => selectPreviewTool('hand')}
+                >
+                  <Hand size={15} />
+                  Tangan
+                </button>
+              </div>
             </div>
 
             <div className="cross-mode-row" role="group" aria-label="Mode penempatan cross">
@@ -1143,7 +1241,9 @@ export function ConfigureView({
             </div>
 
             <p className="cross-placement-hint">
-              Klik di preview untuk memasang cross; mode Cermin memasang pasangannya otomatis.
+              {previewTool === 'crosshair'
+                ? 'Klik di preview untuk memasang cross; mode Cermin memasang pasangannya otomatis.'
+                : 'Seret preview untuk menggeser tampilan. Cross tidak berubah.'}
             </p>
             <span className="sr-only" aria-live="polite">
               {liveAnnouncement}
@@ -1277,10 +1377,10 @@ export function ConfigureView({
 
           <div
             ref={viewportRef}
-            className="canvas-viewport"
+            className={`canvas-viewport ${previewTool === 'hand' ? 'hand-tool' : ''} ${isPanning ? 'is-panning' : ''}`}
             tabIndex={0}
-            aria-label="Pratinjau artboard yang dapat digeser saat diperbesar"
-            onPointerDown={handlePreviewPointerDown}
+            aria-label="Pratinjau artboard. Gunakan tombol Tangan untuk menggeser tampilan."
+            onPointerDownCapture={handlePreviewPointerDown}
             onPointerMove={handlePreviewPointerMove}
             onPointerUp={handlePreviewPointerUp}
             onPointerCancel={handlePreviewPointerCancel}
@@ -1296,16 +1396,18 @@ export function ConfigureView({
               >
               <svg
                 ref={svgRef}
-                className={`artboard-svg ${crossConfig.preset === 'custom' ? 'custom-cursor' : ''} ${zoom > 100 ? 'pan-cursor' : ''}`}
+                className={`artboard-svg ${previewTool === 'crosshair' ? 'crosshair-cursor' : 'hand-cursor'} ${isPanning ? 'is-panning' : ''}`}
                 viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
-                tabIndex={crossConfig.preset === 'custom' ? 0 : -1}
+                tabIndex={crossConfig.preset === 'custom' && previewTool === 'crosshair' ? 0 : -1}
                 aria-label={
-                  crossConfig.preset === 'custom'
+                  crossConfig.preset === 'custom' && previewTool === 'crosshair'
                     ? 'Kanvas penempatan cross. Gunakan tombol panah untuk memilih posisi, lalu Enter atau Spasi untuk memasang.'
                     : undefined
                 }
                 onFocus={(e) => {
-                  if (e.target === e.currentTarget) setKeyboardPlacementActive(true);
+                  if (previewToolRef.current === 'crosshair' && e.target === e.currentTarget) {
+                    setKeyboardPlacementActive(true);
+                  }
                 }}
                 onBlur={(e) => {
                   if (e.target === e.currentTarget) setKeyboardPlacementActive(false);
@@ -1407,10 +1509,13 @@ export function ConfigureView({
                       data-cross-point-id={pt.id}
                       className="cross-hit-group"
                       role="button"
-                      tabIndex={0}
+                      tabIndex={previewTool === 'crosshair' ? 0 : -1}
                       aria-label={`Cross ${crossConfig.points.indexOf(pt) + 1}, ${getPointSide(pt)}, X ${pt.xCm.toFixed(2)} cm, Y ${pt.yCm.toFixed(2)} cm`}
                       aria-pressed={isSelected}
+                      aria-disabled={previewTool === 'hand'}
+                      style={{ pointerEvents: previewTool === 'hand' ? 'none' : undefined }}
                       onFocus={() => {
+                        if (previewToolRef.current !== 'crosshair') return;
                         setFocusedPointId(pt.id);
                         setSelectedPointId(pt.id);
                       }}

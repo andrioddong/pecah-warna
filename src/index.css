@@ -887,15 +887,15 @@ button {
   margin: 0;
 }
 
-.crosshair-tool {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent-hover);
+.cross-tool-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.crosshair-tool:hover:not(:disabled) {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+.cross-tool-buttons .btn:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
 }
 
 .cross-mode-row {
@@ -1048,6 +1048,14 @@ button {
   position: relative;
 }
 
+.canvas-viewport.hand-tool {
+  cursor: grab;
+}
+
+.canvas-viewport.hand-tool.is-panning {
+  cursor: grabbing;
+}
+
 .canvas-workspace {
   display: flex;
   align-items: center;
@@ -1071,15 +1079,15 @@ button {
   touch-action: none;
 }
 
-.artboard-svg.custom-cursor {
+.artboard-svg.crosshair-cursor {
   cursor: crosshair;
 }
 
-.artboard-svg.pan-cursor {
-  cursor: grab;
+.artboard-svg.hand-cursor {
+  cursor: inherit;
 }
 
-.artboard-svg.pan-cursor:active {
+.artboard-svg.hand-cursor.is-panning {
   cursor: grabbing;
 }
 

@@ -261,7 +261,7 @@ Bound to [DESIGN.md](./DESIGN.md). Make the Configure view's live artboard previ
 1. The artboard starts at **100%** (fit-to-preview).
 2. The user zooms in/out with compact `−` / `+` buttons near the preview and can return to fit with **Ajustar**.
 3. Mouse/trackpad wheel over the preview zooms around the pointer; on touch screens, pinch zooms around the gesture midpoint.
-4. At zoom above 100%, the user can pan the enlarged artboard by dragging empty canvas or using the viewport's native scrolling. Crosses remain individually draggable in Custom mode.
+4. At every zoom level, a primary click/tap on empty artboard places a cross in Custom mode. At zoom above 100%, pan using touch drag after the movement threshold, middle-mouse drag, or viewport scrolling; cross marks remain individually draggable.
 5. Resetting to fit recenters the artboard and returns zoom to 100%.
 
 ### Component and interaction rules
@@ -281,8 +281,8 @@ Bound to [DESIGN.md](./DESIGN.md). Make the Configure view's live artboard previ
 - **Zoomed:** show enlarged artboard with a usable way to reach every region.
 - **Minimum/maximum:** corresponding zoom button disabled; wheel/pinch clamps to the same limits.
 - **Pointer over cross:** custom cross dragging takes precedence over panning; pointer-to-coordinate mapping stays exact.
-- **Pointer over empty canvas:** pan only when zoomed; at fit, retain click-to-place behavior in Custom.
-- **Touch pinch:** zoom around midpoint; one-finger cross interaction preserves existing behavior.
+- **Pointer over empty canvas:** primary click places at any zoom; pan only with the dedicated pan gesture or viewport scrolling.
+- **Touch pinch:** zoom around midpoint; one-finger tap places a cross and one-finger drag pans only when zoomed.
 - **Wheel outside preview / Ctrl or Cmd wheel:** leave browser/page zoom and scrolling behavior untouched.
 - **Reset:** restore fit and centered content without changing any design or cross state.
 
@@ -292,7 +292,7 @@ Bound to [DESIGN.md](./DESIGN.md). Make the Configure view's live artboard previ
 - [ ] Zoom indicator and fit action reflect current state; limits disable/clamp correctly.
 - [ ] At high zoom, users can reach all artboard regions by panning/scrolling without page-level horizontal overflow.
 - [ ] Placement, drag, guides, snap, and delete hit-testing remain accurate at 50%, 100%, and 300%.
-- [ ] At 100%, Custom click-to-place remains unchanged; panning does not trigger placement.
+- [ ] Custom click-to-place works at 50%, 100%, and 300%; the dedicated pan gesture does not trigger placement.
 - [ ] Zoom only changes preview rendering; print size, cross coordinates, and PDF export output are unchanged.
 - [ ] Zoom resets on design change/Configure exit; build, lint, and diff check pass.
 
@@ -362,6 +362,59 @@ Bound to [DESIGN.md](./DESIGN.md) and the user's supplied Configure screenshot. 
 - Layout craft and cognitive load: pass; one placement tool and one click-to-place action replace redundant presets and pair-add action.
 - Scored critique: hierarchy 4, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
 
+## Addendum: Toggle Crosshair placement and Hand pan tools
+
+Bound to [DESIGN.md](./DESIGN.md). Make the Crosshair tool explicitly toggleable and add a Hand pan tool. This resolves the conflict between placing marks and moving a zoomed preview without making a click do both.
+
+### Flow: Choose a preview tool
+
+1. Configure starts with **Crosshair** active. The cursor changes to crosshair/placement guard and a click in the preview adds a cross (plus its mirror in Cermin mode).
+2. User clicks **Crosshair** again to turn placement off. The preview then shows the **Hand** tool as active.
+3. With Hand active, pointer drag pans the preview at any zoom level; clicks and drags never add, select, move, or delete crosses.
+4. User selects Crosshair again to return to placement mode.
+5. Crosses remain selectable/draggable only while Crosshair mode is active, preserving current drag, magnet, mirrored-pair, delete and undo behavior.
+
+### Component and interaction rules
+
+- Present compact, adjacent **Crosshair** and **Tangan** toggle buttons in the Penempatan Cross card. Exactly one mode is active.
+- Default mode is Crosshair for every new design/Configure entry.
+- Active tool uses existing accent/focus styling and `aria-pressed`; inactive tool uses existing secondary control styling.
+- Crosshair cursor appears only in Crosshair mode. Hand cursor appears only in Tangan mode; while panning, use a closed/grabbing hand cursor.
+- In Tangan mode, pointer drag captures and scrolls the preview viewport. Panning never changes cross state or records a cross undo entry.
+- In Crosshair mode, click on empty preview adds; click/drag an existing point selects/moves it. Crosshair click must not start panning.
+- Wheel zoom, pinch zoom, zoom buttons, fit/reset zoom, and keyboard accessible mark operations remain available in both tool modes.
+- Touch: Crosshair mode tap places; Tangan mode one-finger drag pans; two-finger pinch zooms in either mode.
+- Do not use zoom percentage itself to implicitly change tool behavior.
+- Mode is ephemeral UI state; changing tool does not clear crosses or change Cermin/Manual.
+
+### States and edge cases
+
+- **Crosshair active:** click-to-place and cross drag/select enabled; pan drag disabled.
+- **Tangan active:** pan drag enabled at every zoom; cross hit actions disabled.
+- **Crosshair disabled toggle:** clicking the active Crosshair button activates Tangan; no ambiguous neutral mode.
+- **Hand drag on an existing cross:** pan the viewport and leave that cross untouched.
+- **Panning at 100%:** allow pointer drag to move the artboard within its viewport; if no overflow exists, movement is naturally clamped.
+- **Tool switch during drag:** finish/cancel capture cleanly and do not leave stale dragging/panning state.
+- **Keyboard:** both tool buttons are keyboard-operable with selected state; current canvas keyboard placement and cross movement/deletion remain available when Crosshair is selected. Hand mode does not intercept arrow keys intended for page controls.
+
+### Acceptance criteria
+
+- [ ] Crosshair and Tangan are visible tool toggles, with exactly one selected and Crosshair active on entry.
+- [ ] Active Crosshair click places; active Tangan click/drag never places or changes cross selection.
+- [ ] Tangan drag pans at 50%, 100%, and 300%; Crosshair drag moves an existing cross at those zooms.
+- [ ] Cermin/Manual, snap guides, mirrored drag, undo, delete, zoom, and touch pinch remain functional.
+- [ ] Tool switching does not clear crosses or change placement mode; interrupted gestures leave no stale pointer capture.
+- [ ] Accessible names, `aria-pressed`, focus styling, keyboard operation, and touch behavior are correct.
+- [ ] Build, lint, diff check, and browser tests for both tools at multiple zoom values pass.
+
+### Pre-Flight addendum
+
+- Identity lock: pass; existing compact controls, icon family, and tokens only.
+- State coverage: pass; both tools, selected/inactive, zoom levels, touch, existing marks, and pointer cancellation covered.
+- Accessibility: pass; native buttons, pressed semantics, visible focus, keyboard and touch preserved.
+- Cognitive load: pass; explicit tools prevent click-to-place/pan ambiguity.
+- Scored critique: hierarchy 4, consistency 4, accessibility 4, state coverage 4, restraint 4. No axis is 2 or below.
+
 ### Acceptance criteria
 
 - [ ] Custom starts empty, preserving the existing behavior requested for preset marks.
@@ -390,5 +443,5 @@ Bound to [DESIGN.md](./DESIGN.md) and the user's supplied Configure screenshot. 
 
 - **Target:** React/Vite engineering agent.
 - **Design system:** Existing PecahWarna CSS component system. Reuse its controls and tokens; do not add or reimplement a component library.
-- **Implementation:** Update custom cross behavior, bounded undo history, live guides, magnetic snapping, zoom, and the compact Crosshair-first Configure workflow in `src/components/ConfigureView.tsx`, `src/App.tsx`, and `src/index.css`; add pair metadata/helpers in `src/types.ts` and `src/lib/crossMarks.ts` only as needed. Ensure PDF/export paths consume the resulting point list without changes to mark geometry.
+- **Implementation:** Update custom cross behavior, bounded undo history, live guides, magnetic snapping, zoom, the compact Crosshair-first workflow, and explicit Crosshair/Hand preview tools in `src/components/ConfigureView.tsx`, `src/App.tsx`, and `src/index.css`; add pair metadata/helpers in `src/types.ts` and `src/lib/crossMarks.ts` only as needed. Ensure PDF/export paths consume the resulting point list without changes to mark geometry.
 - **Instruction:** Implement exactly this spec. Theme the design system with our locked tokens; do not redesign or re-implement its components.
