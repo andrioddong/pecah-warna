@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Circle,
   Clock3,
   Grid2X2,
   Layers3,
   List,
+  Palette,
   RotateCcw,
   Search,
   Trash2,
@@ -169,7 +171,7 @@ export function GalleryView({
             aria-pressed={filter === 'all'}
             onClick={() => setFilter('all')}
           >
-            <Layers3 size={17} aria-hidden="true" /> Semua
+            <Layers3 size={17} aria-hidden="true" /> Gambar Semua
           </button>
           <button
             type="button"
@@ -177,7 +179,7 @@ export function GalleryView({
             aria-pressed={filter === 'newest'}
             onClick={() => setFilter('newest')}
           >
-            <Clock3 size={17} aria-hidden="true" /> Terbaru
+            <Clock3 size={17} aria-hidden="true" /> Gambar Terbaru
           </button>
           <button
             type="button"
@@ -185,7 +187,7 @@ export function GalleryView({
             aria-pressed={filter === 'black-and-white'}
             onClick={() => setFilter('black-and-white')}
           >
-            Gambar Hitam Putih
+            <Circle size={17} aria-hidden="true" /> Gambar Hitam Putih
           </button>
           <button
             type="button"
@@ -193,7 +195,7 @@ export function GalleryView({
             aria-pressed={filter === 'color'}
             onClick={() => setFilter('color')}
           >
-            Gambar Berwarna
+            <Palette size={17} aria-hidden="true" /> Gambar Berwarna
           </button>
         </div>
 
