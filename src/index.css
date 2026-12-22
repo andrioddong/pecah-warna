@@ -3449,3 +3449,104 @@ body {
     transform: translateX(-50%);
   }
 }
+
+@media (min-width: 768px) {
+  .app-workspace--gallery {
+    grid-template-columns: 168px minmax(0, 1fr);
+  }
+
+  .app-workspace--gallery .workflow-sidebar {
+    position: sticky;
+    top: calc(var(--header-h) + 12px);
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    height: calc(100dvh - var(--header-h) - 24px);
+    min-width: 0;
+    min-height: 520px;
+    margin: 12px 0 12px 14px;
+    padding: 16px 10px 14px;
+    overflow: auto;
+    border: 1px solid #e3eaf5;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 7px 24px rgba(40, 82, 155, 0.045);
+  }
+
+  .app-workspace--gallery .workflow-sidebar > :not(.workflow-sidebar-nav) {
+    display: flex;
+  }
+
+  .app-workspace--gallery .sidebar-eyebrow {
+    display: block;
+  }
+
+  .app-workspace--gallery .workflow-sidebar-nav {
+    position: static;
+    z-index: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: auto;
+    max-width: none;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    transform: none;
+  }
+
+  .app-workspace--gallery .workflow-sidebar-nav .workflow-nav-item {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 11px;
+    min-width: 0;
+    min-height: 46px;
+    padding: 9px 10px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    color: #4b5a72;
+    font-size: 12px;
+    font-weight: 650;
+    text-align: left;
+  }
+
+  .app-workspace--gallery .workflow-sidebar-nav .workflow-nav-item > span {
+    position: static;
+    bottom: auto;
+    left: auto;
+    z-index: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    white-space: normal;
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+    transition: none;
+  }
+
+  .app-workspace--gallery .workflow-sidebar-nav .workflow-nav-item.active::after {
+    display: none;
+  }
+
+  .app-workspace--gallery .main-container {
+    padding-bottom: 40px;
+  }
+}

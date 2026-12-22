@@ -4,8 +4,9 @@
 React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.css`; do not replace the color-processing or PDF flow.
 
 ## Desktop Structure
-- Replace the left sidebar with a compact floating dock centered at the bottom of the viewport, with 5 actions: Galeri, Atur ukuran, Review, Ekspor PDF, Akun admin.
-- Dock uses the existing Lucide icons, transparent white surface, subtle border/shadow, cobalt active state, and restrained icon magnification on hover/focus. Text labels appear as small tooltips on hover/focus; keep accessible names available at all times.
+- Gallery (`step === 'gallery'`): show the 168px left workbench rail with brand, vertical navigation, and supporting note; hide the desktop bottom dock.
+- Configure and review: hide the left rail and show a compact floating dock centered at the bottom, with 5 actions: Galeri, Atur ukuran, Review, Ekspor PDF, Akun admin.
+- Dock uses the existing Lucide icons, translucent white surface, subtle border/shadow, cobalt active state, and restrained icon magnification on hover/focus. Text labels appear as small tooltips on hover/focus; keep accessible names available at all times.
 - Dock does not cover content: reserve safe-area-aware bottom space in the main canvas. On short viewports, allow the dock to stay in the bottom safe area without obscuring controls.
 - Header: 72px, centered 3-step workflow, brand area, home, credits/status, admin menu.
 - Main: fluid canvas with 24px outer gutter and a 5-column design grid where available.
@@ -29,7 +30,7 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 ## Accessibility
 - Search has label and visible 3px focus ring.
 - Card actions remain real buttons, and preview thumb is not the sole action target.
-- Sidebar and filters use semantic nav/buttons with aria-current or aria-pressed.
+- Sidebar, dock, and filters use semantic nav/buttons with aria-current or aria-pressed.
 - Dock tooltips appear on hover and keyboard focus; disabled actions remain visibly disabled and cannot activate.
 - Touch targets are at least 44px; contrast uses locked tokens.
 - `prefers-reduced-motion` disables card translation and smooth scrolling.
@@ -39,7 +40,8 @@ React + Vite SPA. Implement on the existing `GalleryView`, `Header`, and `index.
 - Existing SVG selection and processing behavior remains unchanged.
 - Search and upload/delete flows remain functional.
 - No horizontal overflow at 375px, 768px, and 1280px.
-- No left navigation rail remains at desktop widths; the dock is fixed, centered, and does not obscure the last content row.
+- Gallery has a left navigation rail and no desktop dock; configure/review have the bottom dock and no left rail.
+- The dock is fixed, centered, and does not obscure the last content row.
 - Build and lint pass.
 
 ## Handoff

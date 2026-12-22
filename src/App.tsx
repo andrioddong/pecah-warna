@@ -330,7 +330,7 @@ export function App() {
         onOpenAdmin={() => setShowAdminModal(true)}
       />
 
-      <div className="app-workspace">
+      <div className={`app-workspace app-workspace--${step}`}>
         <aside className="workflow-sidebar" aria-label="Menu ruang kerja">
           <button
             type="button"
