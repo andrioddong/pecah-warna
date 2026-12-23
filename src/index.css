@@ -1245,9 +1245,19 @@ button {
 }
 
 .layer-row-top {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
+}
+
+.layer-row-actions {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .layer-order-hint {
@@ -1315,8 +1325,10 @@ button {
 }
 
 .layer-name-input {
-  flex: 1;
+  grid-column: 1 / -1;
+  grid-row: 2;
   min-width: 0;
+  width: 100%;
   border: 1px solid transparent;
   background: transparent;
   padding: 3px 6px;

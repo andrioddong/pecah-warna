@@ -390,45 +390,47 @@ export function ReviewView({
                         aria-label={`Nama warna ${layer.name}`}
                         onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
                       />
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon layer-order-button"
-                        aria-label={`Pindahkan ${layer.name} ke kiri`}
-                        title="Pindahkan ke kiri pada PDF"
-                        disabled={!layer.visible || visiblePosition <= 0}
-                        onClick={() => moveLayer(layer.id, -1)}
-                      >
-                        <MoveLeft size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon layer-order-button"
-                        aria-label={`Pindahkan ${layer.name} ke kanan`}
-                        title="Pindahkan ke kanan pada PDF"
-                        disabled={!layer.visible || visiblePosition === finalLayers.length - 1}
-                        onClick={() => moveLayer(layer.id, 1)}
-                      >
-                        <MoveRight size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon"
-                        style={{ width: 28, height: 28 }}
-                        title={layer.visible ? 'Sembunyikan layer' : 'Tampilkan layer'}
-                        onClick={() => updateLayer(layer.id, { visible: !layer.visible })}
-                      >
-                        {layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon"
-                        style={{ width: 28, height: 28, color: 'var(--danger)' }}
-                        aria-label={`Hapus warna ${layer.name}`}
-                        title={`Hapus warna ${layer.name}`}
-                        onClick={() => deleteLayer(layer)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      <div className="layer-row-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon layer-order-button"
+                          aria-label={`Pindahkan ${layer.name} ke kiri`}
+                          title="Pindahkan ke kiri pada PDF"
+                          disabled={!layer.visible || visiblePosition <= 0}
+                          onClick={() => moveLayer(layer.id, -1)}
+                        >
+                          <MoveLeft size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon layer-order-button"
+                          aria-label={`Pindahkan ${layer.name} ke kanan`}
+                          title="Pindahkan ke kanan pada PDF"
+                          disabled={!layer.visible || visiblePosition === finalLayers.length - 1}
+                          onClick={() => moveLayer(layer.id, 1)}
+                        >
+                          <MoveRight size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          style={{ width: 28, height: 28 }}
+                          title={layer.visible ? 'Sembunyikan layer' : 'Tampilkan layer'}
+                          onClick={() => updateLayer(layer.id, { visible: !layer.visible })}
+                        >
+                          {layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          style={{ width: 28, height: 28, color: 'var(--danger)' }}
+                          aria-label={`Hapus warna ${layer.name}`}
+                          title={`Hapus warna ${layer.name}`}
+                          onClick={() => deleteLayer(layer)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
                     <label className="layer-contour-control">
                       <span>Kontur (mm)</span>
