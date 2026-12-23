@@ -7,92 +7,141 @@ interface UploadModalProps {
   onUpload: (title: string, fileName: string, svgContent: string) => Promise<void>;
 }
 
+interface QueuedSvg {
+  id: string;
+  fileName: string;
+  svgContent: string;
+  palette: string[];
+  error?: string;
+}
+
+const getTitleFromFileName = (fileName: string) =>
+  fileName.replace(/\.svg$/i, '').replace(/[-_]+/g, ' ').trim();
+
 export function UploadModal({ onClose, onUpload }: UploadModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [title, setTitle] = useState('');
-  const [fileName, setFileName] = useState('');
-  const [svgContent, setSvgContent] = useState<string | null>(null);
-  const [palette, setPalette] = useState<string[]>([]);
+  const [files, setFiles] = useState<QueuedSvg[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [processing, setProcessing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const processFile = async (file: File) => {
+  const addFiles = async (selectedFiles: File[]) => {
     setError(null);
-    if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
-      setError('Mohon pilih file vektor berformat .SVG');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Ukuran file SVG maksimal 5 MB.');
-      return;
+    setProcessing(true);
+    const accepted: QueuedSvg[] = [];
+    const rejected: string[] = [];
+
+    for (const file of selectedFiles) {
+      if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
+        rejected.push(`${file.name}: bukan file SVG.`);
+        continue;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        rejected.push(`${file.name}: ukuran melebihi 5 MB.`);
+        continue;
+      }
+
+      try {
+        const sanitized = sanitizeSvg(await file.text());
+        const meta = analyzeSvgMetadata(sanitized);
+        if (meta.colors.length === 0) {
+          rejected.push(`${file.name}: tidak ditemukan warna solid (fill/stroke).`);
+          continue;
+        }
+        accepted.push({
+          id: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`,
+          fileName: file.name,
+          svgContent: sanitized,
+          palette: meta.colors,
+        });
+      } catch (err) {
+        rejected.push(
+          `${file.name}: ${err instanceof Error ? err.message : 'gagal membaca file SVG.'}`
+        );
+      }
     }
 
-    try {
-      const raw = await file.text();
-      const sanitized = sanitizeSvg(raw);
-      const meta = analyzeSvgMetadata(sanitized);
-      if (meta.colors.length === 0) {
-        setError('Tidak ditemukan warna solid (fill/stroke) di file SVG ini.');
-        return;
-      }
-      setFileName(file.name);
-      setSvgContent(sanitized);
-      setPalette(meta.colors);
-      if (!title.trim()) {
-        setTitle(file.name.replace(/\.svg$/i, '').replace(/[-_]+/g, ' ').trim());
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal membaca file SVG.');
+    setFiles((current) => [...current, ...accepted]);
+    if (rejected.length > 0) {
+      setError(`Beberapa file tidak dapat ditambahkan:\n${rejected.join('\n')}`);
     }
+    setProcessing(false);
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) void processFile(file);
+    const selectedFiles = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (selectedFiles.length > 0) void addFiles(selectedFiles);
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) void processFile(file);
-  };
-
-  const handleSave = async () => {
-    if (!svgContent) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await onUpload(title.trim() || fileName.replace(/\.svg$/i, ''), fileName, svgContent);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan SVG.');
-    } finally {
-      setSubmitting(false);
+    if (e.dataTransfer.files.length > 0) {
+      void addFiles(Array.from(e.dataTransfer.files));
     }
   };
 
+  const handleSave = async () => {
+    if (files.length === 0) return;
+    setSubmitting(true);
+    setError(null);
+    const failed: QueuedSvg[] = [];
+
+    for (const file of files) {
+      try {
+        const designTitle =
+          files.length === 1 && title.trim() ? title.trim() : getTitleFromFileName(file.fileName);
+        await onUpload(designTitle, file.fileName, file.svgContent);
+      } catch (err) {
+        failed.push({
+          ...file,
+          error: err instanceof Error ? err.message : 'Gagal menyimpan SVG.',
+        });
+      }
+    }
+
+    if (failed.length === 0) {
+      onClose();
+    } else {
+      setFiles(failed);
+      setError(`${files.length - failed.length} file berhasil disimpan. Periksa file yang gagal, lalu coba lagi.`);
+    }
+    setSubmitting(false);
+  };
+
+  const closeModal = () => {
+    if (!submitting && !processing) onClose();
+  };
+
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={closeModal}>
       <div className="modal-card wide" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="modal-header">
           <h2 className="modal-title">Upload Desain SVG Hasil Trace</h2>
-          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Tutup">
+          <button type="button" className="btn btn-ghost btn-icon" onClick={closeModal} aria-label="Tutup">
             <X size={18} />
           </button>
         </div>
 
         <div className="modal-body">
-          {error && <div className="alert-box alert-error">{error}</div>}
+          {error && (
+            <div className="alert-box alert-error" style={{ whiteSpace: 'pre-line' }}>
+              {error}
+            </div>
+          )}
 
           <div
             id="upload-svg-dropzone"
             className={`dropzone ${dragging ? 'dragging' : ''}`}
-            onClick={() => inputRef.current?.click()}
+            onClick={() => {
+              if (!processing && !submitting) inputRef.current?.click();
+            }}
             onDragOver={(e) => {
               e.preventDefault();
-              setDragging(true);
+              if (!processing && !submitting) setDragging(true);
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
@@ -102,69 +151,112 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
               id="upload-svg-file-input"
               type="file"
               accept=".svg,image/svg+xml"
+              multiple
               onChange={handleFileChange}
               style={{ display: 'none' }}
             />
-            {svgContent ? (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-                <img
-                  src={svgStringToDataUrl(svgContent)}
-                  alt="Preview SVG"
-                  style={{ maxHeight: 170, maxWidth: '100%', objectFit: 'contain' }}
-                />
-                <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                  <strong>{fileName}</strong> · Klik untuk ganti file
-                </div>
-                <div className="palette-dots" style={{ justifyContent: 'center' }}>
-                  {palette.slice(0, 14).map((hex) => (
-                    <span key={hex} className="palette-dot" style={{ background: hex }} title={hex} />
-                  ))}
-                  <span style={{ fontSize: 12, fontWeight: 600, marginLeft: 4 }}>
-                    {palette.length} warna terdeteksi
-                  </span>
-                </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+              <FileUp size={32} color="var(--accent)" />
+              <div style={{ fontWeight: 700, fontSize: 14 }}>
+                {processing ? 'Memeriksa file SVG...' : 'Tarik beberapa file SVG ke sini atau klik untuk memilih'}
               </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <FileUp size={32} color="var(--accent)" />
-                <div style={{ fontWeight: 700, fontSize: 14 }}>
-                  Tarik file SVG ke sini atau klik untuk memilih
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                  Mendukung hasil trace CorelDRAW / Illustrator (.svg, maks 5 MB)
-                </div>
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                Mendukung hasil trace CorelDRAW / Illustrator (.svg, masing-masing maks 5 MB)
               </div>
-            )}
+            </div>
           </div>
 
-          <div>
-            <label className="field-label" htmlFor="upload-design-title">
-              Nama / Judul Desain
-            </label>
-            <input
-              id="upload-design-title"
-              type="text"
-              className="input"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Logo Garuda Retro"
-            />
-          </div>
+          {files.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>
+                {files.length} file siap disimpan
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 240, overflowY: 'auto' }}>
+                {files.map((file) => (
+                  <div
+                    key={file.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: 9,
+                      border: '1px solid var(--border-light)',
+                      borderRadius: 'var(--radius-sm)',
+                    }}
+                  >
+                    <img
+                      src={svgStringToDataUrl(file.svgContent)}
+                      alt=""
+                      style={{ width: 42, height: 42, objectFit: 'contain', flexShrink: 0 }}
+                    />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 600, overflowWrap: 'anywhere' }}>
+                        {file.fileName}
+                      </div>
+                      <div className="palette-dots" style={{ marginTop: 4 }}>
+                        {file.palette.slice(0, 10).map((hex, index) => (
+                          <span
+                            key={`${hex}-${index}`}
+                            className="palette-dot"
+                            style={{ background: hex }}
+                            title={hex}
+                          />
+                        ))}
+                        <span style={{ fontSize: 11, marginLeft: 3 }}>
+                          {file.palette.length} warna
+                        </span>
+                      </div>
+                      {file.error && (
+                        <div style={{ color: 'var(--danger)', fontSize: 11, marginTop: 3 }}>
+                          {file.error}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon"
+                      aria-label={`Hapus ${file.fileName} dari daftar`}
+                      disabled={submitting || processing}
+                      onClick={() => setFiles((current) => current.filter((item) => item.id !== file.id))}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {files.length === 1 && (
+            <div>
+              <label className="field-label" htmlFor="upload-design-title">
+                Nama / Judul Desain
+              </label>
+              <input
+                id="upload-design-title"
+                type="text"
+                className="input"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={getTitleFromFileName(files[0].fileName)}
+              />
+            </div>
+          )}
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
+          <button type="button" className="btn btn-secondary" onClick={closeModal} disabled={submitting || processing}>
             Batal
           </button>
           <button
             id="upload-svg-submit-btn"
             type="button"
             className="btn btn-primary"
-            disabled={!svgContent || submitting}
+            disabled={files.length === 0 || submitting || processing}
             onClick={handleSave}
           >
             <Upload size={15} />
-            {submitting ? 'Menyimpan...' : 'Simpan ke Galeri'}
+            {submitting ? 'Menyimpan...' : `Simpan ${files.length || ''} ke Galeri`}
           </button>
         </div>
       </div>
