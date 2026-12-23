@@ -1100,6 +1100,10 @@ button {
   cursor: grab;
 }
 
+.cross-hit-group:focus {
+  outline: none;
+}
+
 .cross-hit-group:active {
   cursor: grabbing;
 }

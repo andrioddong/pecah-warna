@@ -830,7 +830,6 @@ export function ConfigureView({
       captureElement: e.currentTarget,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.blur();
   };
 
   const handlePointContextMenu = (e: ReactMouseEvent<SVGGElement>, ptId: string) => {
