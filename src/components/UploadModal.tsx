@@ -1,23 +1,17 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { FileUp, Upload, X } from 'lucide-react';
 import { analyzeSvgMetadata, sanitizeSvg, svgStringToDataUrl } from '../lib/svgProcessor';
-import type { ParsedSvgMeta } from '../types';
 
 interface UploadModalProps {
   onClose: () => void;
-  onUpload: (
-    title: string,
-    fileName: string,
-    svgContent: string,
-    meta: ParsedSvgMeta,
-  ) => Promise<void>;
+  onUpload: (title: string, fileName: string, svgContent: string) => Promise<void>;
 }
 
 interface QueuedSvg {
   id: string;
   fileName: string;
   svgContent: string;
-  meta: ParsedSvgMeta;
+  palette: string[];
   error?: string;
 }
 
@@ -60,7 +54,7 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
           id: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`,
           fileName: file.name,
           svgContent: sanitized,
-          meta,
+          palette: meta.colors,
         });
       } catch (err) {
         rejected.push(
@@ -100,7 +94,7 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
       try {
         const designTitle =
           files.length === 1 && title.trim() ? title.trim() : getTitleFromFileName(file.fileName);
-        await onUpload(designTitle, file.fileName, file.svgContent, file.meta);
+        await onUpload(designTitle, file.fileName, file.svgContent);
       } catch (err) {
         failed.push({
           ...file,
@@ -200,7 +194,7 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
                         {file.fileName}
                       </div>
                       <div className="palette-dots" style={{ marginTop: 4 }}>
-                        {file.meta.colors.slice(0, 10).map((hex, index) => (
+                        {file.palette.slice(0, 10).map((hex, index) => (
                           <span
                             key={`${hex}-${index}`}
                             className="palette-dot"
@@ -209,7 +203,7 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
                           />
                         ))}
                         <span style={{ fontSize: 11, marginLeft: 3 }}>
-                          {file.meta.colors.length} warna
+                          {file.palette.length} warna
                         </span>
                       </div>
                       {file.error && (

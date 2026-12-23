@@ -1,4 +1,4 @@
-import type { AuthSessionState, DesignRecord, ParsedSvgMeta } from '../types';
+import type { AuthSessionState, DesignRecord } from '../types';
 import { SAMPLE_DESIGNS } from './sampleDesigns';
 import { analyzeSvgMetadata, sanitizeSvg } from './svgProcessor';
 import {
@@ -196,9 +196,10 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
 export async function uploadDesignSvg(
   title: string,
   fileName: string,
-  sanitizedSvg: string,
-  meta: ParsedSvgMeta,
+  rawSvg: string
 ): Promise<DesignRecord> {
+  const sanitized = sanitizeSvg(rawSvg);
+  const meta = analyzeSvgMetadata(sanitized);
   if (meta.colors.length === 0) {
     throw new Error('SVG tidak memiliki warna solid (fill/stroke) yang bisa dipisahkan.');
   }
@@ -211,7 +212,7 @@ export async function uploadDesignSvg(
       .replace(/[^a-zA-Z0-9-_]+/g, '-')
       .toLowerCase();
     const storagePath = `traces/${Date.now()}-${safeSlug || 'design'}.svg`;
-    const svgBlob = new Blob([sanitizedSvg], { type: 'image/svg+xml' });
+    const svgBlob = new Blob([sanitized], { type: 'image/svg+xml' });
 
     const { error: uploadErr } = await supabase.storage
       .from(SUPABASE_BUCKET)
@@ -244,7 +245,7 @@ export async function uploadDesignSvg(
       title: data.title as string,
       fileName: data.file_name as string,
       storagePath: data.storage_path as string,
-      svgContent: sanitizedSvg,
+      svgContent: sanitized,
       colorCount: data.color_count as number,
       aspectRatio: Number(data.aspect_ratio) || meta.aspectRatio,
       palette: (data.palette as string[]) ?? meta.colors.slice(0, 12),
@@ -256,7 +257,7 @@ export async function uploadDesignSvg(
     id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: cleanTitle,
     fileName,
-    svgContent: sanitizedSvg,
+    svgContent: sanitized,
     colorCount: meta.colors.length,
     aspectRatio: meta.aspectRatio,
     palette: meta.colors.slice(0, 12),
