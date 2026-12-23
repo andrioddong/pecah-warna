@@ -15,7 +15,6 @@ import { Header } from './components/Header';
 import { PdfExportModal } from './components/PdfExportModal';
 import { ReviewView } from './components/ReviewView';
 import { UploadModal } from './components/UploadModal';
-import { useUnderbaseLayers } from './hooks/useUnderbaseLayers';
 import {
   buildPresetPoints,
   createDefaultCrossConfig,
@@ -32,7 +31,6 @@ import type {
   ColorLayer,
   CrossConfig,
   DesignRecord,
-  UnderbaseConfig,
 } from './types';
 
 interface ToastState {
@@ -150,13 +148,6 @@ export function App() {
   const [originalLayers, setOriginalLayers] = useState<ColorLayer[]>([]);
   const [layers, setLayers] = useState<ColorLayer[]>([]);
   const [hasProcessed, setHasProcessed] = useState(false);
-  const [underbaseConfig, setUnderbaseConfig] = useState<UnderbaseConfig>({
-    enabled: false,
-    name: 'Blok Dasar (Underbase)',
-    color: '#FFFFFF',
-    placement: 'first',
-    chokeMm: 0,
-  });
 
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -210,7 +201,6 @@ export function App() {
       setOriginalLayers(extracted);
       setLayers(extracted);
       setHasProcessed(false);
-      setUnderbaseConfig((prev) => ({ ...prev, enabled: false }));
       setStep('configure');
       scrollToTop();
     } catch (err) {
@@ -308,8 +298,6 @@ export function App() {
     showToast('Contoh SVG bawaan dipulihkan.', 'success');
   };
 
-  const underbaseLayers = useUnderbaseLayers(layers, underbaseConfig);
-
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
@@ -343,7 +331,7 @@ export function App() {
             currentStep={step}
             canConfigure={Boolean(selectedDesign)}
             canReview={hasProcessed}
-            canExport={Boolean(selectedDesign && hasProcessed && underbaseLayers.isReady)}
+            canExport={Boolean(selectedDesign && hasProcessed)}
             onSelectStep={setStep}
             onOpenAdmin={() => setShowAdminModal(true)}
             onOpenPdf={() => setShowPdfModal(true)}
@@ -397,15 +385,10 @@ export function App() {
               crossConfig={crossConfig}
               shirtBgColor={shirtBgColor}
               layers={layers}
-              finalLayers={underbaseLayers.finalLayers}
-              underbaseConfig={underbaseConfig}
-              underbaseLoading={underbaseLayers.loading}
-              underbaseError={underbaseLayers.error}
               onChangeShirtBg={setShirtBgColor}
               onChangeLayers={setLayers}
               onMergeSelected={handleMergeSelected}
               onResetLayers={handleResetLayers}
-              onChangeUnderbase={setUnderbaseConfig}
               onBackToConfigure={() => setStep('configure')}
               onOpenPdfModal={() => setShowPdfModal(true)}
             />
@@ -418,7 +401,7 @@ export function App() {
         currentStep={step}
         canConfigure={Boolean(selectedDesign)}
         canReview={hasProcessed}
-        canExport={Boolean(selectedDesign && hasProcessed && underbaseLayers.isReady)}
+        canExport={Boolean(selectedDesign && hasProcessed)}
         onSelectStep={setStep}
         onOpenAdmin={() => setShowAdminModal(true)}
         onOpenPdf={() => setShowPdfModal(true)}
@@ -441,14 +424,13 @@ export function App() {
         />
       )}
 
-      {showPdfModal && selectedDesign && underbaseLayers.isReady && (
+      {showPdfModal && selectedDesign && (
         <PdfExportModal
-          layers={underbaseLayers.finalLayers}
+          layers={layers.filter((layer) => layer.visible)}
           viewBox={svgViewBox}
           designWidthCm={designWidthCm}
           designHeightCm={designHeightCm}
           crossConfig={crossConfig}
-          chokeMm={underbaseConfig.chokeMm}
           shirtBgColor={shirtBgColor}
           fileName={selectedDesign.fileName}
           onClose={() => setShowPdfModal(false)}

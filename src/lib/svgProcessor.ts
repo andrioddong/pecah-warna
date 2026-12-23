@@ -1,10 +1,5 @@
 import { colorDistance, getColorNameId, normalizeColor } from './colorNames';
-import type {
-  ColorLayer,
-  ParsedSvgMeta,
-  SvgPrimitive,
-  UnderbaseConfig,
-} from '../types';
+import type { ColorLayer, ParsedSvgMeta, SvgPrimitive } from '../types';
 
 const SHAPE_TAGS = new Set([
   'path',
@@ -15,9 +10,6 @@ const SHAPE_TAGS = new Set([
   'polyline',
   'line',
 ]);
-
-// Fill small cutouts while preserving substantial counters such as letter holes.
-const UNDERBASE_HOLE_AREA_THRESHOLD = 0.02;
 
 const PRESENTATION_ATTRS = new Set([
   'fill',
@@ -522,7 +514,7 @@ export function analyzeSvgMetadata(rawSvg: string): ParsedSvgMeta {
 }
 
 /**
- * Splits an SVG into editable ColorLayer objects ready for review, merging, underbase & PDF export.
+ * Splits an SVG into editable ColorLayer objects ready for review, merging & PDF export.
  */
 export function separateSvgColors(rawSvg: string): {
   viewBox: { x: number; y: number; width: number; height: number };
@@ -544,7 +536,6 @@ export function separateSvgColors(rawSvg: string): {
       color: hex,
       originalColors: [hex],
       visible: true,
-      includeInUnderbase: true,
       primitives: primitivesByColor.get(hex) ?? [],
     };
   });
@@ -563,7 +554,7 @@ export function mergeColorLayers(
 ): ColorLayer[] {
   if (layerIdsToMerge.length < 2) return layers;
   const mergeSet = new Set(layerIdsToMerge);
-  const toMerge = layers.filter((l) => mergeSet.has(l.id) && !l.isUnderbase);
+  const toMerge = layers.filter((l) => mergeSet.has(l.id));
   if (toMerge.length < 2) return layers;
 
   // Choose dominant layer (most primitives) as default color if not explicitly given
@@ -582,7 +573,6 @@ export function mergeColorLayers(
     color: mergedColor,
     originalColors,
     visible: toMerge.some((l) => l.visible),
-    includeInUnderbase: toMerge.some((l) => l.includeInUnderbase),
     primitives: combinedPrimitives,
   };
 
@@ -609,7 +599,6 @@ export function autoMergeSimilarLayers(layers: ColorLayer[], threshold: number):
   const groups: ColorLayer[][] = [];
 
   for (const layer of layers) {
-    if (layer.isUnderbase) continue;
     let matchedGroup: ColorLayer[] | undefined;
     for (const grp of groups) {
       if (colorDistance(grp[0].color, layer.color) <= threshold) {
@@ -630,168 +619,9 @@ export function autoMergeSimilarLayers(layers: ColorLayer[], threshold: number):
       color: dominant.color,
       originalColors: Array.from(new Set(grp.flatMap((g) => g.originalColors))),
       visible: grp.some((g) => g.visible),
-      includeInUnderbase: grp.some((g) => g.includeInUnderbase),
       primitives: grp.flatMap((g) => g.primitives).sort((a, b) => a.order - b.order),
     };
   });
-}
-
-/**
- * Builds the solid Blok Dasar (Underbase) silhouette layer from all active layers.
- */
-export async function buildUnderbaseLayer(
-  layers: ColorLayer[],
-  config: UnderbaseConfig
-): Promise<ColorLayer | null> {
-  if (!config.enabled) return null;
-  const sourceLayers = layers.filter((l) => l.visible && l.includeInUnderbase && !l.isUnderbase);
-  const sourcePrimitives = sourceLayers
-    .flatMap((l) => l.primitives)
-    .sort((a, b) => a.order - b.order);
-
-  if (sourcePrimitives.length === 0) return null;
-
-  const paper = (await import('paper')).default;
-  const scope = new paper.PaperScope();
-  const canvas = document.createElement('canvas');
-  scope.setup(canvas);
-
-  try {
-    const markup = sourcePrimitives
-      .map((primitive) => {
-        const attributes: Record<string, string> = {
-          ...primitive.attributes,
-          opacity: '1',
-        };
-        delete attributes['fill-opacity'];
-        delete attributes['stroke-opacity'];
-        if (primitive.paintType === 'fill') {
-          attributes.fill = '#000000';
-          attributes.stroke = 'none';
-        } else {
-          attributes.fill = 'none';
-          attributes.stroke = '#000000';
-        }
-        const attrString = Object.entries(attributes)
-          .map(([name, value]) => `${name}="${escapeXmlAttr(value)}"`)
-          .join(' ');
-        return `<${primitive.tagName} ${attrString}/>`;
-      })
-      .join('');
-    const imported = scope.project.importSVG(
-      `<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`,
-      { insert: false, applyMatrix: true, expandShapes: true }
-    );
-    type PathItemType = InstanceType<typeof paper.PathItem>;
-    const pathItems = (imported.getItems({ class: scope.PathItem }) as PathItemType[])
-      .filter((path) => !(path.parent instanceof scope.PathItem));
-    const filledShapes: PathItemType[] = [];
-
-    for (const path of pathItems) {
-      if (path.fillColor) {
-        path.fillColor = '#000000';
-        path.strokeColor = null;
-        filledShapes.push(path);
-      } else if (path.strokeColor) {
-        const outline = path.outline({ insert: false });
-        path.remove();
-        outline.fillColor = '#000000';
-        filledShapes.push(outline);
-      }
-    }
-
-    if (filledShapes.length === 0) return null;
-
-    let silhouette =
-      filledShapes.length === 1
-        ? filledShapes[0]
-        : filledShapes[0].unite(filledShapes.slice(1), { insert: false });
-
-    if (silhouette instanceof scope.CompoundPath) {
-      const contours = silhouette.children.filter(
-        (child): child is InstanceType<typeof paper.Path> => child instanceof scope.Path
-      );
-      const parents = new Map<
-        InstanceType<typeof paper.Path>,
-        InstanceType<typeof paper.Path> | null
-      >();
-
-      for (const contour of contours) {
-        const enclosingContours = contours
-          .filter(
-            (candidate) =>
-              candidate !== contour &&
-              Math.abs(candidate.area) > Math.abs(contour.area) &&
-              candidate.contains(contour.interiorPoint)
-          )
-          .sort((a, b) => Math.abs(a.area) - Math.abs(b.area));
-        parents.set(contour, enclosingContours[0] ?? null);
-      }
-
-      const smallHoles = new Set(contours.filter((contour) => {
-        let depth = 0;
-        let parent = parents.get(contour) ?? null;
-        while (parent) {
-          depth++;
-          parent = parents.get(parent) ?? null;
-        }
-
-        if (depth % 2 === 0) return false;
-        const enclosingContour = parents.get(contour);
-        return Boolean(
-          enclosingContour &&
-          Math.abs(contour.area) / Math.abs(enclosingContour.area) < UNDERBASE_HOLE_AREA_THRESHOLD
-        );
-      }));
-
-      const fillContours = new Set(smallHoles);
-      for (const contour of contours) {
-        let parent = parents.get(contour) ?? null;
-        while (parent) {
-          if (smallHoles.has(parent)) {
-            fillContours.add(contour);
-            break;
-          }
-          parent = parents.get(parent) ?? null;
-        }
-      }
-
-      for (const contour of fillContours) {
-        contour.remove();
-      }
-    }
-
-    if (!silhouette.pathData) {
-      throw new Error('Geometri gabungan Blok Dasar tidak menghasilkan path SVG.');
-    }
-
-    const primitives: SvgPrimitive[] = [
-      {
-        id: 'underbase-0',
-        tagName: 'path',
-        attributes: {
-          d: silhouette.pathData,
-          'fill-rule': silhouette.fillRule,
-        },
-        paintType: 'fill',
-        originalColor: '#000000',
-        order: 0,
-      },
-    ];
-
-    return {
-      id: 'underbase-layer',
-      name: config.name.trim() || 'Blok Dasar (Underbase)',
-      color: normalizeColor(config.color) ?? '#FFFFFF',
-      originalColors: ['UNDERBASE'],
-      visible: true,
-      includeInUnderbase: false,
-      primitives,
-      isUnderbase: true,
-    };
-  } finally {
-    scope.remove();
-  }
 }
 
 function escapeXmlAttr(value: string): string {
@@ -808,43 +638,23 @@ function escapeXmlAttr(value: string): string {
  */
 export function renderLayerPrimitivesMarkup(
   layer: ColorLayer,
-  mode: 'color' | 'bw',
-  options?: { chokeSvgUnits?: number; chokeMaskColor?: string }
+  mode: 'color' | 'bw'
 ): string {
   const inkColor = mode === 'bw' ? '#000000' : layer.color;
-  const chokeWidth = layer.isUnderbase && options?.chokeSvgUnits ? options.chokeSvgUnits * 2 : 0;
-  const chokeColor = options?.chokeMaskColor ?? '#FFFFFF';
-
-  const renderShape = (p: SvgPrimitive, forceChokeStroke: boolean): string => {
+  return layer.primitives.map((p) => {
     const attrs: Record<string, string> = { ...p.attributes };
     if (p.paintType === 'fill') {
       attrs.fill = inkColor;
-      if (forceChokeStroke && chokeWidth > 0) {
-        attrs.stroke = chokeColor;
-        attrs['stroke-width'] = String(Number(chokeWidth.toFixed(4)));
-        attrs['stroke-linejoin'] = 'round';
-      } else {
-        attrs.stroke = 'none';
-      }
+      attrs.stroke = 'none';
     } else {
       attrs.fill = 'none';
       attrs.stroke = inkColor;
-      if (forceChokeStroke && chokeWidth > 0) {
-        const origSw = parseFloat(attrs['stroke-width'] ?? '1');
-        attrs['stroke-width'] = String(Number(Math.max(0.1, origSw - chokeWidth).toFixed(4)));
-      }
     }
     const attrStr = Object.entries(attrs)
       .map(([k, v]) => `${k}="${escapeXmlAttr(v)}"`)
       .join(' ');
     return `<${p.tagName} ${attrStr}/>`;
-  };
-
-  if (layer.isUnderbase && chokeWidth > 0) {
-    // Draw solid silhouette first, then thin choke mask edge only around stroke-capable paths
-    return layer.primitives.map((p) => renderShape(p, true)).join('');
-  }
-  return layer.primitives.map((p) => renderShape(p, false)).join('');
+  }).join('');
 }
 
 /**
@@ -854,7 +664,7 @@ export function composeDesignMarkup(
   layers: ColorLayer[],
   mode: 'color' | 'bw' = 'color'
 ): string {
-  const visible = layers.filter((l) => l.visible && !l.isUnderbase);
+  const visible = layers.filter((l) => l.visible);
   const all = visible
     .flatMap((l) => l.primitives.map((p) => ({ p, color: l.color })))
     .sort((a, b) => a.p.order - b.p.order);

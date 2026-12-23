@@ -77,17 +77,7 @@ export interface ColorLayer {
   color: string; // #RRGGBB
   originalColors: string[];
   visible: boolean;
-  includeInUnderbase: boolean;
   primitives: SvgPrimitive[];
-  isUnderbase?: boolean;
-}
-
-export interface UnderbaseConfig {
-  enabled: boolean;
-  name: string;
-  color: string; // default #FFFFFF
-  placement: 'first' | 'last';
-  chokeMm: number; // 0 to 1.0 mm visual choke
 }
 
 export type PdfExportMode = 'color' | 'bw' | 'both';

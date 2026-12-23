@@ -14,7 +14,6 @@ interface PdfExportModalProps {
   designWidthCm: number;
   designHeightCm: number;
   crossConfig: CrossConfig;
-  chokeMm: number;
   shirtBgColor: string;
   fileName: string;
   onClose: () => void;
@@ -27,7 +26,6 @@ export function PdfExportModal({
   designWidthCm,
   designHeightCm,
   crossConfig,
-  chokeMm,
   shirtBgColor,
   fileName,
   onClose,
@@ -65,7 +63,7 @@ export function PdfExportModal({
     setExporting(true);
     setError(null);
     try {
-      const result = await exportVectorPdf(layers, viewBox, crossConfig, chokeMm, options);
+      const result = await exportVectorPdf(layers, viewBox, crossConfig, options);
       triggerBlobDownload(result.blob, result.fileName);
       onExported(result.fileName);
       onClose();

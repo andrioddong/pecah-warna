@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  AlertCircle,
   Download,
   Eye,
   EyeOff,
-  Layers,
   Merge,
   RotateCcw,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { isLightColor } from '../lib/colorNames';
 import {
@@ -27,7 +26,6 @@ import type {
   CrossConfig,
   DesignRecord,
   PdfExportOptions,
-  UnderbaseConfig,
 } from '../types';
 import { TRANSPARENT_BACKGROUND } from '../types';
 
@@ -39,15 +37,10 @@ interface ReviewViewProps {
   crossConfig: CrossConfig;
   shirtBgColor: string;
   layers: ColorLayer[];
-  finalLayers: ColorLayer[];
-  underbaseConfig: UnderbaseConfig;
-  underbaseLoading: boolean;
-  underbaseError: string | null;
   onChangeShirtBg: (hex: string) => void;
   onChangeLayers: (next: ColorLayer[]) => void;
   onMergeSelected: (ids: string[]) => void;
   onResetLayers: () => void;
-  onChangeUnderbase: (next: UnderbaseConfig) => void;
   onBackToConfigure: () => void;
   onOpenPdfModal: () => void;
 }
@@ -62,31 +55,16 @@ export function ReviewView({
   crossConfig,
   shirtBgColor,
   layers,
-  finalLayers,
-  underbaseConfig,
-  underbaseLoading,
-  underbaseError,
   onChangeShirtBg,
   onChangeLayers,
   onMergeSelected,
   onResetLayers,
-  onChangeUnderbase,
   onBackToConfigure,
   onOpenPdfModal,
 }: ReviewViewProps) {
   const [viewFilter, setViewFilter] = useState<ReviewViewFilter>('both');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [autoThreshold, setAutoThreshold] = useState(48);
-  const [chokeDraft, setChokeDraft] = useState(underbaseConfig.chokeMm.toFixed(1));
-  const chokeDraftRef = useRef(chokeDraft);
-
-  useEffect(() => {
-    const draftValue = Number(chokeDraftRef.current);
-    if (chokeDraftRef.current.trim() !== '' && draftValue === underbaseConfig.chokeMm) return;
-    const nextDraft = underbaseConfig.chokeMm.toFixed(1);
-    chokeDraftRef.current = nextDraft;
-    setChokeDraft(nextDraft);
-  }, [underbaseConfig.chokeMm]);
 
   const bounds = useMemo(
     () => computeArtboardBounds(designWidthCm, designHeightCm, crossConfig, 0.25),
@@ -95,10 +73,7 @@ export function ReviewView({
 
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
-  const chokeSvgUnits =
-    underbaseConfig.chokeMm > 0
-      ? underbaseConfig.chokeMm / 10 / ((scaleX + scaleY) / 2)
-      : 0;
+  const finalLayers = useMemo(() => layers.filter((layer) => layer.visible), [layers]);
 
   const previewLayoutOptions: PdfExportOptions = useMemo(
     () => ({
@@ -149,9 +124,13 @@ export function ReviewView({
     onChangeLayers(layers.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   };
 
+  const deleteLayer = (layer: ColorLayer) => {
+    if (!window.confirm(`Hapus warna "${layer.name}" dari preview dan PDF?`)) return;
+    onChangeLayers(layers.filter((item) => item.id !== layer.id));
+    setSelectedIds((prev) => prev.filter((id) => id !== layer.id));
+  };
+
   const colorCrossStroke = getCrossStrokeForBg(shirtBgColor);
-  const shirtMaskColor =
-    shirtBgColor === TRANSPARENT_BACKGROUND ? '#FFFFFF' : shirtBgColor;
   const crossColorSvg = useMemo(
     () =>
       crossConfig.points
@@ -178,10 +157,7 @@ export function ReviewView({
   );
 
   const renderPlateSvg = (layer: ColorLayer, mode: 'color' | 'bw') => {
-    const layerMarkup = renderLayerPrimitivesMarkup(layer, mode, {
-      chokeSvgUnits: layer.isUnderbase ? chokeSvgUnits : 0,
-      chokeMaskColor: mode === 'bw' ? '#FFFFFF' : shirtMaskColor,
-    });
+    const layerMarkup = renderLayerPrimitivesMarkup(layer, mode);
     const crosses = mode === 'bw' ? crossBwSvg : crossColorSvg;
     return `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${layerMarkup}</g><g>${crosses}</g>`;
   };
@@ -200,7 +176,6 @@ export function ReviewView({
           <div className="review-summary-meta">
             <span>
               <strong className="mono">{layers.filter((l) => l.visible).length}</strong> warna aktif
-              {underbaseConfig.enabled ? ' + 1 Blok Dasar' : ''}
             </span>
             <span>·</span>
             <span>
@@ -248,7 +223,7 @@ export function ReviewView({
             id="open-pdf-export-btn"
             type="button"
             className="btn btn-primary btn-lg"
-            disabled={finalLayers.length === 0 || underbaseLoading || Boolean(underbaseError)}
+            disabled={finalLayers.length === 0}
             onClick={onOpenPdfModal}
           >
             <Download size={16} />
@@ -257,152 +232,9 @@ export function ReviewView({
         </div>
       </div>
 
-      {underbaseLoading && (
-        <div className="alert-box alert-info" role="status" aria-live="polite">
-          <Layers size={16} aria-hidden="true" />
-          <span>Menyiapkan geometri Blok Dasar. Ekspor PDF tersedia setelah selesai.</span>
-        </div>
-      )}
-      {underbaseError && (
-        <div className="alert-box alert-error" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>Blok Dasar gagal diproses: {underbaseError}. Coba nonaktifkan lalu aktifkan kembali.</span>
-        </div>
-      )}
-
       <div className="workbench">
-        {/* Left Layer & Underbase Rail */}
+        {/* Left layer controls */}
         <aside className="panel-rail">
-          {/* Blok Dasar / Underbase */}
-          <div className="panel-card underbase-card">
-            <div className="panel-card-header" style={{ marginBottom: underbaseConfig.enabled ? 12 : 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <Layers size={15} color="var(--accent)" />
-                <h2 className="panel-title" style={{ color: 'var(--ink-primary)' }}>
-                  Blok Dasar (Underbase)
-                </h2>
-              </div>
-              <label className="toggle-switch" title="Aktifkan/nonaktifkan blok warna dasar">
-                <input
-                  id="underbase-toggle"
-                  type="checkbox"
-                  checked={underbaseConfig.enabled}
-                  onChange={(e) =>
-                    onChangeUnderbase({ ...underbaseConfig, enabled: e.target.checked })
-                  }
-                />
-                <span className="toggle-track" />
-              </label>
-            </div>
-
-            {underbaseConfig.enabled ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <div
-                    className="layer-color-swatch"
-                    style={{ background: underbaseConfig.color, width: 32, height: 32 }}
-                    title="Warna preview Blok Dasar"
-                  >
-                    <input
-                      type="color"
-                      value={underbaseConfig.color}
-                      onChange={(e) =>
-                        onChangeUnderbase({
-                          ...underbaseConfig,
-                          color: e.target.value.toUpperCase(),
-                        })
-                      }
-                    />
-                  </div>
-                  <input
-                    id="underbase-name-input"
-                    type="text"
-                    className="input"
-                    value={underbaseConfig.name}
-                    onChange={(e) =>
-                      onChangeUnderbase({ ...underbaseConfig, name: e.target.value })
-                    }
-                    placeholder="Blok Dasar (Underbase)"
-                  />
-                </div>
-
-                <div>
-                  <label className="field-label" htmlFor="underbase-placement">
-                    Urutan Posisi Layer
-                  </label>
-                  <select
-                    id="underbase-placement"
-                    className="select"
-                    value={underbaseConfig.placement}
-                    onChange={(e) =>
-                      onChangeUnderbase({
-                        ...underbaseConfig,
-                        placement: e.target.value as 'first' | 'last',
-                      })
-                    }
-                  >
-                    <option value="first">Paling Depan (#1)</option>
-                    <option value="last">Paling Belakang (Terakhir)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <label className="field-label" htmlFor="underbase-choke-input" style={{ marginBottom: 0 }}>
-                      Choke / Kerut Vektor
-                    </label>
-                    <div className="input-unit-wrap" style={{ width: 100, flexShrink: 0 }}>
-                      <input
-                        id="underbase-choke-input"
-                        type="number"
-                        className="input"
-                        min="0"
-                        max="1"
-                        step="0.1"
-                        value={chokeDraft}
-                        onChange={(e) => {
-                          const { value, valueAsNumber, validity } = e.target;
-                          chokeDraftRef.current = value;
-                          setChokeDraft(value);
-                          if (
-                            value.trim() === '' ||
-                            !validity.valid ||
-                            !Number.isFinite(valueAsNumber)
-                          ) {
-                            return;
-                          }
-                          onChangeUnderbase({
-                            ...underbaseConfig,
-                            chokeMm: valueAsNumber,
-                          });
-                        }}
-                        onBlur={(e) => {
-                          if (
-                            e.target.value.trim() === '' ||
-                            !e.target.validity.valid ||
-                            !Number.isFinite(e.target.valueAsNumber)
-                          ) {
-                            const nextDraft = underbaseConfig.chokeMm.toFixed(1);
-                            chokeDraftRef.current = nextDraft;
-                            setChokeDraft(nextDraft);
-                          }
-                        }}
-                      />
-                      <span className="input-unit">mm</span>
-                    </div>
-                  </div>
-                  <p className="field-hint">
-                    Celah detail kecil ditutup; lubang besar seperti huruf tetap terbuka. Choke mengatur kerut tepi.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <p className="field-hint" style={{ marginTop: 6 }}>
-                Tambahkan 1 layer siluet penuh (biasanya tinta putih dasar untuk kaos gelap).
-              </p>
-            )}
-          </div>
-
           {/* Layer Warna & Gabung Warna */}
           <div className="panel-card">
             <div className="panel-card-header">
@@ -466,25 +298,18 @@ export function ReviewView({
                       >
                         {layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}
                       </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        style={{ width: 28, height: 28, color: 'var(--danger)' }}
+                        aria-label={`Hapus warna ${layer.name}`}
+                        title={`Hapus warna ${layer.name}`}
+                        onClick={() => deleteLayer(layer)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
 
-                    <div className="layer-row-bottom">
-                      {underbaseConfig.enabled && layer.visible && (
-                        <label
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}
-                          title="Ikutkan bentuk layer ini ke dalam Blok Dasar"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={layer.includeInUnderbase}
-                            onChange={(e) =>
-                              updateLayer(layer.id, { includeInUnderbase: e.target.checked })
-                            }
-                          />
-                          <span>Dasar</span>
-                        </label>
-                      )}
-                    </div>
                   </div>
                 );
               })}
@@ -659,11 +484,7 @@ export function ReviewView({
                 const colorPanelCross = getCrossStrokeForBg(shirtBgColor);
                 const colorSvgMarkup = `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderLayerPrimitivesMarkup(
                   layer,
-                  'color',
-                  {
-                    chokeSvgUnits: layer.isUnderbase ? chokeSvgUnits : 0,
-                    chokeMaskColor: shirtMaskColor,
-                  }
+                  'color'
                 )}</g><g>${crossConfig.points
                   .map((pt) =>
                     renderCrossMarkSvg(
@@ -685,8 +506,7 @@ export function ReviewView({
                         <span className="plate-order-badge">#{idx + 1}</span>
                         <span className="plate-swatch" style={{ background: layer.color }} />
                         <span className="plate-name">{layer.name}</span>
-                        {layer.isUnderbase && <span className="plate-tag">Blok Dasar</span>}
-                        {!layer.isUnderbase && layer.originalColors.length > 1 && (
+                        {layer.originalColors.length > 1 && (
                           <span className="plate-merged-badge">
                             Gabungan {layer.originalColors.length} warna
                           </span>

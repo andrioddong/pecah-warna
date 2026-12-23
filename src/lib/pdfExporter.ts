@@ -63,21 +63,13 @@ function buildStandaloneLayerSvgElement(
   designHeightCm: number,
   crossConfig: CrossConfig,
   mode: 'color' | 'bw',
-  crossStrokeColor: string,
-  chokeMm: number
+  crossStrokeColor: string
 ): SVGSVGElement {
   const bounds = computeArtboardBounds(designWidthCm, designHeightCm, crossConfig, 0.25);
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
 
-  // Convert mm choke into source SVG units
-  const chokeSvgUnits = chokeMm > 0 ? (chokeMm / 10) / ((scaleX + scaleY) / 2) : 0;
-  const chokeMaskColor = mode === 'bw' ? '#FFFFFF' : '#FFFFFF';
-
-  const layerMarkup = renderLayerPrimitivesMarkup(layer, mode, {
-    chokeSvgUnits,
-    chokeMaskColor,
-  });
+  const layerMarkup = renderLayerPrimitivesMarkup(layer, mode);
 
   const crossesMarkup = crossConfig.points
     .map((pt) =>
@@ -115,7 +107,6 @@ export async function exportVectorPdf(
   layers: ColorLayer[],
   viewBox: { x: number; y: number; width: number; height: number },
   crossConfig: CrossConfig,
-  chokeMm: number,
   options: PdfExportOptions
 ): Promise<{ blob: Blob; summary: PdfLayoutSummary; fileName: string }> {
   if (layers.length === 0) {
@@ -189,8 +180,7 @@ export async function exportVectorPdf(
           options.designHeightCm,
           crossConfig,
           rowMode,
-          crossStroke,
-          chokeMm
+          crossStroke
         );
         host.innerHTML = '';
         host.appendChild(svgEl);

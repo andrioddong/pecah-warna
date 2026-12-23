@@ -248,7 +248,7 @@ export function renderCrossMarkSvg(
       return `<g transform="translate(${fmt(x)}, ${fmt(y)}) rotate(${angle})">
         <line x1="0" y1="${fmt(-r)}" x2="0" y2="${fmt(r)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
         <line x1="0" y1="0" x2="${fmt(r * 0.95)}" y2="0" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <circle cx="0" cy="0" r="${fmt(r * 0.22)}" fill="${strokeColor}"/>
+        <circle cx="0" cy="0" r="${fmt(sw / 2)}" fill="${strokeColor}"/>
       </g>`;
     }
 
@@ -258,7 +258,7 @@ export function renderCrossMarkSvg(
         <rect x="${fmt(x - box)}" y="${fmt(y - box)}" width="${fmt(box * 2)}" height="${fmt(box * 2)}" fill="none" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
         <line x1="${fmt(x - r)}" y1="${fmt(y)}" x2="${fmt(x + r)}" y2="${fmt(y)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
         <line x1="${fmt(x)}" y1="${fmt(y - r)}" x2="${fmt(x)}" y2="${fmt(y + r)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r * 0.16)}" fill="${strokeColor}"/>
+        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(sw / 2)}" fill="${strokeColor}"/>
       </g>`;
     }
 
@@ -269,7 +269,7 @@ export function renderCrossMarkSvg(
         <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(innerR)}" fill="none" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
         <line x1="${fmt(x - r)}" y1="${fmt(y)}" x2="${fmt(x + r)}" y2="${fmt(y)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
         <line x1="${fmt(x)}" y1="${fmt(y - r)}" x2="${fmt(x)}" y2="${fmt(y + r)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r * 0.12)}" fill="${strokeColor}"/>
+        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(sw / 2)}" fill="${strokeColor}"/>
       </g>`;
     }
   }
