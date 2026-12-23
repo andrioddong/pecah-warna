@@ -370,6 +370,24 @@ export function ReviewView({
                     onDrop={(event) => handleLayerDrop(event, layer.id)}
                   >
                     <div className="layer-row-top">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon layer-drag-handle"
+                        aria-label={`Seret untuk mengubah posisi ${layer.name}`}
+                        title="Seret untuk mengubah posisi warna"
+                        draggable
+                        onDragStart={(event) => {
+                          event.dataTransfer.effectAllowed = 'move';
+                          event.dataTransfer.setData('text/plain', layer.id);
+                          setDraggedLayerId(layer.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedLayerId(null);
+                          setDragOverLayerId(null);
+                        }}
+                      >
+                        <GripVertical size={16} />
+                      </button>
                       <input
                         id={`select-layer-${layer.id}`}
                         type="checkbox"
@@ -390,24 +408,6 @@ export function ReviewView({
                           }
                         />
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon layer-drag-handle"
-                        aria-label={`Seret untuk mengubah posisi ${layer.name}`}
-                        title="Seret untuk mengubah posisi warna"
-                        draggable
-                        onDragStart={(event) => {
-                          event.dataTransfer.effectAllowed = 'move';
-                          event.dataTransfer.setData('text/plain', layer.id);
-                          setDraggedLayerId(layer.id);
-                        }}
-                        onDragEnd={() => {
-                          setDraggedLayerId(null);
-                          setDragOverLayerId(null);
-                        }}
-                      >
-                        <GripVertical size={16} />
-                      </button>
                       <input
                         type="text"
                         className="layer-name-input"
