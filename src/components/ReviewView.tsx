@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   ArrowLeft,
   Download,
   Eye,
   EyeOff,
+  GripVertical,
   Merge,
-  MoveLeft,
-  MoveRight,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -71,6 +70,8 @@ export function ReviewView({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [autoThreshold, setAutoThreshold] = useState(48);
   const [contourResults, setContourResults] = useState<Record<string, LayerContourResult>>({});
+  const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
+  const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
   const contourRequestRef = useRef(0);
 
   const scaleX = designWidthCm / viewBox.width;
@@ -201,19 +202,21 @@ export function ReviewView({
     onChangeLayers(layers.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   };
 
-  const moveLayer = (id: string, direction: -1 | 1) => {
-    const visibleIndices = layers.flatMap((layer, index) =>
-      layer.visible ? [index] : [],
-    );
-    const visiblePosition = visibleIndices.findIndex((index) => layers[index].id === id);
-    const targetIndex = visibleIndices[visiblePosition + direction];
-    if (visiblePosition < 0 || targetIndex === undefined) return;
+  const handleLayerDrop = (event: DragEvent<HTMLDivElement>, targetId: string) => {
+    event.preventDefault();
+    const sourceId = event.dataTransfer.getData('text/plain') || draggedLayerId;
+    setDragOverLayerId(null);
+    setDraggedLayerId(null);
+    if (!sourceId || sourceId === targetId) return;
 
-    const currentIndex = visibleIndices[visiblePosition];
+    const sourceIndex = layers.findIndex((layer) => layer.id === sourceId);
+    const targetIndex = layers.findIndex((layer) => layer.id === targetId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+
     const nextLayers = [...layers];
-    [nextLayers[currentIndex], nextLayers[targetIndex]] = [
+    [nextLayers[sourceIndex], nextLayers[targetIndex]] = [
       nextLayers[targetIndex],
-      nextLayers[currentIndex],
+      nextLayers[sourceIndex],
     ];
     onChangeLayers(nextLayers);
   };
@@ -354,13 +357,17 @@ export function ReviewView({
             <div className="layer-list">
               {layers.map((layer) => {
                 const isSelected = selectedIds.includes(layer.id);
-                const visiblePosition = finalLayers.findIndex(
-                  (visibleLayer) => visibleLayer.id === layer.id,
-                );
                 return (
                   <div
                     key={layer.id}
-                    className={`layer-row ${isSelected ? 'selected' : ''} ${!layer.visible ? 'hidden-layer' : ''}`}
+                    className={`layer-row ${isSelected ? 'selected' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      if (draggedLayerId && draggedLayerId !== layer.id) {
+                        setDragOverLayerId(layer.id);
+                      }
+                    }}
+                    onDrop={(event) => handleLayerDrop(event, layer.id)}
                   >
                     <div className="layer-row-top">
                       <input
@@ -383,6 +390,24 @@ export function ReviewView({
                           }
                         />
                       </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon layer-drag-handle"
+                        aria-label={`Seret untuk mengubah posisi ${layer.name}`}
+                        title="Seret untuk mengubah posisi warna"
+                        draggable
+                        onDragStart={(event) => {
+                          event.dataTransfer.effectAllowed = 'move';
+                          event.dataTransfer.setData('text/plain', layer.id);
+                          setDraggedLayerId(layer.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedLayerId(null);
+                          setDragOverLayerId(null);
+                        }}
+                      >
+                        <GripVertical size={16} />
+                      </button>
                       <input
                         type="text"
                         className="layer-name-input"
@@ -391,26 +416,6 @@ export function ReviewView({
                         onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
                       />
                       <div className="layer-row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-icon layer-order-button"
-                          aria-label={`Pindahkan ${layer.name} ke kiri`}
-                          title="Pindahkan ke kiri pada PDF"
-                          disabled={!layer.visible || visiblePosition <= 0}
-                          onClick={() => moveLayer(layer.id, -1)}
-                        >
-                          <MoveLeft size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-icon layer-order-button"
-                          aria-label={`Pindahkan ${layer.name} ke kanan`}
-                          title="Pindahkan ke kanan pada PDF"
-                          disabled={!layer.visible || visiblePosition === finalLayers.length - 1}
-                          onClick={() => moveLayer(layer.id, 1)}
-                        >
-                          <MoveRight size={14} />
-                        </button>
                         <button
                           type="button"
                           className="btn btn-ghost btn-icon"

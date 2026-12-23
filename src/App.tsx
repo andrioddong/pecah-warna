@@ -433,7 +433,10 @@ export function App() {
           shirtBgColor={shirtBgColor}
           fileName={selectedDesign.fileName}
           onClose={() => setShowPdfModal(false)}
-          onExported={(name) => showToast(`PDF vektor "${name}" berhasil diunduh.`, 'success')}
+          onExported={(name) => {
+            showToast(`PDF vektor "${name}" berhasil diunduh.`, 'success');
+            setStep('gallery');
+          }}
         />
       )}
 

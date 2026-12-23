@@ -1244,15 +1244,20 @@ button {
   opacity: 0.55;
 }
 
+.layer-row.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .layer-row-top {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto auto auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
 
 .layer-row-actions {
-  grid-column: 3;
+  grid-column: 4;
   grid-row: 1;
   display: flex;
   align-items: center;
@@ -1266,11 +1271,16 @@ button {
   font-size: 11px;
 }
 
-.layer-order-button {
+.layer-drag-handle {
   flex: 0 0 auto;
   width: 26px;
   height: 28px;
   padding: 5px;
+  cursor: grab;
+}
+
+.layer-drag-handle:active {
+  cursor: grabbing;
 }
 
 .layer-contour-control {
