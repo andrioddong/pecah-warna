@@ -728,7 +728,7 @@ export async function buildUnderbaseLayer(
         parents.set(contour, enclosingContours[0] ?? null);
       }
 
-      const smallHoles = contours.filter((contour) => {
+      const smallHoles = new Set(contours.filter((contour) => {
         let depth = 0;
         let parent = parents.get(contour) ?? null;
         while (parent) {
@@ -742,10 +742,22 @@ export async function buildUnderbaseLayer(
           enclosingContour &&
           Math.abs(contour.area) / Math.abs(enclosingContour.area) < UNDERBASE_HOLE_AREA_THRESHOLD
         );
-      });
+      }));
 
-      for (const hole of smallHoles) {
-        silhouette = silhouette.unite(hole.clone({ insert: false }), { insert: false });
+      const fillContours = new Set(smallHoles);
+      for (const contour of contours) {
+        let parent = parents.get(contour) ?? null;
+        while (parent) {
+          if (smallHoles.has(parent)) {
+            fillContours.add(contour);
+            break;
+          }
+          parent = parents.get(parent) ?? null;
+        }
+      }
+
+      for (const contour of fillContours) {
+        contour.remove();
       }
     }
 
