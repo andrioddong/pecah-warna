@@ -659,14 +659,14 @@ export function renderLayerPrimitivesMarkup(
   }).join('');
 }
 
-export async function buildLayerContourPrimitives(
+async function buildLayerShapePrimitives(
   layer: ColorLayer,
   viewBox: { x: number; y: number; width: number; height: number },
   designWidthCm: number,
   designHeightCm: number,
-  contourMm: number,
+  contourMm: number | null,
 ): Promise<SvgPrimitive[]> {
-  if (!Number.isFinite(contourMm)) {
+  if (contourMm !== null && !Number.isFinite(contourMm)) {
     throw new Error('Nilai kontur harus berupa angka yang valid.');
   }
   if (contourMm === 0) return layer.primitives;
@@ -723,16 +723,19 @@ export async function buildLayerContourPrimitives(
 
     if (!silhouette || silhouette.isEmpty()) return [];
 
-    const contourBand = silhouette.outline({
-      width: (Math.abs(contourMm) / 10) * paperUnitsPerCm * 2,
-      join: 'round',
-      cap: 'round',
-      insert: false,
-    });
-    const result =
-      contourMm > 0
-        ? silhouette.unite(contourBand, { insert: false })
-        : silhouette.subtract(contourBand, { insert: false });
+    let result = silhouette;
+    if (contourMm !== null && contourMm !== 0) {
+      const contourBand = silhouette.outline({
+        width: (Math.abs(contourMm) / 10) * paperUnitsPerCm * 2,
+        join: 'round',
+        cap: 'round',
+        insert: false,
+      });
+      result =
+        contourMm > 0
+          ? silhouette.unite(contourBand, { insert: false })
+          : silhouette.subtract(contourBand, { insert: false });
+    }
 
     if (result.isEmpty()) return [];
 
@@ -769,6 +772,31 @@ export async function buildLayerContourPrimitives(
   } finally {
     scope.remove();
   }
+}
+
+export function buildLayerContourPrimitives(
+  layer: ColorLayer,
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+  contourMm: number,
+): Promise<SvgPrimitive[]> {
+  return buildLayerShapePrimitives(
+    layer,
+    viewBox,
+    designWidthCm,
+    designHeightCm,
+    contourMm,
+  );
+}
+
+export function buildLayerSilhouettePrimitives(
+  layer: ColorLayer,
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+): Promise<SvgPrimitive[]> {
+  return buildLayerShapePrimitives(layer, viewBox, designWidthCm, designHeightCm, null);
 }
 
 export function svgStringToDataUrl(svg: string): string {

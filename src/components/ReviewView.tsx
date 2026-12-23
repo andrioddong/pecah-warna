@@ -6,6 +6,7 @@ import {
   EyeOff,
   GripVertical,
   Merge,
+  Plus,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -20,6 +21,7 @@ import { calculatePdfLayout } from '../lib/pdfExporter';
 import {
   autoMergeSimilarLayers,
   buildLayerContourPrimitives,
+  buildLayerSilhouettePrimitives,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
 import type {
@@ -72,6 +74,8 @@ export function ReviewView({
   const [contourResults, setContourResults] = useState<Record<string, LayerContourResult>>({});
   const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
+  const [creatingUnderbase, setCreatingUnderbase] = useState(false);
+  const [underbaseError, setUnderbaseError] = useState<string | null>(null);
   const contourRequestRef = useRef(0);
 
   const scaleX = designWidthCm / viewBox.width;
@@ -196,6 +200,49 @@ export function ReviewView({
     const merged = autoMergeSimilarLayers(layers, autoThreshold);
     onChangeLayers(merged);
     setSelectedIds([]);
+  };
+
+  const handleCreateUnderbase = async () => {
+    const sourceLayers = finalLayers.filter((layer) => layer.id !== 'underbase');
+    if (sourceLayers.length === 0 || layers.some((layer) => layer.id === 'underbase')) return;
+
+    setCreatingUnderbase(true);
+    setUnderbaseError(null);
+    try {
+      const sourcePrimitives = sourceLayers
+        .flatMap((layer) => layer.primitives)
+        .sort((a, b) => a.order - b.order);
+      const underbase: ColorLayer = {
+        id: 'underbase',
+        name: 'Blok Dasar',
+        color: '#FFFFFF',
+        originalColors: [...new Set(sourceLayers.flatMap((layer) => layer.originalColors))],
+        visible: true,
+        contourMm: 0,
+        primitives: await buildLayerSilhouettePrimitives(
+          {
+            id: 'underbase-source',
+            name: 'Blok Dasar',
+            color: '#FFFFFF',
+            originalColors: [],
+            visible: true,
+            primitives: sourcePrimitives,
+          },
+          viewBox,
+          designWidthCm,
+          designHeightCm,
+        ),
+      };
+      if (underbase.primitives.length === 0) {
+        throw new Error('Tidak ada bentuk vektor yang dapat dijadikan blok dasar.');
+      }
+
+      onChangeLayers([underbase, ...layers]);
+    } catch (error) {
+      setUnderbaseError(error instanceof Error ? error.message : 'Gagal membuat blok dasar.');
+    } finally {
+      setCreatingUnderbase(false);
+    }
   };
 
   const updateLayer = (id: string, patch: Partial<ColorLayer>) => {
@@ -478,6 +525,36 @@ export function ReviewView({
                 {contourErrors.join(' ')}
               </div>
             )}
+            {underbaseError && (
+              <div className="alert-box alert-error" role="alert">
+                {underbaseError}
+              </div>
+            )}
+
+            <div className="auto-merge-box">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm btn-full"
+                disabled={
+                  creatingUnderbase ||
+                  finalLayers.length === 0 ||
+                  layers.some((layer) => layer.id === 'underbase') ||
+                  pendingContourLayers.length > 0 ||
+                  contourErrors.length > 0
+                }
+                onClick={() => void handleCreateUnderbase()}
+              >
+                <Plus size={13} />
+                {creatingUnderbase
+                  ? 'Membuat Blok Dasar...'
+                  : layers.some((layer) => layer.id === 'underbase')
+                    ? 'Blok Dasar Sudah Dibuat'
+                    : 'Buat Blok Dasar'}
+              </button>
+              <p className="layer-contour-status">
+                Menggabungkan semua warna terlihat dan mempertahankan lubang pada bentuk.
+              </p>
+            </div>
 
             {selectedIds.length >= 2 && (
               <div className="merge-bar">
