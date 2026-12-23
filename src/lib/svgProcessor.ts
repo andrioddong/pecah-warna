@@ -636,28 +636,104 @@ export function autoMergeSimilarLayers(layers: ColorLayer[], threshold: number):
 /**
  * Builds the solid Blok Dasar (Underbase) silhouette layer from all active layers.
  */
-export function buildUnderbaseLayer(
+export async function buildUnderbaseLayer(
   layers: ColorLayer[],
   config: UnderbaseConfig
-): ColorLayer | null {
+): Promise<ColorLayer | null> {
   if (!config.enabled) return null;
   const sourceLayers = layers.filter((l) => l.visible && l.includeInUnderbase && !l.isUnderbase);
-  const primitives = sourceLayers
+  const sourcePrimitives = sourceLayers
     .flatMap((l) => l.primitives)
     .sort((a, b) => a.order - b.order);
 
-  if (primitives.length === 0) return null;
+  if (sourcePrimitives.length === 0) return null;
 
-  return {
-    id: 'underbase-layer',
-    name: config.name.trim() || 'Blok Dasar (Underbase)',
-    color: normalizeColor(config.color) ?? '#FFFFFF',
-    originalColors: ['UNDERBASE'],
-    visible: true,
-    includeInUnderbase: false,
-    primitives,
-    isUnderbase: true,
-  };
+  const paper = (await import('paper')).default;
+  const scope = new paper.PaperScope();
+  const canvas = document.createElement('canvas');
+  scope.setup(canvas);
+
+  try {
+    const markup = sourcePrimitives
+      .map((primitive) => {
+        const attributes: Record<string, string> = {
+          ...primitive.attributes,
+          opacity: '1',
+        };
+        delete attributes['fill-opacity'];
+        delete attributes['stroke-opacity'];
+        if (primitive.paintType === 'fill') {
+          attributes.fill = '#000000';
+          attributes.stroke = 'none';
+        } else {
+          attributes.fill = 'none';
+          attributes.stroke = '#000000';
+        }
+        const attrString = Object.entries(attributes)
+          .map(([name, value]) => `${name}="${escapeXmlAttr(value)}"`)
+          .join(' ');
+        return `<${primitive.tagName} ${attrString}/>`;
+      })
+      .join('');
+    const imported = scope.project.importSVG(
+      `<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`,
+      { insert: false, applyMatrix: true, expandShapes: true }
+    );
+    type PathItemType = InstanceType<typeof paper.PathItem>;
+    const pathItems = (imported.getItems({ class: scope.PathItem }) as PathItemType[])
+      .filter((path) => !(path.parent instanceof scope.PathItem));
+    const filledShapes: PathItemType[] = [];
+
+    for (const path of pathItems) {
+      if (path.fillColor) {
+        path.fillColor = '#000000';
+        path.strokeColor = null;
+        filledShapes.push(path);
+      } else if (path.strokeColor) {
+        const outline = path.outline({ insert: false });
+        path.remove();
+        outline.fillColor = '#000000';
+        filledShapes.push(outline);
+      }
+    }
+
+    if (filledShapes.length === 0) return null;
+
+    const silhouette =
+      filledShapes.length === 1
+        ? filledShapes[0]
+        : filledShapes[0].unite(filledShapes.slice(1), { insert: false });
+    if (!silhouette.pathData) {
+      throw new Error('Geometri gabungan Blok Dasar tidak menghasilkan path SVG.');
+    }
+
+    const primitives: SvgPrimitive[] = [
+      {
+        id: 'underbase-0',
+        tagName: 'path',
+        attributes: {
+          d: silhouette.pathData,
+          'fill-rule': silhouette.fillRule,
+        },
+        paintType: 'fill',
+        originalColor: '#000000',
+        order: 0,
+      },
+    ];
+
+    return {
+      id: 'underbase-layer',
+      name: config.name.trim() || 'Blok Dasar (Underbase)',
+      color: normalizeColor(config.color) ?? '#FFFFFF',
+      originalColors: ['UNDERBASE'],
+      visible: true,
+      includeInUnderbase: false,
+      primitives,
+      isUnderbase: true,
+    };
+  } finally {
+    scope.remove();
+  }
 }
 
 function escapeXmlAttr(value: string): string {

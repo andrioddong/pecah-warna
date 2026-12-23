@@ -1,5 +1,3 @@
-import { jsPDF } from 'jspdf';
-import 'svg2pdf.js';
 import type { ColorLayer, CrossConfig, PdfExportOptions } from '../types';
 import { TRANSPARENT_BACKGROUND } from '../types';
 import {
@@ -123,6 +121,9 @@ export async function exportVectorPdf(
   if (layers.length === 0) {
     throw new Error('Tidak ada layer warna aktif untuk diekspor.');
   }
+
+  const { jsPDF } = await import('jspdf');
+  await import('svg2pdf.js');
 
   const bounds = computeArtboardBounds(
     options.designWidthCm,

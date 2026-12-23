@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -15,23 +15,13 @@ import { Header } from './components/Header';
 import { PdfExportModal } from './components/PdfExportModal';
 import { ReviewView } from './components/ReviewView';
 import { UploadModal } from './components/UploadModal';
+import { useUnderbaseLayers } from './hooks/useUnderbaseLayers';
 import {
   buildPresetPoints,
   createDefaultCrossConfig,
   resizeCrossPairs,
 } from './lib/crossMarks';
 import {
-  deleteDesign,
-  fetchAllDesigns,
-  getAuthSession,
-  resetDemoSamples,
-  signInAdmin,
-  signOutAdmin,
-  updateAdminPassword,
-  uploadDesignSvg,
-} from './lib/designStore';
-import {
-  buildUnderbaseLayer,
   getSvgArtworkBounds,
   mergeColorLayers,
   separateSvgColors,
@@ -182,7 +172,11 @@ export function App() {
     let active = true;
     const init = async () => {
       try {
-        const [session, list] = await Promise.all([getAuthSession(), fetchAllDesigns()]);
+        const designStore = await import('./lib/designStore');
+        const [session, list] = await Promise.all([
+          designStore.getAuthSession(),
+          designStore.fetchAllDesigns(),
+        ]);
         if (!active) return;
         setAuth(session);
         setDesigns(list);
@@ -265,23 +259,27 @@ export function App() {
   };
 
   const handleAdminLogin = async (email: string, password: string) => {
+    const { signInAdmin } = await import('./lib/designStore');
     const session = await signInAdmin(email, password);
     setAuth(session);
     showToast('Mode Admin aktif.', 'success');
   };
 
   const handleAdminLogout = async () => {
+    const { signOutAdmin } = await import('./lib/designStore');
     const session = await signOutAdmin();
     setAuth(session);
     showToast('Berhasil keluar dari Mode Admin.');
   };
 
   const handleAdminPasswordUpdate = async (password: string) => {
+    const { updateAdminPassword } = await import('./lib/designStore');
     await updateAdminPassword(password);
     showToast('Password Admin berhasil diperbarui.', 'success');
   };
 
   const handleUpload = async (title: string, fileName: string, svgContent: string) => {
+    const { uploadDesignSvg } = await import('./lib/designStore');
     const created = await uploadDesignSvg(title, fileName, svgContent);
     setDesigns((prev) => [created, ...prev]);
     showToast(`"${created.title}" berhasil ditambahkan ke galeri.`, 'success');
@@ -289,6 +287,7 @@ export function App() {
 
   const handleDelete = async (record: DesignRecord) => {
     try {
+      const { deleteDesign } = await import('./lib/designStore');
       await deleteDesign(record);
       setDesigns((prev) => prev.filter((d) => d.id !== record.id));
       if (selectedDesign?.id === record.id) {
@@ -303,19 +302,13 @@ export function App() {
   };
 
   const handleResetSamples = async () => {
+    const { resetDemoSamples } = await import('./lib/designStore');
     const fresh = await resetDemoSamples();
     setDesigns(fresh);
     showToast('Contoh SVG bawaan dipulihkan.', 'success');
   };
 
-  const exportableLayers = useMemo(() => {
-    const visibleColors = layers.filter((l) => l.visible);
-    const underbase = buildUnderbaseLayer(layers, underbaseConfig);
-    if (!underbase) return visibleColors;
-    return underbaseConfig.placement === 'first'
-      ? [underbase, ...visibleColors]
-      : [...visibleColors, underbase];
-  }, [layers, underbaseConfig]);
+  const underbaseLayers = useUnderbaseLayers(layers, underbaseConfig);
 
   return (
     <div className="app-shell">
@@ -350,7 +343,7 @@ export function App() {
             currentStep={step}
             canConfigure={Boolean(selectedDesign)}
             canReview={hasProcessed}
-            canExport={Boolean(selectedDesign && hasProcessed)}
+            canExport={Boolean(selectedDesign && hasProcessed && underbaseLayers.isReady)}
             onSelectStep={setStep}
             onOpenAdmin={() => setShowAdminModal(true)}
             onOpenPdf={() => setShowPdfModal(true)}
@@ -404,7 +397,10 @@ export function App() {
               crossConfig={crossConfig}
               shirtBgColor={shirtBgColor}
               layers={layers}
+              finalLayers={underbaseLayers.finalLayers}
               underbaseConfig={underbaseConfig}
+              underbaseLoading={underbaseLayers.loading}
+              underbaseError={underbaseLayers.error}
               onChangeShirtBg={setShirtBgColor}
               onChangeLayers={setLayers}
               onMergeSelected={handleMergeSelected}
@@ -422,7 +418,7 @@ export function App() {
         currentStep={step}
         canConfigure={Boolean(selectedDesign)}
         canReview={hasProcessed}
-        canExport={Boolean(selectedDesign && hasProcessed)}
+        canExport={Boolean(selectedDesign && hasProcessed && underbaseLayers.isReady)}
         onSelectStep={setStep}
         onOpenAdmin={() => setShowAdminModal(true)}
         onOpenPdf={() => setShowPdfModal(true)}
@@ -445,9 +441,9 @@ export function App() {
         />
       )}
 
-      {showPdfModal && selectedDesign && (
+      {showPdfModal && selectedDesign && underbaseLayers.isReady && (
         <PdfExportModal
-          layers={exportableLayers}
+          layers={underbaseLayers.finalLayers}
           viewBox={svgViewBox}
           designWidthCm={designWidthCm}
           designHeightCm={designHeightCm}

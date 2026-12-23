@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  AlertCircle,
   Download,
   Eye,
   EyeOff,
@@ -18,7 +19,6 @@ import {
 import { calculatePdfLayout } from '../lib/pdfExporter';
 import {
   autoMergeSimilarLayers,
-  buildUnderbaseLayer,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
 import { SHIRT_COLORS } from '../lib/shirtColors';
@@ -39,7 +39,10 @@ interface ReviewViewProps {
   crossConfig: CrossConfig;
   shirtBgColor: string;
   layers: ColorLayer[];
+  finalLayers: ColorLayer[];
   underbaseConfig: UnderbaseConfig;
+  underbaseLoading: boolean;
+  underbaseError: string | null;
   onChangeShirtBg: (hex: string) => void;
   onChangeLayers: (next: ColorLayer[]) => void;
   onMergeSelected: (ids: string[]) => void;
@@ -59,7 +62,10 @@ export function ReviewView({
   crossConfig,
   shirtBgColor,
   layers,
+  finalLayers,
   underbaseConfig,
+  underbaseLoading,
+  underbaseError,
   onChangeShirtBg,
   onChangeLayers,
   onMergeSelected,
@@ -93,16 +99,6 @@ export function ReviewView({
     underbaseConfig.chokeMm > 0
       ? underbaseConfig.chokeMm / 10 / ((scaleX + scaleY) / 2)
       : 0;
-
-  // Build final ordered list of active layers for display & PDF export
-  const finalLayers = useMemo(() => {
-    const visibleColors = layers.filter((l) => l.visible);
-    const underbase = buildUnderbaseLayer(layers, underbaseConfig);
-    if (!underbase) return visibleColors;
-    return underbaseConfig.placement === 'first'
-      ? [underbase, ...visibleColors]
-      : [...visibleColors, underbase];
-  }, [layers, underbaseConfig]);
 
   const previewLayoutOptions: PdfExportOptions = useMemo(
     () => ({
@@ -252,7 +248,7 @@ export function ReviewView({
             id="open-pdf-export-btn"
             type="button"
             className="btn btn-primary btn-lg"
-            disabled={finalLayers.length === 0}
+            disabled={finalLayers.length === 0 || underbaseLoading || Boolean(underbaseError)}
             onClick={onOpenPdfModal}
           >
             <Download size={16} />
@@ -260,6 +256,19 @@ export function ReviewView({
           </button>
         </div>
       </div>
+
+      {underbaseLoading && (
+        <div className="alert-box alert-info" role="status" aria-live="polite">
+          <Layers size={16} aria-hidden="true" />
+          <span>Menyiapkan geometri Blok Dasar. Ekspor PDF tersedia setelah selesai.</span>
+        </div>
+      )}
+      {underbaseError && (
+        <div className="alert-box alert-error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>Blok Dasar gagal diproses: {underbaseError}. Coba nonaktifkan lalu aktifkan kembali.</span>
+        </div>
+      )}
 
       <div className="workbench">
         {/* Left Layer & Underbase Rail */}
@@ -383,7 +392,7 @@ export function ReviewView({
                     </div>
                   </div>
                   <p className="field-hint">
-                    0.0 mm menghasilkan siluet blok dasar penuh bersih tanpa celah dalam.
+                    0,0 mm menyatukan bentuk yang bertumpuk tanpa menutup ruang kosong desain.
                   </p>
                 </div>
               </div>
