@@ -21,6 +21,7 @@ import {
   buildUnderbaseLayer,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
+import { SHIRT_COLORS } from '../lib/shirtColors';
 import type {
   ColorLayer,
   CrossConfig,
@@ -29,8 +30,6 @@ import type {
   UnderbaseConfig,
 } from '../types';
 import { TRANSPARENT_BACKGROUND } from '../types';
-
-const SHIRT_SWATCHES = ['#FFFFFF', '#171717', '#1E3A5F', '#6D1A22', '#1D3A2A', '#E9DFC9'];
 
 interface ReviewViewProps {
   design: DesignRecord;
@@ -547,14 +546,14 @@ export function ReviewView({
               <h2 className="panel-title">Warna Kain Pratinjau</h2>
             </div>
             <div className="shirt-picker" style={{ flexWrap: 'wrap' }}>
-              {SHIRT_SWATCHES.map((hex) => (
+              {SHIRT_COLORS.map(({ name, hex }) => (
                 <button
                   key={hex}
                   type="button"
                   className={`shirt-swatch ${shirtBgColor.toUpperCase() === hex ? 'active' : ''}`}
                   style={{ background: hex }}
-                  title={`Pratinjau warna kain ${hex}`}
-                  aria-label={`Pratinjau warna kain ${hex}`}
+                  title={name}
+                  aria-label={name}
                   aria-pressed={shirtBgColor.toUpperCase() === hex}
                   onClick={() => onChangeShirtBg(hex)}
                 />
@@ -562,8 +561,8 @@ export function ReviewView({
               <button
                 type="button"
                 className={`shirt-swatch shirt-swatch-transparent ${shirtBgColor === TRANSPARENT_BACKGROUND ? 'active' : ''}`}
-                title="Tanpa warna latar"
-                aria-label="Tanpa warna latar"
+                title="Transparan"
+                aria-label="Transparan"
                 aria-pressed={shirtBgColor === TRANSPARENT_BACKGROUND}
                 onClick={() => onChangeShirtBg(TRANSPARENT_BACKGROUND)}
               />
@@ -571,8 +570,8 @@ export function ReviewView({
                 type="color"
                 className="shirt-color-input"
                 value={shirtBgColor === TRANSPARENT_BACKGROUND ? '#FFFFFF' : shirtBgColor}
-                title="Pilih warna kain custom"
-                aria-label="Pilih warna kain custom"
+                title="Warna custom"
+                aria-label="Warna custom"
                 onChange={(e) => onChangeShirtBg(e.target.value.toUpperCase())}
               />
             </div>

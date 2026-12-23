@@ -33,6 +33,7 @@ import {
   prepareSvgForInlinePreview,
   svgStringToDataUrl,
 } from '../lib/svgProcessor';
+import { SHIRT_COLORS } from '../lib/shirtColors';
 import type {
   CrossConfig,
   CrossPoint,
@@ -41,7 +42,6 @@ import type {
 } from '../types';
 import { TRANSPARENT_BACKGROUND } from '../types';
 
-const SHIRT_SWATCHES = ['#FFFFFF', '#171717', '#1E3A5F', '#6D1A22', '#1D3A2A', '#E9DFC9'];
 const MAX_CROSS_HISTORY = 30;
 const MM_PER_PT = 25.4 / 72;
 const MIN_STROKE_MM = 0.15;
@@ -1226,16 +1226,19 @@ export function ConfigureView({
               </span>
             </div>
 
-            <div className="shirt-picker">
-              <span>Warna Kain:</span>
-              {SHIRT_SWATCHES.map((hex) => (
+          </div>
+
+          <div className="canvas-zoom-bar">
+            <div className="shirt-picker" role="group" aria-label="Warna latar pratinjau">
+              <span>Warna kain:</span>
+              {SHIRT_COLORS.map(({ name, hex }) => (
                 <button
                   key={hex}
                   type="button"
                   className={`shirt-swatch ${shirtBgColor.toUpperCase() === hex ? 'active' : ''}`}
                   style={{ background: hex }}
-                  title={`Pratinjau warna kain ${hex}`}
-                  aria-label={`Pratinjau warna kain ${hex}`}
+                  title={name}
+                  aria-label={name}
                   aria-pressed={shirtBgColor.toUpperCase() === hex}
                   onClick={() => onChangeShirtBg(hex)}
                 />
@@ -1243,8 +1246,8 @@ export function ConfigureView({
               <button
                 type="button"
                 className={`shirt-swatch shirt-swatch-transparent ${shirtBgColor === TRANSPARENT_BACKGROUND ? 'active' : ''}`}
-                title="Tanpa warna latar"
-                aria-label="Tanpa warna latar"
+                title="Transparan"
+                aria-label="Transparan"
                 aria-pressed={shirtBgColor === TRANSPARENT_BACKGROUND}
                 onClick={() => onChangeShirtBg(TRANSPARENT_BACKGROUND)}
               />
@@ -1252,62 +1255,62 @@ export function ConfigureView({
                 type="color"
                 className="shirt-color-input"
                 value={shirtBgColor === TRANSPARENT_BACKGROUND ? '#FFFFFF' : shirtBgColor}
-                title="Pilih warna kain custom"
+                title="Warna custom"
+                aria-label="Warna custom"
                 onChange={(e) => onChangeShirtBg(e.target.value.toUpperCase())}
               />
             </div>
-          </div>
-
-          <div className="canvas-zoom-bar" role="group" aria-label="Kontrol zoom preview">
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              aria-label="Undo"
-              disabled={undoCount === 0}
-              onClick={undoCrossAction}
-            >
-              <Undo2 size={12} />
-              Undo
-            </button>
-            <span className="zoom-indicator" aria-label={`Skala preview: ${zoom}%`}>
-              {zoom}%
-            </span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon"
-              aria-label="Perkecil preview"
-              title="Perkecil preview"
-              disabled={zoom <= 50}
-              onClick={() => setZoomAroundPoint(zoomRef.current - 25)}
-            >
-              <Minus size={16} />
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon"
-              aria-label="Perbesar preview"
-              title="Perbesar preview"
-              disabled={zoom >= 300}
-              onClick={() => setZoomAroundPoint(zoomRef.current + 25)}
-            >
-              <Plus size={16} />
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              aria-label="Sesuaikan preview"
-              title="Sesuaikan preview"
-              disabled={zoom === 100}
-              onClick={resetPreviewZoom}
-            >
-              <Maximize2 size={14} />
-              Ajustar
-            </button>
+            <div className="canvas-zoom-controls" role="group" aria-label="Kontrol zoom preview">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                aria-label="Undo"
+                disabled={undoCount === 0}
+                onClick={undoCrossAction}
+              >
+                <Undo2 size={12} />
+                Undo
+              </button>
+              <span className="zoom-indicator" aria-label={`Skala preview: ${zoom}%`}>
+                {zoom}%
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon"
+                aria-label="Perkecil preview"
+                title="Perkecil preview"
+                disabled={zoom <= 50}
+                onClick={() => setZoomAroundPoint(zoomRef.current - 25)}
+              >
+                <Minus size={16} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon"
+                aria-label="Perbesar preview"
+                title="Perbesar preview"
+                disabled={zoom >= 300}
+                onClick={() => setZoomAroundPoint(zoomRef.current + 25)}
+              >
+                <Plus size={16} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                aria-label="Sesuaikan preview"
+                title="Sesuaikan preview"
+                disabled={zoom === 100}
+                onClick={resetPreviewZoom}
+              >
+                <Maximize2 size={14} />
+                Ajustar
+              </button>
+            </div>
           </div>
 
           <div
             ref={viewportRef}
-            className={`canvas-viewport ${previewTool === 'hand' ? 'hand-tool' : ''} ${isPanning ? 'is-panning' : ''}`}
+            className={`canvas-viewport ${shirtBgColor === TRANSPARENT_BACKGROUND ? 'transparent-preview' : ''} ${previewTool === 'hand' ? 'hand-tool' : ''} ${isPanning ? 'is-panning' : ''}`}
             tabIndex={0}
             aria-label="Pratinjau artboard. Gunakan tombol Tangan untuk menggeser tampilan."
             onPointerDownCapture={handlePreviewPointerDown}
