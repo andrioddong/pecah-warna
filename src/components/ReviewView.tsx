@@ -23,7 +23,6 @@ import {
   buildLayerContourPrimitives,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
-import { SHIRT_COLORS } from '../lib/shirtColors';
 import type {
   ColorLayer,
   CrossConfig,
@@ -40,7 +39,6 @@ interface ReviewViewProps {
   crossConfig: CrossConfig;
   shirtBgColor: string;
   layers: ColorLayer[];
-  onChangeShirtBg: (hex: string) => void;
   onChangeLayers: (next: ColorLayer[]) => void;
   onMergeSelected: (ids: string[]) => void;
   onResetLayers: () => void;
@@ -63,7 +61,6 @@ export function ReviewView({
   crossConfig,
   shirtBgColor,
   layers,
-  onChangeShirtBg,
   onChangeLayers,
   onMergeSelected,
   onResetLayers,
@@ -531,41 +528,6 @@ export function ReviewView({
             </div>
           </div>
 
-          <div className="panel-card">
-            <div className="panel-card-header" style={{ marginBottom: 8 }}>
-              <h2 className="panel-title">Warna Kain Pratinjau</h2>
-            </div>
-            <div className="shirt-picker" style={{ flexWrap: 'wrap' }}>
-              {SHIRT_COLORS.map(({ name, hex }) => (
-                <button
-                  key={hex}
-                  type="button"
-                  className={`shirt-swatch ${shirtBgColor.toUpperCase() === hex ? 'active' : ''}`}
-                  style={{ background: hex }}
-                  title={name}
-                  aria-label={name}
-                  aria-pressed={shirtBgColor.toUpperCase() === hex}
-                  onClick={() => onChangeShirtBg(hex)}
-                />
-              ))}
-              <button
-                type="button"
-                className={`shirt-swatch shirt-swatch-transparent ${shirtBgColor === TRANSPARENT_BACKGROUND ? 'active' : ''}`}
-                title="Transparan"
-                aria-label="Transparan"
-                aria-pressed={shirtBgColor === TRANSPARENT_BACKGROUND}
-                onClick={() => onChangeShirtBg(TRANSPARENT_BACKGROUND)}
-              />
-              <input
-                type="color"
-                className="shirt-color-input"
-                value={shirtBgColor === TRANSPARENT_BACKGROUND ? '#FFFFFF' : shirtBgColor}
-                title="Warna custom"
-                aria-label="Warna custom"
-                onChange={(e) => onChangeShirtBg(e.target.value.toUpperCase())}
-              />
-            </div>
-          </div>
         </aside>
 
         {/* Right Review Panels */}

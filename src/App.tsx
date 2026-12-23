@@ -385,7 +385,6 @@ export function App() {
               crossConfig={crossConfig}
               shirtBgColor={shirtBgColor}
               layers={layers}
-              onChangeShirtBg={setShirtBgColor}
               onChangeLayers={setLayers}
               onMergeSelected={handleMergeSelected}
               onResetLayers={handleResetLayers}
