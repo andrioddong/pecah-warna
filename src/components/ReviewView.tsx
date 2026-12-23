@@ -587,7 +587,7 @@ export function ReviewView({
                           viewFilter === 'bw'
                             ? '#FFFFFF'
                             : isLightColor(layer.color) && shirtBgColor.toUpperCase() === '#FFFFFF'
-                            ? '#1E1E1C'
+                            ? 'transparent'
                             : shirtBgColor,
                       }}
                     >
@@ -626,16 +626,16 @@ export function ReviewView({
           ) : (
             <div className="plates-list">
               {finalLayers.map((layer, idx) => {
-                const needDarkBackdropForWhite =
+                const useTransparentBackdrop =
                   isLightColor(layer.color) && shirtBgColor.toUpperCase() === '#FFFFFF';
-                const colorPanelBg = needDarkBackdropForWhite ? '#1C1C1E' : shirtBgColor;
-                const colorPanelCross = getCrossStrokeForBg(colorPanelBg);
+                const colorPanelBg = useTransparentBackdrop ? 'transparent' : shirtBgColor;
+                const colorPanelCross = getCrossStrokeForBg(shirtBgColor);
                 const colorSvgMarkup = `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderLayerPrimitivesMarkup(
                   layer,
                   'color',
                   {
                     chokeSvgUnits: layer.isUnderbase ? chokeSvgUnits : 0,
-                    chokeMaskColor: colorPanelBg,
+                    chokeMaskColor: shirtBgColor,
                   }
                 )}</g><g>${crossConfig.points
                   .map((pt) =>
