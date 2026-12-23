@@ -458,24 +458,21 @@ export function ReviewView({
                     </div>
 
                     <div className="layer-row-bottom">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span>{layer.primitives.length} path</span>
-                        {underbaseConfig.enabled && layer.visible && (
-                          <label
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}
-                            title="Ikutkan bentuk layer ini ke dalam Blok Dasar"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={layer.includeInUnderbase}
-                              onChange={(e) =>
-                                updateLayer(layer.id, { includeInUnderbase: e.target.checked })
-                              }
-                            />
-                            <span>Dasar</span>
-                          </label>
-                        )}
-                      </div>
+                      {underbaseConfig.enabled && layer.visible && (
+                        <label
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}
+                          title="Ikutkan bentuk layer ini ke dalam Blok Dasar"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={layer.includeInUnderbase}
+                            onChange={(e) =>
+                              updateLayer(layer.id, { includeInUnderbase: e.target.checked })
+                            }
+                          />
+                          <span>Dasar</span>
+                        </label>
+                      )}
                     </div>
                   </div>
                 );
