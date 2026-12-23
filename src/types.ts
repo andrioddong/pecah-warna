@@ -1,5 +1,7 @@
 export type AppStep = 'gallery' | 'configure' | 'review';
 
+export const TRANSPARENT_BACKGROUND = 'transparent';
+
 export type CrossShape = 'crosshair' | 'plus' | 'arrow' | 'tmark' | 'target';
 
 export type CrossPreset = 'left-right' | 'top-bottom' | 'four-sides' | 'custom';

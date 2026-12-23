@@ -39,6 +39,7 @@ import type {
   CrossPreset,
   DesignRecord,
 } from '../types';
+import { TRANSPARENT_BACKGROUND } from '../types';
 
 const SHIRT_SWATCHES = ['#FFFFFF', '#171717', '#1E3A5F', '#6D1A22', '#1D3A2A', '#E9DFC9'];
 const MAX_CROSS_HISTORY = 30;
@@ -1234,13 +1235,23 @@ export function ConfigureView({
                   className={`shirt-swatch ${shirtBgColor.toUpperCase() === hex ? 'active' : ''}`}
                   style={{ background: hex }}
                   title={`Pratinjau warna kain ${hex}`}
+                  aria-label={`Pratinjau warna kain ${hex}`}
+                  aria-pressed={shirtBgColor.toUpperCase() === hex}
                   onClick={() => onChangeShirtBg(hex)}
                 />
               ))}
+              <button
+                type="button"
+                className={`shirt-swatch shirt-swatch-transparent ${shirtBgColor === TRANSPARENT_BACKGROUND ? 'active' : ''}`}
+                title="Tanpa warna latar"
+                aria-label="Tanpa warna latar"
+                aria-pressed={shirtBgColor === TRANSPARENT_BACKGROUND}
+                onClick={() => onChangeShirtBg(TRANSPARENT_BACKGROUND)}
+              />
               <input
                 type="color"
                 className="shirt-color-input"
-                value={shirtBgColor}
+                value={shirtBgColor === TRANSPARENT_BACKGROUND ? '#FFFFFF' : shirtBgColor}
                 title="Pilih warna kain custom"
                 onChange={(e) => onChangeShirtBg(e.target.value.toUpperCase())}
               />
@@ -1311,7 +1322,11 @@ export function ConfigureView({
               <div
                 ref={sheetRef}
                 className="artboard-sheet"
-                style={{ width: renderedWidth, backgroundColor: shirtBgColor }}
+                style={{
+                  width: renderedWidth,
+                  backgroundColor:
+                    shirtBgColor === TRANSPARENT_BACKGROUND ? 'transparent' : shirtBgColor,
+                }}
               >
               <svg
                 ref={svgRef}

@@ -28,6 +28,7 @@ import type {
   PdfExportOptions,
   UnderbaseConfig,
 } from '../types';
+import { TRANSPARENT_BACKGROUND } from '../types';
 
 const SHIRT_SWATCHES = ['#FFFFFF', '#171717', '#1E3A5F', '#6D1A22', '#1D3A2A', '#E9DFC9'];
 
@@ -154,6 +155,8 @@ export function ReviewView({
   };
 
   const colorCrossStroke = getCrossStrokeForBg(shirtBgColor);
+  const shirtMaskColor =
+    shirtBgColor === TRANSPARENT_BACKGROUND ? '#FFFFFF' : shirtBgColor;
   const crossColorSvg = useMemo(
     () =>
       crossConfig.points
@@ -182,7 +185,7 @@ export function ReviewView({
   const renderPlateSvg = (layer: ColorLayer, mode: 'color' | 'bw') => {
     const layerMarkup = renderLayerPrimitivesMarkup(layer, mode, {
       chokeSvgUnits: layer.isUnderbase ? chokeSvgUnits : 0,
-      chokeMaskColor: mode === 'bw' ? '#FFFFFF' : shirtBgColor,
+      chokeMaskColor: mode === 'bw' ? '#FFFFFF' : shirtMaskColor,
     });
     const crosses = mode === 'bw' ? crossBwSvg : crossColorSvg;
     return `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${layerMarkup}</g><g>${crosses}</g>`;
@@ -550,13 +553,26 @@ export function ReviewView({
                   type="button"
                   className={`shirt-swatch ${shirtBgColor.toUpperCase() === hex ? 'active' : ''}`}
                   style={{ background: hex }}
+                  title={`Pratinjau warna kain ${hex}`}
+                  aria-label={`Pratinjau warna kain ${hex}`}
+                  aria-pressed={shirtBgColor.toUpperCase() === hex}
                   onClick={() => onChangeShirtBg(hex)}
                 />
               ))}
+              <button
+                type="button"
+                className={`shirt-swatch shirt-swatch-transparent ${shirtBgColor === TRANSPARENT_BACKGROUND ? 'active' : ''}`}
+                title="Tanpa warna latar"
+                aria-label="Tanpa warna latar"
+                aria-pressed={shirtBgColor === TRANSPARENT_BACKGROUND}
+                onClick={() => onChangeShirtBg(TRANSPARENT_BACKGROUND)}
+              />
               <input
                 type="color"
                 className="shirt-color-input"
-                value={shirtBgColor}
+                value={shirtBgColor === TRANSPARENT_BACKGROUND ? '#FFFFFF' : shirtBgColor}
+                title="Pilih warna kain custom"
+                aria-label="Pilih warna kain custom"
                 onChange={(e) => onChangeShirtBg(e.target.value.toUpperCase())}
               />
             </div>
@@ -586,6 +602,8 @@ export function ReviewView({
                         background:
                           viewFilter === 'bw'
                             ? '#FFFFFF'
+                            : shirtBgColor === TRANSPARENT_BACKGROUND
+                            ? 'transparent'
                             : isLightColor(layer.color) && shirtBgColor.toUpperCase() === '#FFFFFF'
                             ? 'transparent'
                             : shirtBgColor,
@@ -627,7 +645,8 @@ export function ReviewView({
             <div className="plates-list">
               {finalLayers.map((layer, idx) => {
                 const useTransparentBackdrop =
-                  isLightColor(layer.color) && shirtBgColor.toUpperCase() === '#FFFFFF';
+                  shirtBgColor === TRANSPARENT_BACKGROUND ||
+                  (isLightColor(layer.color) && shirtBgColor.toUpperCase() === '#FFFFFF');
                 const colorPanelBg = useTransparentBackdrop ? 'transparent' : shirtBgColor;
                 const colorPanelCross = getCrossStrokeForBg(shirtBgColor);
                 const colorSvgMarkup = `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderLayerPrimitivesMarkup(
@@ -635,7 +654,7 @@ export function ReviewView({
                   'color',
                   {
                     chokeSvgUnits: layer.isUnderbase ? chokeSvgUnits : 0,
-                    chokeMaskColor: shirtBgColor,
+                    chokeMaskColor: shirtMaskColor,
                   }
                 )}</g><g>${crossConfig.points
                   .map((pt) =>

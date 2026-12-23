@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import 'svg2pdf.js';
 import type { ColorLayer, CrossConfig, PdfExportOptions } from '../types';
+import { TRANSPARENT_BACKGROUND } from '../types';
 import {
   computeArtboardBounds,
   getCrossStrokeForBg,
@@ -159,7 +160,10 @@ export async function exportVectorPdf(
         const layer = layers[cIdx];
         const xOffsetCm = options.marginCm + cIdx * (summary.itemWidthCm + options.gapCm);
 
-        const drawShirtBg = rowMode === 'color' && options.includeShirtBgOnColor;
+        const drawShirtBg =
+          rowMode === 'color' &&
+          options.includeShirtBgOnColor &&
+          options.shirtBgColor !== TRANSPARENT_BACKGROUND;
         const crossStroke = drawShirtBg
           ? getCrossStrokeForBg(options.shirtBgColor)
           : '#000000';

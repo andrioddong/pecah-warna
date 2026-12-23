@@ -6,6 +6,7 @@ import {
   triggerBlobDownload,
 } from '../lib/pdfExporter';
 import type { ColorLayer, CrossConfig, PdfExportMode } from '../types';
+import { TRANSPARENT_BACKGROUND } from '../types';
 
 interface PdfExportModalProps {
   layers: ColorLayer[];
@@ -38,6 +39,7 @@ export function PdfExportModal({
   const [includeShirtBgOnColor, setIncludeShirtBgOnColor] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const canIncludeShirtBackground = shirtBgColor !== TRANSPARENT_BACKGROUND;
 
   const options = useMemo(
     () => ({
@@ -172,12 +174,17 @@ export function PdfExportModal({
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
                 <input
                   type="checkbox"
-                  checked={includeShirtBgOnColor}
+                  checked={canIncludeShirtBackground && includeShirtBgOnColor}
+                  disabled={!canIncludeShirtBackground}
                   onChange={(e) => setIncludeShirtBgOnColor(e.target.checked)}
                 />
                 <span>
-                  Sertakan kotak warna kain ({shirtBgColor}) di belakang baris berwarna{' '}
-                  <span style={{ color: 'var(--ink-muted)' }}>(matikan untuk objek bersih di CorelDRAW)</span>
+                  {canIncludeShirtBackground
+                    ? `Sertakan kotak warna kain (${shirtBgColor}) di belakang baris berwarna `
+                    : 'Latar transparan dipilih; kotak warna kain tidak disertakan '}
+                  {canIncludeShirtBackground && (
+                    <span style={{ color: 'var(--ink-muted)' }}>(matikan untuk objek bersih di CorelDRAW)</span>
+                  )}
                 </span>
               </label>
             )}

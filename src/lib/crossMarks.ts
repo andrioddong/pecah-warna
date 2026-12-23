@@ -276,6 +276,7 @@ export function renderCrossMarkSvg(
 }
 
 export function getCrossStrokeForBg(bgHex: string): string {
+  if (bgHex.toLowerCase() === 'transparent') return '#000000';
   const cleaned = bgHex.replace('#', '');
   const full =
     cleaned.length === 3
