@@ -349,11 +349,6 @@ export function ReviewView({
                 Reset
               </button>
             </div>
-            <p className="layer-order-hint">Urutan warna dari kiri ke kanan pada PDF.</p>
-            <p className="layer-order-hint">
-              Kontur (mm): nilai positif memperbesar ke luar, nilai negatif mengecilkan ke dalam, 0 tanpa kontur.
-            </p>
-
             <div className="layer-list">
               {layers.map((layer) => {
                 const isSelected = selectedIds.includes(layer.id);
