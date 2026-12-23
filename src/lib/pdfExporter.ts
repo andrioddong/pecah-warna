@@ -210,7 +210,7 @@ export async function exportVectorPdf(
             : yOffsetCm + 0.4;
           const titleLine = `${cIdx + 1}. ${layer.name}`;
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8.5);
+          doc.setFontSize(12);
           doc.setTextColor(22, 22, 20);
           doc.text(titleLine, labelX, labelY, {
             maxWidth: Math.max(0.1, xOffsetCm + bounds.widthCm - labelX - 0.1),
