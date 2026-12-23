@@ -208,7 +208,8 @@ export function renderCrossMarkSvg(
   strokeColor = '#000000'
 ): string {
   const r = sizeCm / 2;
-  const sw = Math.max(0.015, strokeMm / 10); // mm -> cm
+  const strokeWidth = `${Number(Math.max(0.15, strokeMm).toFixed(4))}mm`;
+  const centerRadius = `${Number((Math.max(0.15, strokeMm) / 2).toFixed(4))}mm`;
   const x = pt.xCm;
   const y = pt.yCm;
   const fmt = (n: number) => Number(n.toFixed(4));
@@ -216,8 +217,8 @@ export function renderCrossMarkSvg(
   switch (shape) {
     case 'plus':
       return `<g>
-        <line x1="${fmt(x - r)}" y1="${fmt(y)}" x2="${fmt(x + r)}" y2="${fmt(y)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}" stroke-linecap="square"/>
-        <line x1="${fmt(x)}" y1="${fmt(y - r)}" x2="${fmt(x)}" y2="${fmt(y + r)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}" stroke-linecap="square"/>
+        <line x1="${fmt(x - r)}" y1="${fmt(y)}" x2="${fmt(x + r)}" y2="${fmt(y)}" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="square"/>
+        <line x1="${fmt(x)}" y1="${fmt(y - r)}" x2="${fmt(x)}" y2="${fmt(y + r)}" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="square"/>
       </g>`;
 
     case 'arrow': {
@@ -233,9 +234,9 @@ export function renderCrossMarkSvg(
       const headBack = r * 0.25;
       const headWing = r * 0.48;
       return `<g transform="translate(${fmt(x)}, ${fmt(y)}) rotate(${angle})">
-        <line x1="${fmt(tail)}" y1="0" x2="${fmt(tip)}" y2="0" stroke="${strokeColor}" stroke-width="${fmt(sw)}" stroke-linecap="round"/>
-        <polyline points="${fmt(headBack)},${fmt(-headWing)} ${fmt(tip)},0 ${fmt(headBack)},${fmt(headWing)}" fill="none" stroke="${strokeColor}" stroke-width="${fmt(sw)}" stroke-linecap="round" stroke-linejoin="round"/>
-        <line x1="${fmt(tail * 0.25)}" y1="${fmt(-r * 0.55)}" x2="${fmt(tail * 0.25)}" y2="${fmt(r * 0.55)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}" stroke-linecap="round"/>
+        <line x1="${fmt(tail)}" y1="0" x2="${fmt(tip)}" y2="0" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="round"/>
+        <polyline points="${fmt(headBack)},${fmt(-headWing)} ${fmt(tip)},0 ${fmt(headBack)},${fmt(headWing)}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="${fmt(tail * 0.25)}" y1="${fmt(-r * 0.55)}" x2="${fmt(tail * 0.25)}" y2="${fmt(r * 0.55)}" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="round"/>
       </g>`;
     }
 
@@ -246,19 +247,19 @@ export function renderCrossMarkSvg(
       else if (pt.direction === 'top') angle = 90;
       else if (pt.direction === 'bottom') angle = -90;
       return `<g transform="translate(${fmt(x)}, ${fmt(y)}) rotate(${angle})">
-        <line x1="0" y1="${fmt(-r)}" x2="0" y2="${fmt(r)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <line x1="0" y1="0" x2="${fmt(r * 0.95)}" y2="0" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <circle cx="0" cy="0" r="${fmt(sw / 2)}" fill="${strokeColor}"/>
+        <line x1="0" y1="${fmt(-r)}" x2="0" y2="${fmt(r)}" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+        <line x1="0" y1="0" x2="${fmt(r * 0.95)}" y2="0" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+        <circle cx="0" cy="0" r="${centerRadius}" fill="${strokeColor}"/>
       </g>`;
     }
 
     case 'target': {
       const box = r * 0.62;
       return `<g>
-        <rect x="${fmt(x - box)}" y="${fmt(y - box)}" width="${fmt(box * 2)}" height="${fmt(box * 2)}" fill="none" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <line x1="${fmt(x - r)}" y1="${fmt(y)}" x2="${fmt(x + r)}" y2="${fmt(y)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <line x1="${fmt(x)}" y1="${fmt(y - r)}" x2="${fmt(x)}" y2="${fmt(y + r)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(sw / 2)}" fill="${strokeColor}"/>
+        <rect x="${fmt(x - box)}" y="${fmt(y - box)}" width="${fmt(box * 2)}" height="${fmt(box * 2)}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+        <line x1="${fmt(x - r)}" y1="${fmt(y)}" x2="${fmt(x + r)}" y2="${fmt(y)}" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+        <line x1="${fmt(x)}" y1="${fmt(y - r)}" x2="${fmt(x)}" y2="${fmt(y + r)}" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${centerRadius}" fill="${strokeColor}"/>
       </g>`;
     }
 
@@ -266,10 +267,10 @@ export function renderCrossMarkSvg(
     default: {
       const innerR = r * 0.58;
       return `<g>
-        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(innerR)}" fill="none" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <line x1="${fmt(x - r)}" y1="${fmt(y)}" x2="${fmt(x + r)}" y2="${fmt(y)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <line x1="${fmt(x)}" y1="${fmt(y - r)}" x2="${fmt(x)}" y2="${fmt(y + r)}" stroke="${strokeColor}" stroke-width="${fmt(sw)}"/>
-        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(sw / 2)}" fill="${strokeColor}"/>
+        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(innerR)}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+        <line x1="${fmt(x - r)}" y1="${fmt(y)}" x2="${fmt(x + r)}" y2="${fmt(y)}" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+        <line x1="${fmt(x)}" y1="${fmt(y - r)}" x2="${fmt(x)}" y2="${fmt(y + r)}" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+        <circle cx="${fmt(x)}" cy="${fmt(y)}" r="${centerRadius}" fill="${strokeColor}"/>
       </g>`;
     }
   }
