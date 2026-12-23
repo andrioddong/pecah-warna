@@ -31,6 +31,7 @@ import type {
   ColorLayer,
   CrossConfig,
   DesignRecord,
+  ParsedSvgMeta,
 } from './types';
 
 interface ToastState {
@@ -268,9 +269,14 @@ export function App() {
     showToast('Password Admin berhasil diperbarui.', 'success');
   };
 
-  const handleUpload = async (title: string, fileName: string, svgContent: string) => {
+  const handleUpload = async (
+    title: string,
+    fileName: string,
+    svgContent: string,
+    meta: ParsedSvgMeta,
+  ) => {
     const { uploadDesignSvg } = await import('./lib/designStore');
-    const created = await uploadDesignSvg(title, fileName, svgContent);
+    const created = await uploadDesignSvg(title, fileName, svgContent, meta);
     setDesigns((prev) => [created, ...prev]);
     showToast(`"${created.title}" berhasil ditambahkan ke galeri.`, 'success');
   };
