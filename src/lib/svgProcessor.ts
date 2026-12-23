@@ -771,37 +771,6 @@ export async function buildLayerContourPrimitives(
   }
 }
 
-/**
- * Composes an SVG string for the complete design (used for Configure preview).
- */
-export function composeDesignMarkup(
-  layers: ColorLayer[],
-  mode: 'color' | 'bw' = 'color'
-): string {
-  const visible = layers.filter((l) => l.visible);
-  const all = visible
-    .flatMap((l) => l.primitives.map((p) => ({ p, color: l.color })))
-    .sort((a, b) => a.p.order - b.p.order);
-
-  return all
-    .map(({ p, color }) => {
-      const ink = mode === 'bw' ? '#000000' : color;
-      const attrs: Record<string, string> = { ...p.attributes };
-      if (p.paintType === 'fill') {
-        attrs.fill = ink;
-        attrs.stroke = 'none';
-      } else {
-        attrs.fill = 'none';
-        attrs.stroke = ink;
-      }
-      const attrStr = Object.entries(attrs)
-        .map(([k, v]) => `${k}="${escapeXmlAttr(v)}"`)
-        .join(' ');
-      return `<${p.tagName} ${attrStr}/>`;
-    })
-    .join('');
-}
-
 export function svgStringToDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
