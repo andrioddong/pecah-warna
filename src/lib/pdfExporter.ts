@@ -5,7 +5,7 @@ import {
   getCrossStrokeForBg,
   renderCrossMarkSvgAsObjects,
 } from './crossMarks';
-import { renderLayerPrimitivesMarkup } from './svgProcessor';
+import { buildLayerContourPrimitives, renderLayerPrimitivesMarkup } from './svgProcessor';
 
 export interface PdfLayoutSummary {
   itemWidthCm: number;
@@ -21,13 +21,14 @@ export interface PdfLayoutSummary {
 export function calculatePdfLayout(
   layerCount: number,
   crossConfig: CrossConfig,
-  options: PdfExportOptions
+  options: PdfExportOptions,
+  maxPositiveContourMm = 0,
 ): PdfLayoutSummary {
   const bounds = computeArtboardBounds(
     options.designWidthCm,
     options.designHeightCm,
     crossConfig,
-    0.25
+    0.25 + Math.max(0, maxPositiveContourMm) / 10,
   );
   const columns = Math.max(1, layerCount);
   const rows = options.mode === 'both' ? 2 : 1;
@@ -63,9 +64,15 @@ function buildStandaloneLayerSvgElement(
   designHeightCm: number,
   crossConfig: CrossConfig,
   mode: 'color' | 'bw',
-  crossStrokeColor: string
+  crossStrokeColor: string,
+  contourPadCm: number,
 ): SVGSVGElement {
-  const bounds = computeArtboardBounds(designWidthCm, designHeightCm, crossConfig, 0.25);
+  const bounds = computeArtboardBounds(
+    designWidthCm,
+    designHeightCm,
+    crossConfig,
+    0.25 + contourPadCm,
+  );
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
 
@@ -116,13 +123,39 @@ export async function exportVectorPdf(
   const { jsPDF } = await import('jspdf');
   await import('svg2pdf.js');
 
+  const maxPositiveContourMm = Math.max(
+    0,
+    ...layers.map((layer) => layer.contourMm ?? 0),
+  );
+  const contourPadCm = maxPositiveContourMm / 10;
   const bounds = computeArtboardBounds(
     options.designWidthCm,
     options.designHeightCm,
     crossConfig,
-    0.25
+    0.25 + contourPadCm,
   );
-  const summary = calculatePdfLayout(layers.length, crossConfig, options);
+  const summary = calculatePdfLayout(
+    layers.length,
+    crossConfig,
+    options,
+    maxPositiveContourMm,
+  );
+  const exportLayers = await Promise.all(
+    layers.map(async (layer) => {
+      const contourMm = layer.contourMm ?? 0;
+      if (contourMm === 0) return layer;
+      return {
+        ...layer,
+        primitives: await buildLayerContourPrimitives(
+          layer,
+          viewBox,
+          options.designWidthCm,
+          options.designHeightCm,
+          contourMm,
+        ),
+      };
+    }),
+  );
 
   const orientation = summary.pageWidthCm >= summary.pageHeightCm ? 'landscape' : 'portrait';
   const doc = new jsPDF({
@@ -148,8 +181,8 @@ export async function exportVectorPdf(
       const rowMode = rowsToRender[rIdx];
       const yOffsetCm = options.marginCm + rIdx * (summary.itemHeightCm + options.gapCm);
 
-      for (let cIdx = 0; cIdx < layers.length; cIdx++) {
-        const layer = layers[cIdx];
+      for (let cIdx = 0; cIdx < exportLayers.length; cIdx++) {
+        const layer = exportLayers[cIdx];
         const xOffsetCm = options.marginCm + cIdx * (summary.itemWidthCm + options.gapCm);
 
         const drawShirtBg =
@@ -180,7 +213,8 @@ export async function exportVectorPdf(
           options.designHeightCm,
           crossConfig,
           rowMode,
-          crossStroke
+          crossStroke,
+          contourPadCm,
         );
         host.innerHTML = '';
         host.appendChild(svgEl);

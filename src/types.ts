@@ -75,6 +75,8 @@ export interface ColorLayer {
   id: string;
   name: string;
   color: string; // #RRGGBB
+  /** Positive values expand the plate; negative values inset it. */
+  contourMm?: number;
   originalColors: string[];
   visible: boolean;
   primitives: SvgPrimitive[];

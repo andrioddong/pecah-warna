@@ -571,6 +571,7 @@ export function mergeColorLayers(
     id: `merged-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: mergedName,
     color: mergedColor,
+    contourMm: dominant.contourMm ?? 0,
     originalColors,
     visible: toMerge.some((l) => l.visible),
     primitives: combinedPrimitives,
@@ -617,6 +618,7 @@ export function autoMergeSimilarLayers(layers: ColorLayer[], threshold: number):
       id: `auto-${dominant.id}`,
       name: dominant.name,
       color: dominant.color,
+      contourMm: dominant.contourMm ?? 0,
       originalColors: Array.from(new Set(grp.flatMap((g) => g.originalColors))),
       visible: grp.some((g) => g.visible),
       primitives: grp.flatMap((g) => g.primitives).sort((a, b) => a.order - b.order),
@@ -655,6 +657,118 @@ export function renderLayerPrimitivesMarkup(
       .join(' ');
     return `<${p.tagName} ${attrStr}/>`;
   }).join('');
+}
+
+export async function buildLayerContourPrimitives(
+  layer: ColorLayer,
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+  contourMm: number,
+): Promise<SvgPrimitive[]> {
+  if (!Number.isFinite(contourMm)) {
+    throw new Error('Nilai kontur harus berupa angka yang valid.');
+  }
+  if (contourMm === 0) return layer.primitives;
+
+  const { default: paper } = await import('paper');
+  const scope = new paper.PaperScope();
+  scope.setup(new scope.Size(1, 1));
+
+  try {
+    const scaleX = designWidthCm / viewBox.width;
+    const scaleY = designHeightCm / viewBox.height;
+    const paperUnitsPerCm = 96 / 2.54;
+    const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" width="${designWidthCm}cm" height="${designHeightCm}cm" viewBox="0 0 ${designWidthCm} ${designHeightCm}">
+      <g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">
+        ${renderLayerPrimitivesMarkup(layer, 'color')}
+      </g>
+    </svg>`;
+    const doc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+    const imported = scope.project.importSVG(doc.documentElement as unknown as SVGElement, {
+      insert: false,
+      applyMatrix: true,
+      expandShapes: true,
+    });
+    const paths = imported
+      .getItems({ class: scope.PathItem })
+      .filter((item) => !(item.parent instanceof scope.PathItem)) as paper.PathItem[];
+
+    let silhouette: paper.PathItem | null = null;
+    for (const item of paths) {
+      let shape: paper.PathItem | null = null;
+      if (item.fillColor) {
+        shape = item.clone({ insert: false });
+        shape.fillColor = layer.color;
+        shape.strokeColor = null;
+      } else if (item.strokeColor) {
+        shape = item.outline({
+          width: item.strokeWidth,
+          join: item.strokeJoin,
+          cap: item.strokeCap,
+          miterLimit: item.miterLimit,
+          insert: false,
+        });
+        shape.fillColor = layer.color;
+        shape.strokeColor = null;
+      }
+      if (!shape) continue;
+
+      if (silhouette) {
+        silhouette = silhouette.unite(shape, { insert: false });
+      } else {
+        silhouette = shape;
+      }
+    }
+
+    if (!silhouette || silhouette.isEmpty()) return [];
+
+    const contourBand = silhouette.outline({
+      width: (Math.abs(contourMm) / 10) * paperUnitsPerCm * 2,
+      join: 'round',
+      cap: 'round',
+      insert: false,
+    });
+    const result =
+      contourMm > 0
+        ? silhouette.unite(contourBand, { insert: false })
+        : silhouette.subtract(contourBand, { insert: false });
+
+    if (result.isEmpty()) return [];
+
+    result.transform(
+      new scope.Matrix(
+        1 / (scaleX * paperUnitsPerCm),
+        0,
+        0,
+        1 / (scaleY * paperUnitsPerCm),
+        viewBox.x,
+        viewBox.y,
+      ),
+    );
+
+    const attributes: Record<string, string> = {
+      d: result.pathData,
+      fill: layer.color,
+      stroke: 'none',
+    };
+    if (result.fillRule && result.fillRule !== 'nonzero') {
+      attributes['fill-rule'] = result.fillRule;
+    }
+
+    return [
+      {
+        id: `contour-${layer.id}`,
+        tagName: 'path',
+        attributes,
+        paintType: 'fill',
+        originalColor: layer.color,
+        order: Math.min(...layer.primitives.map((primitive) => primitive.order)),
+      },
+    ];
+  } finally {
+    scope.remove();
+  }
 }
 
 /**

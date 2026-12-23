@@ -55,8 +55,14 @@ export function PdfExportModal({
   );
 
   const summary = useMemo(
-    () => calculatePdfLayout(layers.length, crossConfig, options),
-    [crossConfig, layers.length, options]
+    () =>
+      calculatePdfLayout(
+        layers.length,
+        crossConfig,
+        options,
+        Math.max(0, ...layers.map((layer) => layer.contourMm ?? 0)),
+      ),
+    [crossConfig, layers, options]
   );
 
   const handleDownload = async () => {
