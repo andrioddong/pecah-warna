@@ -392,7 +392,7 @@ export function ReviewView({
                     </div>
                   </div>
                   <p className="field-hint">
-                    0,0 mm menyatukan bentuk yang bertumpuk tanpa menutup ruang kosong desain.
+                    Celah detail kecil ditutup; lubang besar seperti huruf tetap terbuka. Choke mengatur kerut tepi.
                   </p>
                 </div>
               </div>

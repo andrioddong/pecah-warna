@@ -16,6 +16,9 @@ const SHAPE_TAGS = new Set([
   'line',
 ]);
 
+// Fill small cutouts while preserving substantial counters such as letter holes.
+const UNDERBASE_HOLE_AREA_THRESHOLD = 0.02;
+
 const PRESENTATION_ATTRS = new Set([
   'fill',
   'fill-opacity',
@@ -699,10 +702,53 @@ export async function buildUnderbaseLayer(
 
     if (filledShapes.length === 0) return null;
 
-    const silhouette =
+    let silhouette =
       filledShapes.length === 1
         ? filledShapes[0]
         : filledShapes[0].unite(filledShapes.slice(1), { insert: false });
+
+    if (silhouette instanceof scope.CompoundPath) {
+      const contours = silhouette.children.filter(
+        (child): child is InstanceType<typeof paper.Path> => child instanceof scope.Path
+      );
+      const parents = new Map<
+        InstanceType<typeof paper.Path>,
+        InstanceType<typeof paper.Path> | null
+      >();
+
+      for (const contour of contours) {
+        const enclosingContours = contours
+          .filter(
+            (candidate) =>
+              candidate !== contour &&
+              Math.abs(candidate.area) > Math.abs(contour.area) &&
+              candidate.contains(contour.interiorPoint)
+          )
+          .sort((a, b) => Math.abs(a.area) - Math.abs(b.area));
+        parents.set(contour, enclosingContours[0] ?? null);
+      }
+
+      const smallHoles = contours.filter((contour) => {
+        let depth = 0;
+        let parent = parents.get(contour) ?? null;
+        while (parent) {
+          depth++;
+          parent = parents.get(parent) ?? null;
+        }
+
+        if (depth % 2 === 0) return false;
+        const enclosingContour = parents.get(contour);
+        return Boolean(
+          enclosingContour &&
+          Math.abs(contour.area) / Math.abs(enclosingContour.area) < UNDERBASE_HOLE_AREA_THRESHOLD
+        );
+      });
+
+      for (const hole of smallHoles) {
+        silhouette = silhouette.unite(hole.clone({ insert: false }), { insert: false });
+      }
+    }
+
     if (!silhouette.pathData) {
       throw new Error('Geometri gabungan Blok Dasar tidak menghasilkan path SVG.');
     }
