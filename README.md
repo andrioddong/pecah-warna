@@ -15,7 +15,7 @@ Aplikasi web pecah warna solid (*spot color*) khusus desain **vektor SVG hasil t
 3. **Review Pecah Warna, Gabung Warna & Blok Dasar (Underbase)**
    - Menampilkan **Bagian Berwarna** dan **Hitam-Putih (Film Afdruk K=100%)** berdampingan lengkap dengan cross & nama warna Indonesia otomatis (bisa diedit manual).
    - **Gabung Warna** (pilih manual beberapa warna, atau **Gabung Otomatis Warna Mirip** dengan slider toleransi).
-   - **Blok Dasar (Underbase)** dapat dibuat dari gabungan semua warna yang terlihat, mempertahankan lubang pada bentuk, dan ditambahkan sebagai layer putih tersendiri. Posisi layer dapat diubah dengan drag & drop; kontur negatif dapat digunakan sebagai choke vektor.
+   - **Blok Dasar (Underbase)** siluet solid penuh untuk dasar tinta putih sablon, lengkap dengan pengaturan posisi urutan (#1 atau terakhir) dan choke vektor.
 4. **Download PDF Vektor 1 Halaman**
    - Semua hasil pecah warna disusun **berderet ke kanan dalam 1 halaman** dengan jarak tepat **1 cm** antar gambar (bisa disesuaikan).
    - User dapat memilih isi PDF: **Berwarna**, **Hitam-Putih (Film)**, atau **Keduanya**.
