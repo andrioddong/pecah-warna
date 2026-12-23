@@ -723,7 +723,20 @@ async function buildLayerShapePrimitives(
 
     if (!silhouette || silhouette.isEmpty()) return [];
 
-    const normalizedSilhouette = silhouette.reorient(true);
+    let normalizedSilhouette = silhouette.reorient(true);
+    if (contourMm === null) {
+      const simplifyPath = (path: paper.Path) => {
+        path.simplify((0.1 / 10) * paperUnitsPerCm);
+      };
+      if (normalizedSilhouette instanceof scope.Path) {
+        simplifyPath(normalizedSilhouette);
+      } else if (normalizedSilhouette instanceof scope.CompoundPath) {
+        normalizedSilhouette.children.forEach((child) => {
+          if (child instanceof scope.Path) simplifyPath(child);
+        });
+      }
+      normalizedSilhouette = normalizedSilhouette.reorient(true);
+    }
     const result =
       contourMm === null || contourMm === 0
         ? normalizedSilhouette
