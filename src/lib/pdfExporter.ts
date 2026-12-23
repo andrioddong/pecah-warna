@@ -208,8 +208,7 @@ export async function exportVectorPdf(
           const labelY = labelAnchor
             ? yOffsetCm + labelAnchor.yCm - bounds.minY - 0.42
             : yOffsetCm + 0.4;
-          const modeTag = rowMode === 'bw' ? ' [FILM H/P]' : '';
-          const titleLine = `${cIdx + 1}. ${layer.name}${modeTag}`;
+          const titleLine = `${cIdx + 1}. ${layer.name}`;
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(8.5);
           doc.setTextColor(22, 22, 20);

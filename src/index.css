@@ -1250,6 +1250,19 @@ button {
   gap: 8px;
 }
 
+.layer-order-hint {
+  margin: -2px 0 10px;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.layer-order-button {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 28px;
+  padding: 5px;
+}
+
 .layer-color-swatch {
   position: relative;
   width: 24px;
@@ -1373,10 +1386,28 @@ button {
   min-width: 0;
 }
 
-.strip-item-label > span:last-child {
-  overflow: hidden;
+.strip-item-name-input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 2px 3px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.strip-item-name-input:hover,
+.strip-item-name-input:focus {
+  border-color: var(--border-light);
+  background: var(--bg-surface);
+}
+
+.strip-item-name-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* Separation Plate Cards */

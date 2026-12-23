@@ -5,6 +5,8 @@ import {
   Eye,
   EyeOff,
   Merge,
+  MoveLeft,
+  MoveRight,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -122,6 +124,23 @@ export function ReviewView({
 
   const updateLayer = (id: string, patch: Partial<ColorLayer>) => {
     onChangeLayers(layers.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  };
+
+  const moveLayer = (id: string, direction: -1 | 1) => {
+    const visibleIndices = layers.flatMap((layer, index) =>
+      layer.visible ? [index] : [],
+    );
+    const visiblePosition = visibleIndices.findIndex((index) => layers[index].id === id);
+    const targetIndex = visibleIndices[visiblePosition + direction];
+    if (visiblePosition < 0 || targetIndex === undefined) return;
+
+    const currentIndex = visibleIndices[visiblePosition];
+    const nextLayers = [...layers];
+    [nextLayers[currentIndex], nextLayers[targetIndex]] = [
+      nextLayers[targetIndex],
+      nextLayers[currentIndex],
+    ];
+    onChangeLayers(nextLayers);
   };
 
   const deleteLayer = (layer: ColorLayer) => {
@@ -252,10 +271,14 @@ export function ReviewView({
                 Reset
               </button>
             </div>
+            <p className="layer-order-hint">Urutan warna dari kiri ke kanan pada PDF.</p>
 
             <div className="layer-list">
               {layers.map((layer) => {
                 const isSelected = selectedIds.includes(layer.id);
+                const visiblePosition = finalLayers.findIndex(
+                  (visibleLayer) => visibleLayer.id === layer.id,
+                );
                 return (
                   <div
                     key={layer.id}
@@ -289,6 +312,26 @@ export function ReviewView({
                         aria-label={`Nama warna ${layer.name}`}
                         onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
                       />
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon layer-order-button"
+                        aria-label={`Pindahkan ${layer.name} ke kiri`}
+                        title="Pindahkan ke kiri pada PDF"
+                        disabled={!layer.visible || visiblePosition <= 0}
+                        onClick={() => moveLayer(layer.id, -1)}
+                      >
+                        <MoveLeft size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon layer-order-button"
+                        aria-label={`Pindahkan ${layer.name} ke kanan`}
+                        title="Pindahkan ke kanan pada PDF"
+                        disabled={!layer.visible || visiblePosition === finalLayers.length - 1}
+                        onClick={() => moveLayer(layer.id, 1)}
+                      >
+                        <MoveRight size={14} />
+                      </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-icon"
@@ -455,9 +498,15 @@ export function ReviewView({
                         className="palette-dot"
                         style={{ background: viewFilter === 'bw' ? '#000' : layer.color, width: 10, height: 10 }}
                       />
-                      <span>
-                        {idx + 1}. {layer.name}
-                      </span>
+                      <span>{idx + 1}.</span>
+                      <input
+                        type="text"
+                        className="strip-item-name-input"
+                        value={layer.name}
+                        aria-label={`Nama warna kolom ${idx + 1}`}
+                        title="Klik untuk mengubah nama warna"
+                        onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
+                      />
                     </div>
                   </div>
                   {idx < finalLayers.length - 1 && (
