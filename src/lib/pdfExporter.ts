@@ -31,7 +31,7 @@ export function calculatePdfLayout(
   );
   const columns = Math.max(1, layerCount);
   const rows = options.mode === 'both' ? 2 : 1;
-  const labelHeightCm = options.includeLabels ? 1.15 : 0;
+  const labelHeightCm = 0;
   const itemWidthCm = bounds.widthCm;
   const itemHeightCm = bounds.heightCm + labelHeightCm;
 
@@ -192,34 +192,30 @@ export async function exportVectorPdf(
           height: bounds.heightCm,
         });
 
-        // Vector text label below each separated layer
+        // Place the vector label beside the upper-left registration mark.
         if (options.includeLabels) {
-          const labelY = yOffsetCm + bounds.heightCm + 0.45;
-          const swatchSize = 0.34;
-
-          if (rowMode === 'color') {
-            doc.setFillColor(layer.color);
-            doc.setDrawColor(160, 160, 155);
-            doc.setLineWidth(0.02);
-            doc.rect(xOffsetCm + 0.1, labelY - swatchSize + 0.06, swatchSize, swatchSize, 'FD');
-          } else {
-            doc.setFillColor('#000000');
-            doc.rect(xOffsetCm + 0.1, labelY - swatchSize + 0.06, swatchSize, swatchSize, 'F');
-          }
-
+          const topY = Math.min(...crossConfig.points.map((point) => point.yCm));
+          const topPoints = crossConfig.points.filter((point) => point.yCm <= topY + 0.2);
+          const labelAnchor =
+            topPoints.length > 0
+              ? topPoints.reduce((leftmost, point) =>
+                  point.xCm < leftmost.xCm ? point : leftmost,
+                )
+              : undefined;
+          const labelX = labelAnchor
+            ? xOffsetCm + labelAnchor.xCm - bounds.minX + crossConfig.sizeCm / 2 + crossConfig.strokeMm / 20 + 0.18
+            : xOffsetCm + 0.1;
+          const labelY = labelAnchor
+            ? yOffsetCm + labelAnchor.yCm - bounds.minY - 0.42
+            : yOffsetCm + 0.4;
           const modeTag = rowMode === 'bw' ? ' [FILM H/P]' : '';
           const titleLine = `${cIdx + 1}. ${layer.name}${modeTag}`;
-          const metaLine = `${layer.color.toUpperCase()}  |  ${options.designWidthCm.toFixed(1)} x ${options.designHeightCm.toFixed(1)} cm`;
-
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(8.5);
           doc.setTextColor(22, 22, 20);
-          doc.text(titleLine, xOffsetCm + 0.58, labelY, { maxWidth: bounds.widthCm - 0.65 });
-
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(6.5);
-          doc.setTextColor(95, 95, 90);
-          doc.text(metaLine, xOffsetCm + 0.58, labelY + 0.36, { maxWidth: bounds.widthCm - 0.65 });
+          doc.text(titleLine, labelX, labelY, {
+            maxWidth: Math.max(0.1, xOffsetCm + bounds.widthCm - labelX - 0.1),
+          });
         }
       }
     }

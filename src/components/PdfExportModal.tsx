@@ -165,7 +165,7 @@ export function PdfExportModal({
                 checked={includeLabels}
                 onChange={(e) => setIncludeLabels(e.target.checked)}
               />
-              <span>Sertakan label nama warna, kode hex, dan ukuran di bawah tiap gambar</span>
+              <span>Sertakan nama warna di samping cross bagian atas</span>
             </label>
 
             {mode !== 'bw' && (
