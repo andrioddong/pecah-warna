@@ -723,19 +723,14 @@ async function buildLayerShapePrimitives(
 
     if (!silhouette || silhouette.isEmpty()) return [];
 
-    let result = silhouette;
-    if (contourMm !== null && contourMm !== 0) {
-      const contourBand = silhouette.outline({
-        width: (Math.abs(contourMm) / 10) * paperUnitsPerCm * 2,
-        join: 'round',
-        cap: 'round',
-        insert: false,
-      });
-      result =
-        contourMm > 0
-          ? silhouette.unite(contourBand, { insert: false })
-          : silhouette.subtract(contourBand, { insert: false });
-    }
+    const normalizedSilhouette = silhouette.reorient(true);
+    const result =
+      contourMm === null || contourMm === 0
+        ? normalizedSilhouette
+        : normalizedSilhouette.offset(
+            (contourMm / 10) * paperUnitsPerCm,
+            { join: 'round', insert: false },
+          );
 
     if (result.isEmpty()) return [];
 
