@@ -355,7 +355,26 @@ export function ReviewView({
                 return (
                   <div
                     key={layer.id}
-                    className={`layer-row ${isSelected ? 'selected' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
+                    className={`layer-row ${isSelected ? 'selected' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${draggedLayerId === layer.id ? 'dragging' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
+                    draggable
+                    onDragStart={(event) => {
+                      const target = event.target;
+                      if (
+                        target instanceof Element &&
+                        target.closest('input, select, textarea, button:not(.layer-drag-handle)')
+                      ) {
+                        event.preventDefault();
+                        return;
+                      }
+
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', layer.id);
+                      setDraggedLayerId(layer.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedLayerId(null);
+                      setDragOverLayerId(null);
+                    }}
                     onDragOver={(event) => {
                       event.preventDefault();
                       if (draggedLayerId && draggedLayerId !== layer.id) {
@@ -369,17 +388,7 @@ export function ReviewView({
                         type="button"
                         className="btn btn-ghost btn-icon layer-drag-handle"
                         aria-label={`Seret untuk mengubah posisi ${layer.name}`}
-                        title="Seret untuk mengubah posisi warna"
-                        draggable
-                        onDragStart={(event) => {
-                          event.dataTransfer.effectAllowed = 'move';
-                          event.dataTransfer.setData('text/plain', layer.id);
-                          setDraggedLayerId(layer.id);
-                        }}
-                        onDragEnd={() => {
-                          setDraggedLayerId(null);
-                          setDragOverLayerId(null);
-                        }}
+                        title="Seret kartu ini atau ikon untuk mengubah posisi warna"
                       >
                         <GripVertical size={16} />
                       </button>

@@ -1249,6 +1249,15 @@ button {
   background: var(--accent-soft);
 }
 
+.layer-row.dragging {
+  position: relative;
+  z-index: 1;
+  opacity: 0.88;
+  transform: translateY(-3px) scale(1.015);
+  box-shadow: 0 8px 20px rgba(30, 64, 175, 0.2);
+  cursor: grabbing;
+}
+
 .layer-row-top {
   display: grid;
   grid-template-columns: auto auto auto auto minmax(0, 1fr) auto;
@@ -1276,11 +1285,6 @@ button {
   width: 26px;
   height: 28px;
   padding: 5px;
-  cursor: grab;
-}
-
-.layer-drag-handle:active {
-  cursor: grabbing;
 }
 
 .layer-contour-control {
