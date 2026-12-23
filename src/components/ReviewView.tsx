@@ -458,7 +458,6 @@ export function ReviewView({
                     </div>
 
                     <div className="layer-row-bottom">
-                      <span className="mono">{layer.color.toUpperCase()}</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span>{layer.primitives.length} path</span>
                         {underbaseConfig.enabled && layer.visible && (
