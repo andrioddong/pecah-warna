@@ -275,6 +275,125 @@ export function renderCrossMarkSvg(
   }
 }
 
+export function renderCrossMarkSvgAsObjects(
+  pt: CrossPoint,
+  shape: CrossShape,
+  sizeCm: number,
+  strokeMm: number,
+  fillColor = '#000000'
+): string {
+  const r = sizeCm / 2;
+  const sw = Math.max(0.015, strokeMm / 10);
+  const half = sw / 2;
+  const x = pt.xCm;
+  const y = pt.yCm;
+  const fmt = (n: number) => Number(n.toFixed(4));
+  const circle = (cx: number, cy: number, radius: number) =>
+    `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(radius)}"/>`;
+  const line = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    cap: 'butt' | 'square' | 'round' = 'butt'
+  ) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) return '';
+    const ux = dx / length;
+    const uy = dy / length;
+    const nx = (-uy * sw) / 2;
+    const ny = (ux * sw) / 2;
+    const extension = cap === 'square' ? half : 0;
+    const sx = x1 - ux * extension;
+    const sy = y1 - uy * extension;
+    const ex = x2 + ux * extension;
+    const ey = y2 + uy * extension;
+    const rectangle = `<path d="M ${fmt(sx + nx)} ${fmt(sy + ny)} L ${fmt(ex + nx)} ${fmt(ey + ny)} L ${fmt(ex - nx)} ${fmt(ey - ny)} L ${fmt(sx - nx)} ${fmt(sy - ny)} Z"/>`;
+    return cap === 'round'
+      ? `${rectangle}${circle(x1, y1, half)}${circle(x2, y2, half)}`
+      : rectangle;
+  };
+  const ring = (cx: number, cy: number, radius: number) =>
+    `<path fill-rule="evenodd" d="M ${fmt(cx + radius + half)} ${fmt(cy)} A ${fmt(radius + half)} ${fmt(radius + half)} 0 1 0 ${fmt(cx - radius - half)} ${fmt(cy)} A ${fmt(radius + half)} ${fmt(radius + half)} 0 1 0 ${fmt(cx + radius + half)} ${fmt(cy)} Z M ${fmt(cx + radius - half)} ${fmt(cy)} A ${fmt(radius - half)} ${fmt(radius - half)} 0 1 1 ${fmt(cx - radius + half)} ${fmt(cy)} A ${fmt(radius - half)} ${fmt(radius - half)} 0 1 1 ${fmt(cx + radius - half)} ${fmt(cy)} Z"/>`;
+
+  let objects = '';
+  switch (shape) {
+    case 'plus':
+      objects =
+        line(x - r, y, x + r, y, 'square') +
+        line(x, y - r, x, y + r, 'square');
+      break;
+    case 'arrow': {
+      let angle = 0;
+      if (pt.direction === 'right') angle = 180;
+      else if (pt.direction === 'top') angle = 90;
+      else if (pt.direction === 'bottom') angle = -90;
+      const toPoint = (px: number, py: number): [number, number] => {
+        const radians = (angle * Math.PI) / 180;
+        return [
+          x + px * Math.cos(radians) - py * Math.sin(radians),
+          y + px * Math.sin(radians) + py * Math.cos(radians),
+        ];
+      };
+      const tip = r * 0.9;
+      const tail = -r * 0.9;
+      const headBack = r * 0.25;
+      const headWing = r * 0.48;
+      const [tailX, tailY] = toPoint(tail, 0);
+      const [tipX, tipY] = toPoint(tip, 0);
+      const [backTopX, backTopY] = toPoint(headBack, -headWing);
+      const [backBottomX, backBottomY] = toPoint(headBack, headWing);
+      const [barX1, barY1] = toPoint(tail * 0.25, -r * 0.55);
+      const [barX2, barY2] = toPoint(tail * 0.25, r * 0.55);
+      objects =
+        line(tailX, tailY, tipX, tipY, 'round') +
+        line(backTopX, backTopY, tipX, tipY, 'round') +
+        line(tipX, tipY, backBottomX, backBottomY, 'round') +
+        line(barX1, barY1, barX2, barY2, 'round');
+      break;
+    }
+    case 'tmark': {
+      let angle = 0;
+      if (pt.direction === 'right') angle = 180;
+      else if (pt.direction === 'top') angle = 90;
+      else if (pt.direction === 'bottom') angle = -90;
+      const radians = (angle * Math.PI) / 180;
+      const rotate = (px: number, py: number): [number, number] => [
+        x + px * Math.cos(radians) - py * Math.sin(radians),
+        y + px * Math.sin(radians) + py * Math.cos(radians),
+      ];
+      const [topX, topY] = rotate(0, -r);
+      const [bottomX, bottomY] = rotate(0, r);
+      const [rightX, rightY] = rotate(r * 0.95, 0);
+      objects =
+        line(topX, topY, bottomX, bottomY) +
+        line(x, y, rightX, rightY) +
+        circle(x, y, half);
+      break;
+    }
+    case 'target': {
+      const box = r * 0.62;
+      objects =
+        `<path fill-rule="evenodd" d="M ${fmt(x - box - half)} ${fmt(y - box - half)} H ${fmt(x + box + half)} V ${fmt(y + box + half)} H ${fmt(x - box - half)} Z M ${fmt(x - box + half)} ${fmt(y - box + half)} V ${fmt(y + box - half)} H ${fmt(x + box - half)} V ${fmt(y - box + half)} Z"/>` +
+        line(x - r, y, x + r, y) +
+        line(x, y - r, x, y + r) +
+        circle(x, y, half);
+      break;
+    }
+    case 'crosshair':
+    default:
+      objects =
+        ring(x, y, r * 0.58) +
+        line(x - r, y, x + r, y) +
+        line(x, y - r, x, y + r) +
+        circle(x, y, half);
+  }
+
+  return `<g fill="${fillColor}" stroke="none">${objects}</g>`;
+}
+
 export function getCrossStrokeForBg(bgHex: string): string {
   if (bgHex.toLowerCase() === 'transparent') return '#000000';
   const cleaned = bgHex.replace('#', '');

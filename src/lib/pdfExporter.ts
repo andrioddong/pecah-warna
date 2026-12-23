@@ -3,7 +3,7 @@ import { TRANSPARENT_BACKGROUND } from '../types';
 import {
   computeArtboardBounds,
   getCrossStrokeForBg,
-  renderCrossMarkSvg,
+  renderCrossMarkSvgAsObjects,
 } from './crossMarks';
 import { renderLayerPrimitivesMarkup } from './svgProcessor';
 
@@ -73,7 +73,7 @@ function buildStandaloneLayerSvgElement(
 
   const crossesMarkup = crossConfig.points
     .map((pt) =>
-      renderCrossMarkSvg(
+      renderCrossMarkSvgAsObjects(
         pt,
         crossConfig.shape,
         crossConfig.sizeCm,
