@@ -25,22 +25,11 @@
         place-items: center;
         background: #f4f7ff;
         opacity: 1;
-        transition: opacity 240ms ease;
       }
-      #boot-splash.is-leaving { opacity: 0; pointer-events: none; }
       #boot-splash img {
         display: block;
         width: min(42vw, 192px);
         height: auto;
-        animation: pecahwarna-logo-intro 620ms ease-out both;
-      }
-      @keyframes pecahwarna-logo-intro {
-        0% { opacity: .35; }
-        100% { opacity: 1; }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #boot-splash img { animation: none; }
-        #boot-splash { transition-duration: 1ms; }
       }
     </style>
   </head>

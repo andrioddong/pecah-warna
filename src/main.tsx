@@ -43,9 +43,6 @@ requestAnimationFrame(() => {
     if (!splash) return
 
     const remaining = Math.max(0, 1050 - (performance.now() - splashStartedAt))
-    window.setTimeout(() => {
-      splash.classList.add('is-leaving')
-      window.setTimeout(() => splash.remove(), 260)
-    }, remaining)
+    window.setTimeout(() => splash.remove(), remaining)
   })
 })
