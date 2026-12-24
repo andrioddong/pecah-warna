@@ -1,11 +1,12 @@
 const CACHE_PREFIX = 'pecah-warna-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const APP_ROOT = new URL('./', self.location).href;
 const PRECACHE_URLS = [
   APP_ROOT,
   new URL('manifest.webmanifest', self.location).href,
-  new URL('icons/icon-192.png', self.location).href,
-  new URL('icons/icon-512.png', self.location).href,
+  new URL('icons/icon-192-v2.png', self.location).href,
+  new URL('icons/icon-512-v2.png', self.location).href,
+  new URL('icons/icon-512-maskable-v2.png', self.location).href,
 ];
 
 self.addEventListener('install', (event) => {
