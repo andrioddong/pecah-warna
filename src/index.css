@@ -3436,6 +3436,46 @@ body {
 }
 
 @media (max-width: 767px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .panel-rail,
+  .panel-card,
+  .layer-list,
+  .layer-row {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .panel-rail {
+    padding-right: 0;
+  }
+
+  .layer-row-top {
+    grid-template-columns: 24px 24px 40px minmax(0, 1fr) auto;
+    gap: clamp(4px, 1.5vw, 8px);
+  }
+
+  .layer-name-input {
+    grid-column: 4;
+  }
+
+  .layer-row-actions {
+    grid-column: 5;
+    gap: 2px;
+  }
+
+  .layer-contour-control {
+    min-width: 0;
+  }
+
+  .layer-contour-input {
+    flex: 0 0 84px;
+  }
+
   .workflow-sidebar {
     display: none;
   }
