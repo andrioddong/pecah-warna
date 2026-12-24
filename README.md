@@ -21,6 +21,10 @@ Aplikasi web pecah warna solid (*spot color*) khusus desain **vektor SVG hasil t
    - User dapat memilih isi PDF: **Berwarna**, **Hitam-Putih (Film)**, atau **Keduanya**.
    - Format **vektor murni** (bukan raster/PNG) sehingga warna tiap objek masih bisa diubah di **CorelDRAW / Adobe Illustrator**.
 
+## Progressive Web App (PWA)
+
+Aplikasi dapat diinstal dari browser yang mendukung PWA. Setelah dibuka setidaknya sekali saat online, app shell dan aset same-origin yang sudah dimuat tersedia dari cache untuk membuka aplikasi saat offline. Fitur yang membutuhkan Supabase atau akses internet tetap memerlukan koneksi.
+
 ## Setup Supabase (untuk Mode Cloud)
 
 Tanpa `.env.local`, aplikasi otomatis berjalan dalam **Mode Demo Lokal** (menggunakan IndexedDB browser + 4 contoh SVG bawaan) agar bisa langsung diuji.
