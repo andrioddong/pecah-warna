@@ -32,13 +32,11 @@
         display: block;
         width: min(42vw, 192px);
         height: auto;
-        animation: pecahwarna-logo-intro 980ms cubic-bezier(.2, .7, .2, 1) both;
+        animation: pecahwarna-logo-intro 620ms ease-out both;
       }
       @keyframes pecahwarna-logo-intro {
-        0% { transform: scale(.9); opacity: .75; }
-        32% { transform: scale(.78); opacity: 1; }
-        70% { transform: scale(.96); }
-        100% { transform: scale(1); opacity: 1; }
+        0% { opacity: .35; }
+        100% { opacity: 1; }
       }
       @media (prefers-reduced-motion: reduce) {
         #boot-splash img { animation: none; }
