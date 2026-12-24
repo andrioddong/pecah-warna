@@ -3293,7 +3293,10 @@ body {
 }
 
 @media (max-width: 519px) {
-  .gallery-grid,
+  .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .gallery-grid.list-view {
     grid-template-columns: minmax(0, 1fr);
   }
