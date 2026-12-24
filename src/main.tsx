@@ -21,13 +21,16 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-// Keep the HTML splash visible through the first React paint, then fade it away.
+// Keep the HTML splash through the first React paint, then fade the overlay away.
 requestAnimationFrame(() => {
   requestAnimationFrame(() => {
     const splash = document.getElementById('boot-splash')
     if (!splash) return
 
     const remaining = Math.max(0, 1050 - (performance.now() - splashStartedAt))
-    window.setTimeout(() => splash.remove(), remaining)
+    window.setTimeout(() => {
+      splash.classList.add('is-leaving')
+      window.setTimeout(() => splash.remove(), 340)
+    }, remaining)
   })
 })

@@ -30,11 +30,16 @@
         place-items: center;
         background: #f4f7ff;
         opacity: 1;
+        transition: opacity 320ms cubic-bezier(.22, 1, .36, 1);
       }
+      #boot-splash.is-leaving { opacity: 0; pointer-events: none; }
       #boot-splash img {
         display: block;
         width: min(42vw, 192px);
         height: auto;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash { transition-duration: 1ms; }
       }
     </style>
   </head>
