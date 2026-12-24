@@ -13,8 +13,24 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   })
 }
 
+const splashStartedAt = performance.now()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>,
 )
+
+// Keep the HTML splash visible through the first React paint, then fade it away.
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    const splash = document.getElementById('boot-splash')
+    if (!splash) return
+
+    const remaining = Math.max(0, 1050 - (performance.now() - splashStartedAt))
+    window.setTimeout(() => {
+      splash.classList.add('is-leaving')
+      window.setTimeout(() => splash.remove(), 260)
+    }, remaining)
+  })
+})
