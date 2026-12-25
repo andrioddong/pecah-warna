@@ -155,6 +155,21 @@ create policy "Admin can upload svg files"
     and (auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN'
   );
 
+drop policy if exists "Admin can update preview files" on storage.objects;
+create policy "Admin can update preview files"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'svg-designs'
+    and name like 'previews/%'
+    and (auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN'
+  )
+  with check (
+    bucket_id = 'svg-designs'
+    and name like 'previews/%'
+    and (auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN'
+  );
+
 drop policy if exists "Admin can delete svg files" on storage.objects;
 create policy "Admin can delete svg files"
   on storage.objects for delete

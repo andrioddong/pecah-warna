@@ -10,6 +10,33 @@ update storage.buckets
 set allowed_mime_types = array['image/svg+xml', 'image/webp', 'image/png']
 where id = 'svg-designs';
 
+-- Preview backfill uses upsert, so admins need INSERT and UPDATE access only
+-- within the previews/ folder. Replace the email placeholder before applying.
+drop policy if exists "Admin can upload preview files" on storage.objects;
+create policy "Admin can upload preview files"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'svg-designs'
+    and name like 'previews/%'
+    and (auth.jwt() ->> 'email') = 'andrioddong@gmail.com'
+  );
+
+drop policy if exists "Admin can update preview files" on storage.objects;
+create policy "Admin can update preview files"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'svg-designs'
+    and name like 'previews/%'
+    and (auth.jwt() ->> 'email') = 'andrioddong@gmail.com'
+  )
+  with check (
+    bucket_id = 'svg-designs'
+    and name like 'previews/%'
+    and (auth.jwt() ->> 'email') = 'andrioddong@gmail.com'
+  );
+
 create or replace function public.fetch_design_page(
   p_offset integer default 0,
   p_limit integer default 24,
