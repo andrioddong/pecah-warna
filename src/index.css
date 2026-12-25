@@ -1747,9 +1747,9 @@ button {
 }
 
 .batch-pdf-design-row {
-  display: flex;
+  display: grid;
   min-width: 0;
-  flex-direction: column;
+  grid-template-columns: 132px minmax(0, 1fr);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
@@ -1758,9 +1758,9 @@ button {
 
 .batch-pdf-design-preview {
   display: grid;
-  height: 150px;
+  min-height: 138px;
   place-items: center;
-  padding: 12px;
+  padding: 10px;
   background:
     linear-gradient(45deg, #f1f4f9 25%, transparent 25%),
     linear-gradient(-45deg, #f1f4f9 25%, transparent 25%),
@@ -1773,7 +1773,7 @@ button {
     8px -8px,
     -8px 0;
   background-size: 16px 16px;
-  border-bottom: 1px solid var(--border-light);
+  border-right: 1px solid var(--border-light);
 }
 
 .batch-pdf-design-preview img {
@@ -1792,8 +1792,9 @@ button {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 14px;
 }
 
 .batch-pdf-design-info {
@@ -1872,13 +1873,14 @@ button {
 }
 
 .batch-pdf-design-controls {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(95px, 1fr) auto auto;
+  align-items: end;
   gap: 10px;
 }
 
 .batch-pdf-layer-editor {
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -1966,6 +1968,19 @@ button {
   .batch-pdf-design-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .batch-pdf-design-row {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+
+  .batch-pdf-design-controls {
+    grid-template-columns: minmax(110px, 1fr) auto;
+  }
+
+  .batch-pdf-edit-button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
 
 @media (max-width: 420px) {
@@ -1992,23 +2007,32 @@ button {
     width: 100%;
   }
 
-  .batch-pdf-design-controls {
-    align-items: stretch;
-    flex-direction: column;
+  .batch-pdf-design-row {
+    grid-template-columns: 88px minmax(0, 1fr);
   }
 
   .batch-pdf-width {
     width: 100%;
   }
 
+  .batch-pdf-design-details {
+    padding: 10px;
+  }
+
+  .batch-pdf-design-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .batch-pdf-edit-button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
   .batch-pdf-height {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-  }
-
-  .batch-pdf-edit-button {
-    align-self: flex-start;
   }
 }
 
