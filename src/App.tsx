@@ -136,6 +136,7 @@ export function App() {
 
   // Selected design & configuration state
   const [selectedDesign, setSelectedDesign] = useState<DesignRecord | null>(null);
+  const [loadingDesignId, setLoadingDesignId] = useState<string | null>(null);
   const [svgViewBox, setSvgViewBox] = useState({ x: 0, y: 0, width: 400, height: 400 });
   const [designWidthCm, setDesignWidthCm] = useState(20);
   const [designHeightCm, setDesignHeightCm] = useState(20);
@@ -185,15 +186,18 @@ export function App() {
     };
   }, [showToast]);
 
-  const handleSelectDesign = (design: DesignRecord) => {
+  const handleSelectDesign = async (design: DesignRecord) => {
+    setLoadingDesignId(design.id);
     try {
-      const { viewBox: sourceViewBox, layers: extracted } = separateSvgColors(design.svgContent);
-      const viewBox = getSvgArtworkBounds(design.svgContent, sourceViewBox);
+      const { fetchDesignSvg } = await import('./lib/designStore');
+      const loadedDesign = await fetchDesignSvg(design);
+      const { viewBox: sourceViewBox, layers: extracted } = separateSvgColors(loadedDesign.svgContent);
+      const viewBox = getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
 
-      setSelectedDesign(design);
+      setSelectedDesign(loadedDesign);
       setSvgViewBox(viewBox);
       setDesignWidthCm(defaultW);
       setDesignHeightCm(defaultH);
@@ -206,6 +210,8 @@ export function App() {
       scrollToTop();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal membaca SVG.', 'error');
+    } finally {
+      setLoadingDesignId(null);
     }
   };
 
@@ -355,6 +361,7 @@ export function App() {
             <GalleryView
               designs={designs}
               loading={loadingDesigns}
+              loadingDesignId={loadingDesignId}
               auth={auth}
               onSelectDesign={handleSelectDesign}
               onOpenUpload={() => setShowUploadModal(true)}

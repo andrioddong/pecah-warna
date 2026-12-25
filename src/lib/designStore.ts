@@ -156,30 +156,23 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
       throw new Error(`Gagal memuat galeri Supabase: ${error.message}`);
     }
 
-    const records = await Promise.all(
-      (data ?? []).map(async (row) => {
-        const { data: pubUrl } = supabase!.storage
-          .from(SUPABASE_BUCKET)
-          .getPublicUrl(row.storage_path);
-        const resp = await fetch(pubUrl.publicUrl);
-        if (!resp.ok) {
-          throw new Error(`Gagal mengambil file SVG: ${row.file_name}`);
-        }
-        const svgContent = sanitizeSvg(await resp.text());
-        return {
-          id: row.id as string,
-          title: row.title as string,
-          fileName: row.file_name as string,
-          storagePath: row.storage_path as string,
-          svgContent,
-          colorCount: (row.color_count as number) ?? 0,
-          aspectRatio: Number(row.aspect_ratio) || 1,
-          palette: (row.palette as string[]) ?? [],
-          createdAt: row.created_at as string,
-        } satisfies DesignRecord;
-      })
-    );
-    return records;
+    return (data ?? []).map((row) => {
+      const { data: publicUrl } = supabase!.storage
+        .from(SUPABASE_BUCKET)
+        .getPublicUrl(row.storage_path);
+      return {
+        id: row.id as string,
+        title: row.title as string,
+        fileName: row.file_name as string,
+        storagePath: row.storage_path as string,
+        previewUrl: publicUrl.publicUrl,
+        svgContent: '',
+        colorCount: (row.color_count as number) ?? 0,
+        aspectRatio: Number(row.aspect_ratio) || 1,
+        palette: (row.palette as string[]) ?? [],
+        createdAt: row.created_at as string,
+      } satisfies DesignRecord;
+    });
   }
 
   await seedLocalSamplesIfNeeded();
@@ -191,6 +184,23 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
     req.onerror = () => reject(req.error);
   });
   return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export async function fetchDesignSvg(record: DesignRecord): Promise<DesignRecord> {
+  if (record.svgContent) return record;
+  if (!record.storagePath || !supabase) {
+    throw new Error(`Isi file SVG "${record.fileName}" tidak tersedia.`);
+  }
+
+  const { data: publicUrl } = supabase.storage
+    .from(SUPABASE_BUCKET)
+    .getPublicUrl(record.storagePath);
+  const response = await fetch(publicUrl.publicUrl);
+  if (!response.ok) {
+    throw new Error(`Gagal mengambil file SVG: ${record.fileName}`);
+  }
+
+  return { ...record, svgContent: sanitizeSvg(await response.text()) };
 }
 
 export async function uploadDesignSvg(

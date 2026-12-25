@@ -19,6 +19,7 @@ import type { AuthSessionState, DesignRecord } from '../types';
 interface GalleryViewProps {
   designs: DesignRecord[];
   loading: boolean;
+  loadingDesignId: string | null;
   auth: AuthSessionState;
   onSelectDesign: (design: DesignRecord) => void;
   onOpenUpload: () => void;
@@ -32,6 +33,7 @@ type GalleryLayout = 'grid' | 'list';
 export function GalleryView({
   designs,
   loading,
+  loadingDesignId,
   auth,
   onSelectDesign,
   onOpenUpload,
@@ -272,6 +274,7 @@ export function GalleryView({
         <div className={`gallery-grid ${layout === 'list' ? 'list-view' : ''}`}>
           {filtered.map((design) => {
             const isDeleting = deletingId === design.id;
+            const isLoading = loadingDesignId === design.id;
             const fileNameTitle = design.fileName.replace(/\.svg$/i, '');
             const showFileName = fileNameTitle.toLowerCase() !== design.title.toLowerCase();
             return (
@@ -285,11 +288,12 @@ export function GalleryView({
                     type="button"
                     className="design-thumb-wrap"
                     onClick={() => onSelectDesign(design)}
+                    disabled={loadingDesignId !== null}
                     aria-label={`Pilih desain ${design.title}`}
                   >
                     {design.isSample && <span className="design-sample-tag">Contoh</span>}
                     <img
-                      src={svgStringToDataUrl(design.svgContent)}
+                      src={design.previewUrl || svgStringToDataUrl(design.svgContent)}
                       alt={`Pratinjau desain ${design.title}`}
                       loading="lazy"
                     />
@@ -344,8 +348,9 @@ export function GalleryView({
                       type="button"
                       className="btn btn-primary btn-sm btn-full"
                       onClick={() => onSelectDesign(design)}
+                      disabled={loadingDesignId !== null}
                     >
-                      Pilih desain
+                      {isLoading ? 'Memuat SVG…' : 'Pilih desain'}
                       <ArrowRight size={15} aria-hidden="true" />
                     </button>
                   </div>
