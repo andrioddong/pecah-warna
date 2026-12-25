@@ -222,6 +222,9 @@ export function App() {
       ]);
       const loadedDesign = await fetchDesignSvg(design);
       const { viewBox: sourceViewBox, layers: extracted } = svgProcessor.separateSvgColors(loadedDesign.svgContent);
+      const reviewLayers = extracted.map((layer, index) =>
+        index === 0 ? { ...layer, name: 'Blok', color: '#000000' } : layer
+      );
       const viewBox = svgProcessor.getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
@@ -233,8 +236,8 @@ export function App() {
       setDesignHeightCm(defaultH);
       setLockRatio(true);
       setCrossConfig(createDefaultCrossConfig());
-      setOriginalLayers(extracted);
-      setLayers(extracted);
+      setOriginalLayers(reviewLayers);
+      setLayers(reviewLayers);
       setHasProcessed(false);
       setStep('configure');
       scrollToTop();
