@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Download, X } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import {
   calculatePdfLayout,
   exportVectorPdf,
@@ -194,14 +194,6 @@ export function PdfExportModal({
             )}
           </div>
 
-          <div className="alert-box alert-success">
-            <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: 1 }} />
-            <div>
-              <strong>Vektor murni (bukan raster/PNG):</strong> semua bentuk, warna, tanda cross,
-              dan teks diekspor sebagai objek vektor sehingga warnanya masih bisa diubah langsung di{' '}
-              <strong>CorelDRAW / Adobe Illustrator</strong>.
-            </div>
-          </div>
         </div>
 
         <div className="modal-footer">
