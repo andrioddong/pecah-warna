@@ -74,7 +74,9 @@ export function ReviewView({
   const [contourResults, setContourResults] = useState<Record<string, LayerContourResult>>({});
   const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
+  const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
   const contourRequestRef = useRef(0);
+  const stripScrollRef = useRef<HTMLDivElement | null>(null);
 
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
@@ -202,6 +204,23 @@ export function ReviewView({
 
   const updateLayer = (id: string, patch: Partial<ColorLayer>) => {
     onChangeLayers(layers.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  };
+
+  const focusPdfLayer = (id: string) => {
+    const strip = stripScrollRef.current;
+    const target = Array.from(
+      strip?.querySelectorAll<HTMLElement>('[data-pdf-layer-id]') ?? [],
+    ).find((item) => item.dataset.pdfLayerId === id);
+    if (!strip || !target) return;
+
+    setFocusedLayerId(id);
+    const stripRect = strip.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const targetLeft = strip.scrollLeft + targetRect.left - stripRect.left;
+    strip.scrollTo({
+      left: targetLeft - (strip.clientWidth - targetRect.width) / 2,
+      behavior: 'smooth',
+    });
   };
 
   const handleLayerDrop = (event: DragEvent<HTMLDivElement>, targetId: string) => {
@@ -345,10 +364,15 @@ export function ReviewView({
             </span>
           </div>
 
-          <div className="strip-scroll">
+          <div className="strip-scroll" ref={stripScrollRef}>
             {finalLayers.map((layer, idx) => (
-              <div key={`strip-${layer.id}`} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div className="strip-item">
+              <div
+                key={`strip-${layer.id}`}
+                className="strip-column"
+                data-pdf-layer-id={layer.id}
+                aria-current={focusedLayerId === layer.id ? 'true' : undefined}
+              >
+                <div className={`strip-item ${focusedLayerId === layer.id ? 'is-focused' : ''}`}>
                   <div
                     className="strip-item-canvas"
                     style={{
@@ -419,8 +443,18 @@ export function ReviewView({
                 return (
                   <div
                     key={layer.id}
-                    className={`layer-row ${isSelected ? 'selected' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${draggedLayerId === layer.id ? 'dragging' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
+                    className={`layer-row ${isSelected ? 'selected' : ''} ${focusedLayerId === layer.id ? 'pdf-focused' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${draggedLayerId === layer.id ? 'dragging' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
                     draggable
+                    onClick={(event) => {
+                      const target = event.target;
+                      if (
+                        target instanceof Element &&
+                        target.closest('button, label, input:not(.layer-name-input), select, textarea')
+                      ) {
+                        return;
+                      }
+                      focusPdfLayer(layer.id);
+                    }}
                     onDragStart={(event) => {
                       const target = event.target;
                       if (
@@ -481,6 +515,7 @@ export function ReviewView({
                         className="layer-name-input"
                         value={layer.name}
                         aria-label={`Nama warna ${layer.name}`}
+                        onFocus={() => focusPdfLayer(layer.id)}
                         onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
                       />
                       <div className="layer-row-actions">
