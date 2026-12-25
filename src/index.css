@@ -1195,6 +1195,10 @@ button {
   flex-wrap: wrap;
 }
 
+#open-pdf-export-btn:disabled {
+  opacity: 1;
+}
+
 .segmented {
   display: inline-flex;
   background: var(--bg-subtle);
