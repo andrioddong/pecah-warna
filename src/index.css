@@ -3661,6 +3661,57 @@ body {
   }
 }
 
+@media (min-width: 901px) {
+  .app-workspace--review .main-container {
+    display: flex;
+    height: calc(100dvh - var(--header-h));
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 24px;
+  }
+
+  .app-workspace--review .main-container > section {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .app-workspace--review .review-topbar {
+    flex: 0 0 auto;
+  }
+
+  .app-workspace--review .review-workbench {
+    min-height: 0;
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .app-workspace--review .review-layer-rail {
+    position: static;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .app-workspace--review .review-detail-rail {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  flex: 0 0 var(--header-h);
+}
+
 /* Floating workflow docks */
 .app-workspace {
   grid-template-columns: minmax(0, 1fr);
