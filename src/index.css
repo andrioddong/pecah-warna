@@ -1346,11 +1346,6 @@ button {
   width: 26px;
   height: 28px;
   padding: 5px;
-  cursor: grab;
-}
-
-.layer-drag-handle:active {
-  cursor: grabbing;
 }
 
 .layer-contour-control {

@@ -74,6 +74,7 @@ export function ReviewView({
   const [contourResults, setContourResults] = useState<Record<string, LayerContourResult>>({});
   const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
+  const [focusedContourLayerId, setFocusedContourLayerId] = useState<string | null>(null);
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
   const contourRequestRef = useRef(0);
   const stripScrollRef = useRef<HTMLDivElement | null>(null);
@@ -449,6 +450,7 @@ export function ReviewView({
                   <div
                     key={layer.id}
                     className={`layer-row ${isSelected ? 'selected' : ''} ${focusedLayerId === layer.id ? 'pdf-focused' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${draggedLayerId === layer.id ? 'dragging' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
+                    draggable={focusedContourLayerId !== layer.id}
                     onClick={(event) => {
                       const target = event.target;
                       if (
@@ -462,8 +464,9 @@ export function ReviewView({
                     onDragStart={(event) => {
                       const target = event.target;
                       if (
+                        focusedContourLayerId === layer.id ||
                         !(target instanceof Element) ||
-                        !target.closest('.layer-drag-handle')
+                        target.closest('button, input, select, textarea')
                       ) {
                         event.preventDefault();
                         return;
@@ -489,9 +492,8 @@ export function ReviewView({
                       <button
                         type="button"
                         className="btn btn-ghost btn-icon layer-drag-handle"
-                        draggable
                         aria-label={`Seret untuk mengubah posisi ${layer.name}`}
-                        title="Seret ikon ini untuk mengubah posisi warna"
+                        title="Seret kartu ini atau ikon untuk mengubah posisi warna"
                       >
                         <GripVertical size={16} />
                       </button>
@@ -552,6 +554,8 @@ export function ReviewView({
                         className="input layer-contour-input"
                         value={layer.contourMm ?? 0}
                         aria-label={`Kontur warna ${layer.name} dalam milimeter`}
+                        onFocus={() => setFocusedContourLayerId(layer.id)}
+                        onBlur={() => setFocusedContourLayerId(null)}
                         onChange={(event) => {
                           const rawValue = event.target.value;
                           if (rawValue.trim() === '') return;
