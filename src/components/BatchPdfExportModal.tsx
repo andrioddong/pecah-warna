@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { mergeColorLayers } from '../lib/svgProcessor';
+import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
   calculateBatchPdfLayout,
   exportBatchMonochromePdf,
@@ -12,6 +13,7 @@ import type { ColorLayer, DesignRecord } from '../types';
 interface BatchDesignSetup extends BatchPdfDesign {
   design: DesignRecord;
   aspectRatio: number;
+  previewSrc: string;
 }
 
 interface BatchPdfExportModalProps {
@@ -65,6 +67,7 @@ export function BatchPdfExportModal({
             );
             return {
               design,
+              previewSrc: svgStringToDataUrl(design.svgContent),
               title: design.title,
               fileName: design.fileName,
               layers,
@@ -230,43 +233,54 @@ export function BatchPdfExportModal({
                 Cross otomatis: sepasang di kiri dan kanan, dengan jarak 0,5 cm di atas setiap
                 pecahan warna.
               </div>
-              <div className="batch-pdf-design-list">
+              <div className="batch-pdf-design-grid">
                 {items.map((item, index) => (
                   <div className="batch-pdf-design-row" key={item.design.id}>
-                    <div className="batch-pdf-design-info">
-                      <span className="batch-pdf-design-number">{index + 1}</span>
-                      <div>
-                        <strong>{item.title}</strong>
-                        <span>{item.layers.length} pecahan warna</span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm batch-pdf-edit-button"
-                      aria-expanded={expandedDesignIds.includes(item.design.id)}
-                      onClick={() => toggleDesignEditor(item.design.id)}
-                      disabled={exporting}
+                    <div
+                      className="batch-pdf-design-preview"
+                      role="img"
+                      aria-label={`Preview desain ${item.title}`}
                     >
-                      {expandedDesignIds.includes(item.design.id) ? 'Tutup edit' : 'Edit warna'}
-                    </button>
-                    <label className="batch-pdf-width">
-                      <span>Lebar desain</span>
-                      <span className="input-unit-wrap">
-                        <input
-                          className="input"
-                          type="number"
-                          min="1"
-                          max="120"
-                          step="0.1"
-                          value={item.designWidthCm}
-                          aria-label={`Lebar desain ${item.title} dalam sentimeter`}
-                          onChange={(event) => updateWidth(index, Number(event.target.value))}
-                        />
-                        <span className="input-unit">cm</span>
-                      </span>
-                    </label>
-                    <div className="batch-pdf-height">
-                      Tinggi otomatis <strong>{item.designHeightCm.toFixed(1)} cm</strong>
+                      <img src={item.previewSrc} alt="" />
+                    </div>
+                    <div className="batch-pdf-design-details">
+                      <div className="batch-pdf-design-info">
+                        <span className="batch-pdf-design-number">{index + 1}</span>
+                        <div>
+                          <strong>{item.title}</strong>
+                          <span>{item.layers.length} pecahan warna</span>
+                        </div>
+                      </div>
+                      <div className="batch-pdf-design-controls">
+                        <label className="batch-pdf-width">
+                          <span>Lebar desain</span>
+                          <span className="input-unit-wrap">
+                            <input
+                              className="input"
+                              type="number"
+                              min="1"
+                              max="120"
+                              step="0.1"
+                              value={item.designWidthCm}
+                              aria-label={`Lebar desain ${item.title} dalam sentimeter`}
+                              onChange={(event) => updateWidth(index, Number(event.target.value))}
+                            />
+                            <span className="input-unit">cm</span>
+                          </span>
+                        </label>
+                        <div className="batch-pdf-height">
+                          Tinggi otomatis <strong>{item.designHeightCm.toFixed(1)} cm</strong>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm batch-pdf-edit-button"
+                          aria-expanded={expandedDesignIds.includes(item.design.id)}
+                          onClick={() => toggleDesignEditor(item.design.id)}
+                          disabled={exporting}
+                        >
+                          {expandedDesignIds.includes(item.design.id) ? 'Tutup edit' : 'Edit warna'}
+                        </button>
+                      </div>
                     </div>
                     {expandedDesignIds.includes(item.design.id) && (
                       <div className="batch-pdf-layer-editor">
