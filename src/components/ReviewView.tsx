@@ -284,8 +284,12 @@ export function ReviewView({
     <section>
       <div className="review-topbar">
         <div className="review-summary-info">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onBackToConfigure}>
+          <div className="review-title-row">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm review-back-btn"
+              onClick={onBackToConfigure}
+            >
               <ArrowLeft size={14} />
               Ubah Ukuran/Cross
             </button>

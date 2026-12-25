@@ -958,6 +958,10 @@ button {
 .canvas-topbar {
   padding: 12px 18px;
   border-bottom: 1px solid var(--border-light);
+  background:
+    radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.86), transparent 30%),
+    radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.36), transparent 46%),
+    linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1048,6 +1052,10 @@ button {
   min-height: 44px;
   padding: 6px 18px;
   border-bottom: 1px solid var(--border-light);
+  background:
+    radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.86), transparent 30%),
+    radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.36), transparent 46%),
+    linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1168,39 +1176,62 @@ button {
    ========================================================================== */
 
 .review-topbar {
-  background: var(--bg-surface);
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(255, 255, 255, 0.72) 0%, transparent 42%),
+    radial-gradient(ellipse at 92% 100%, rgba(99, 153, 255, 0.16) 0%, transparent 38%),
+    linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
-  padding: 14px 18px;
+  padding: 14px 16px;
   margin-bottom: 18px;
   box-shadow: var(--shadow-xs);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 16px 24px;
+}
+
+.review-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .review-summary-info {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 7px;
+  min-width: 0;
 }
 
 .review-summary-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.review-back-btn {
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.48);
 }
 
 .review-summary-meta {
   font-size: 12.5px;
-  color: var(--ink-secondary);
+  color: #42536d;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   flex-wrap: wrap;
+  line-height: 1.5;
+}
+
+.review-summary-meta strong {
+  color: var(--ink-primary);
 }
 
 .review-controls {
@@ -1208,6 +1239,7 @@ button {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 #open-pdf-export-btn:disabled {
@@ -1216,10 +1248,10 @@ button {
 
 .segmented {
   display: inline-flex;
-  background: var(--bg-subtle);
+  background: rgba(255, 255, 255, 0.48);
   padding: 3px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-light);
+  border: 1px solid rgba(95, 126, 170, 0.2);
 }
 
 .seg-btn {
@@ -1229,12 +1261,13 @@ button {
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--ink-secondary);
+  color: #42536d;
   transition: all 0.15s var(--ease);
+  white-space: nowrap;
 }
 
 .seg-btn.active {
-  background: var(--bg-surface);
+  background: rgba(255, 255, 255, 0.96);
   color: var(--ink-primary);
   box-shadow: var(--shadow-xs);
 }
@@ -1934,6 +1967,14 @@ button {
 }
 
 @media (max-width: 900px) {
+  .review-topbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .review-controls {
+    justify-content: flex-start;
+  }
+
   .header-inner {
     padding: 0 14px;
     gap: 10px;
@@ -2005,6 +2046,19 @@ button {
 }
 
 @media (max-width: 520px) {
+  .review-topbar {
+    padding: 12px;
+  }
+
+  .review-controls {
+    align-items: stretch;
+  }
+
+  #open-pdf-export-btn {
+    justify-content: center;
+    width: 100%;
+  }
+
   .header-inner {
     padding: 0 8px;
     gap: 6px;
