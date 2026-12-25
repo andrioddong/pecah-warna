@@ -29,7 +29,7 @@ create index if not exists designs_file_name_trgm_idx
 -- Ambil metadata galeri per halaman agar katalog tidak mengunduh seluruh daftar sekaligus.
 create or replace function public.fetch_design_page(
   p_offset integer default 0,
-  p_limit integer default 24,
+  p_limit integer default 25,
   p_search text default '',
   p_filter text default 'all'
 )
@@ -60,7 +60,7 @@ as $$
       case when p_filter = 'newest' then created_at end desc,
       case when p_filter <> 'newest' then title end asc,
       id asc
-    limit least(greatest(coalesce(p_limit, 24), 1), 48)
+    limit least(greatest(coalesce(p_limit, 25), 1), 48)
     offset greatest(coalesce(p_offset, 0), 0)
   )
   select jsonb_build_object(

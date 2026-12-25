@@ -476,7 +476,7 @@ export function GalleryView({
             onClick={() => void handleLoadMore()}
             disabled={loadingMore}
           >
-            {loadingMore ? 'Memuat desain…' : `Muat ${Math.min(24, totalDesigns - designs.length)} desain lagi`}
+            {loadingMore ? 'Memuat desain…' : `Muat ${Math.min(25, totalDesigns - designs.length)} desain lagi`}
           </button>
         </div>
       )}

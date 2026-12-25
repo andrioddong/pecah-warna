@@ -19,7 +19,7 @@ const DB_NAME = 'pecah-warna-local-db';
 const DB_STORE = 'designs';
 const DEMO_ADMIN_KEY = 'pecah-warna-demo-admin';
 const DOWNLOAD_EVENTS_TABLE = 'download_events';
-export const DESIGN_PAGE_SIZE = 24;
+export const DESIGN_PAGE_SIZE = 25;
 
 export interface DesignPage {
   designs: DesignRecord[];

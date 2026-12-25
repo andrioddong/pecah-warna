@@ -2686,8 +2686,9 @@ body {
 }
 
 .design-card-body {
-  gap: 11px;
-  padding: 13px 13px 14px;
+  gap: 7px;
+  padding: 9px 11px 10px;
+  background: linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
 }
 
 .design-card-heading {
@@ -2696,15 +2697,15 @@ body {
 
 .design-title {
   overflow: hidden;
-  font-size: 14px;
-  line-height: 1.35;
+  font-size: 13px;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .design-file-meta {
   min-width: 0;
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 10px;
   gap: 6px;
 }
@@ -2726,7 +2727,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 5px;
-  min-height: 22px;
+  min-height: 18px;
 }
 
 .palette-dots {
@@ -2737,8 +2738,8 @@ body {
 }
 
 .palette-dot {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-color: rgba(25, 42, 70, 0.2);
 }
 
@@ -2752,7 +2753,7 @@ body {
   align-items: center;
   gap: 3px;
   flex: 0 0 auto;
-  padding: 3px 6px;
+  padding: 2px 5px;
   border-radius: 8px;
   background: #f2f5fa;
   color: #66748b;
@@ -2761,12 +2762,12 @@ body {
 }
 
 .design-card-footer {
-  padding-top: 1px;
+  padding-top: 0;
 }
 
 .design-card-footer .btn {
-  min-height: 44px;
-  border-radius: 11px;
+  min-height: 36px;
+  border-radius: 9px;
 }
 
 .admin-downloads-page {
@@ -3379,7 +3380,7 @@ body {
   }
 
   .design-card-body {
-    gap: 10px;
+    gap: 7px;
   }
 
   .design-title {
