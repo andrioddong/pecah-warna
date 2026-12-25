@@ -64,7 +64,6 @@ export function calculateBatchPdfLayout(
 
   const marginCm = 0.6;
   const titleHeightCm = 0.65;
-  const layerLabelHeightCm = 0.6;
   const rows = designs.map((design) => {
     const maxPositiveContourMm = Math.max(
       0,
@@ -80,7 +79,7 @@ export function calculateBatchPdfLayout(
       widthCm:
         design.layers.length * bounds.widthCm +
         Math.max(0, design.layers.length - 1) * gapCm,
-      heightCm: titleHeightCm + bounds.heightCm + layerLabelHeightCm,
+      heightCm: titleHeightCm + bounds.heightCm,
       layerCount: design.layers.length,
     };
   });
@@ -390,7 +389,6 @@ export async function exportBatchMonochromePdf(
 
   const marginCm = 0.6;
   const titleHeightCm = 0.65;
-  const layerLabelHeightCm = 0.6;
   const summary = calculateBatchPdfLayout(designs, gapCm);
   const pageWidthCm = summary.pageWidthCm;
   const pageHeightCm = summary.pageHeightCm;
@@ -447,20 +445,35 @@ export async function exportBatchMonochromePdf(
           width: design.bounds.widthCm,
           height: design.bounds.heightCm,
         });
+
+        const topY = Math.min(...design.crossConfig.points.map((point) => point.yCm));
+        const topPoints = design.crossConfig.points.filter(
+          (point) => point.yCm <= topY + 0.2,
+        );
+        const labelAnchor = topPoints.reduce(
+          (leftmost, point) => (point.xCm < leftmost.xCm ? point : leftmost),
+          topPoints[0],
+        );
+        const labelX =
+          xOffsetCm +
+          labelAnchor.xCm -
+          design.bounds.minX +
+          design.crossConfig.sizeCm / 2 +
+          design.crossConfig.strokeMm / 20 +
+          0.18;
+        const labelY =
+          artY + labelAnchor.yCm - design.bounds.minY - 0.42;
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
+        doc.setFontSize(12);
         doc.setTextColor(22, 22, 20);
         doc.text(
           `${index + 1}. ${layer.name}`,
-          xOffsetCm + design.bounds.widthCm / 2,
-          artY + design.bounds.heightCm + 0.35,
-          {
-            align: 'center',
-            maxWidth: design.bounds.widthCm,
-          },
+          labelX,
+          labelY,
+          { maxWidth: Math.max(0.1, xOffsetCm + design.bounds.widthCm - labelX - 0.1) },
         );
       }
-      rowY += titleHeightCm + design.bounds.heightCm + layerLabelHeightCm + gapCm;
+      rowY += titleHeightCm + design.bounds.heightCm + gapCm;
     }
   } finally {
     host.remove();
