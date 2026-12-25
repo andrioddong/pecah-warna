@@ -1,6 +1,6 @@
 -- =========================================================================
 -- PecahWarna Sablon — Supabase Schema & RLS Policies
--- Hanya menyimpan file SVG hasil trace (hasil pecah warna tidak disimpan).
+-- Menyimpan file SVG sumber dan log anonim ekspor PDF (hasil pecah warna tidak disimpan).
 -- Jalankan script ini di Supabase Dashboard -> SQL Editor.
 -- =========================================================================
 
@@ -88,3 +88,48 @@ create policy "Admin can delete svg files"
     bucket_id = 'svg-designs'
     and (auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN'
   );
+
+-- 4. Catatan anonim untuk setiap ekspor PDF hasil pecah warna.
+-- Tidak menyimpan email, IP, atau identitas pengunjung.
+create table if not exists public.download_events (
+  id bigint generated always as identity primary key,
+  design_id uuid references public.designs(id) on delete set null,
+  design_title text not null,
+  file_name text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists download_events_created_at_idx
+  on public.download_events (created_at desc);
+
+alter table public.download_events enable row level security;
+
+drop policy if exists "Admin can read download events" on public.download_events;
+create policy "Admin can read download events"
+  on public.download_events for select
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN');
+
+revoke all on public.download_events from anon, authenticated;
+grant select on public.download_events to authenticated;
+
+create or replace function public.record_anonymous_download(p_design_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  insert into public.download_events (design_id, design_title, file_name)
+  select id, title, file_name
+  from public.designs
+  where id = p_design_id;
+
+  if not found then
+    raise exception 'Desain unduhan tidak ditemukan.';
+  end if;
+end;
+$$;
+
+revoke all on function public.record_anonymous_download(uuid) from public;
+grant execute on function public.record_anonymous_download(uuid) to anon, authenticated;

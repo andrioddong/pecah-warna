@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Info, KeyRound, LogOut, ShieldCheck, X } from 'lucide-react';
 import type { AuthSessionState } from '../types';
+import type { DownloadEvent } from '../lib/designStore';
 
 interface AdminModalProps {
   auth: AuthSessionState;
@@ -19,6 +20,37 @@ export function AdminModal({ auth, onClose, onLogin, onLogout, onUpdatePassword 
   const [error, setError] = useState<string | null>(null);
   const [passwordUpdated, setPasswordUpdated] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [downloadEvents, setDownloadEvents] = useState<DownloadEvent[]>([]);
+  const [downloadTotal, setDownloadTotal] = useState(0);
+  const [downloadLoading, setDownloadLoading] = useState(auth.isAdmin && auth.mode === 'supabase');
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!auth.isAdmin || auth.mode !== 'supabase') return;
+
+    let active = true;
+    void import('../lib/designStore')
+      .then(({ fetchDownloadEvents }) => fetchDownloadEvents())
+      .then(({ total, events }) => {
+        if (!active) return;
+        setDownloadTotal(total);
+        setDownloadEvents(events);
+        setDownloadError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setDownloadError(
+          err instanceof Error ? err.message : 'Gagal memuat riwayat unduhan.',
+        );
+      })
+      .finally(() => {
+        if (active) setDownloadLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [auth.isAdmin, auth.mode]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -102,6 +134,41 @@ export function AdminModal({ auth, onClose, onLogin, onLogout, onUpdatePassword 
                 <div className="alert-box alert-success">Password Admin berhasil diperbarui.</div>
               )}
               {error && <div className="alert-box alert-error">{error}</div>}
+              {auth.mode === 'supabase' && (
+                <section className="admin-download-activity" aria-labelledby="download-activity-title">
+                  <div className="admin-download-heading">
+                    <h3 id="download-activity-title">Aktivitas unduhan PDF</h3>
+                    <strong>{downloadTotal} total</strong>
+                  </div>
+                  <p className="admin-download-note">
+                    Dicatat anonim saat ekspor PDF dibuat; identitas pengunjung tidak disimpan.
+                    Menampilkan maksimal 100 aktivitas terbaru.
+                  </p>
+                  {downloadLoading && <p role="status">Memuat aktivitas unduhan…</p>}
+                  {downloadError && <div className="alert-box alert-error">{downloadError}</div>}
+                  {!downloadLoading && !downloadError && downloadEvents.length === 0 && (
+                    <p>Belum ada unduhan yang tercatat.</p>
+                  )}
+                  {downloadEvents.length > 0 && (
+                    <ol className="admin-download-list">
+                      {downloadEvents.map((event) => (
+                        <li key={event.id}>
+                          <span>
+                            <strong>{event.design_title}</strong>
+                            <small>{event.file_name}</small>
+                          </span>
+                          <time dateTime={event.created_at}>
+                            {new Intl.DateTimeFormat('id-ID', {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            }).format(new Date(event.created_at))}
+                          </time>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              )}
               {auth.mode === 'supabase' && (
                 showPasswordForm ? (
                   <form

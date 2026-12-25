@@ -2792,6 +2792,77 @@ body {
   border-radius: 11px;
 }
 
+.admin-download-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-light);
+}
+
+.admin-download-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-download-heading h3,
+.admin-download-activity p {
+  margin: 0;
+}
+
+.admin-download-heading h3 {
+  font-size: 14px;
+}
+
+.admin-download-heading > strong {
+  white-space: nowrap;
+}
+
+.admin-download-note,
+.admin-download-list small,
+.admin-download-list time {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.admin-download-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-download-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.admin-download-list li > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-download-list small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-download-list time {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
 .skeleton-card {
   min-height: 270px;
 }

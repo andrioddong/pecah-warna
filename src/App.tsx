@@ -448,6 +448,16 @@ export function App() {
           onClose={() => setShowPdfModal(false)}
           onExported={(name) => {
             showToast(`PDF vektor "${name}" berhasil diunduh.`, 'success');
+            void import('./lib/designStore')
+              .then(({ recordAnonymousDownload }) => recordAnonymousDownload(selectedDesign))
+              .catch((err: unknown) => {
+                showToast(
+                  err instanceof Error
+                    ? `PDF berhasil diunduh, tetapi gagal mencatatnya: ${err.message}`
+                    : 'PDF berhasil diunduh, tetapi gagal mencatatnya.',
+                  'error',
+                );
+              });
             setStep('gallery');
           }}
         />

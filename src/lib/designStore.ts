@@ -12,6 +12,14 @@ import {
 const DB_NAME = 'pecah-warna-local-db';
 const DB_STORE = 'designs';
 const DEMO_ADMIN_KEY = 'pecah-warna-demo-admin';
+const DOWNLOAD_EVENTS_TABLE = 'download_events';
+
+export interface DownloadEvent {
+  id: number;
+  design_title: string;
+  file_name: string;
+  created_at: string;
+}
 
 function openLocalDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -201,6 +209,37 @@ export async function fetchDesignSvg(record: DesignRecord): Promise<DesignRecord
   }
 
   return { ...record, svgContent: sanitizeSvg(await response.text()) };
+}
+
+export async function recordAnonymousDownload(record: DesignRecord): Promise<void> {
+  if (!supabase || !record.storagePath) {
+    throw new Error('Pencatatan unduhan memerlukan desain yang tersimpan di Supabase.');
+  }
+
+  const { error } = await supabase.rpc('record_anonymous_download', {
+    p_design_id: record.id,
+  });
+  if (error) {
+    throw new Error(`Gagal mencatat unduhan: ${error.message}`);
+  }
+}
+
+export async function fetchDownloadEvents(): Promise<{ total: number; events: DownloadEvent[] }> {
+  if (!supabase) {
+    throw new Error('Riwayat unduhan hanya tersedia saat terhubung ke Supabase.');
+  }
+
+  const { data, error, count } = await supabase
+    .from(DOWNLOAD_EVENTS_TABLE)
+    .select('id, design_title, file_name, created_at', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (error) {
+    throw new Error(`Gagal memuat riwayat unduhan: ${error.message}`);
+  }
+
+  return { total: count ?? 0, events: (data ?? []) as DownloadEvent[] };
 }
 
 export async function uploadDesignSvg(
