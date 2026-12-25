@@ -1715,6 +1715,39 @@ button {
   background: var(--accent-soft);
 }
 
+.upload-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+
+.upload-queue-details {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 5px;
+}
+
+.upload-queue-filename {
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.upload-queue-title-label {
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.upload-queue-title-input {
+  min-height: 34px;
+  padding: 6px 9px;
+  font-size: 13px;
+}
+
 .pdf-mode-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

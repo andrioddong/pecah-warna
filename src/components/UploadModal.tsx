@@ -16,6 +16,7 @@ interface UploadModalProps {
 interface QueuedSvg {
   id: string;
   fileName: string;
+  title: string;
   svgContent: string;
   meta: ParsedSvgMeta;
   error?: string;
@@ -27,7 +28,6 @@ const getTitleFromFileName = (fileName: string) =>
 export function UploadModal({ onClose, onUpload }: UploadModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [title, setTitle] = useState('');
   const [files, setFiles] = useState<QueuedSvg[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -59,6 +59,7 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
         accepted.push({
           id: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`,
           fileName: file.name,
+          title: getTitleFromFileName(file.name),
           svgContent: sanitized,
           meta,
         });
@@ -92,15 +93,17 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
 
   const handleSave = async () => {
     if (files.length === 0) return;
+    if (files.some((file) => !file.title.trim())) {
+      setError('Nama setiap desain harus diisi sebelum disimpan.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     const failed: QueuedSvg[] = [];
 
     for (const file of files) {
       try {
-        const designTitle =
-          files.length === 1 && title.trim() ? title.trim() : getTitleFromFileName(file.fileName);
-        await onUpload(designTitle, file.fileName, file.svgContent, file.meta);
+        await onUpload(file.title.trim(), file.fileName, file.svgContent, file.meta);
       } catch (err) {
         failed.push({
           ...file,
@@ -181,24 +184,33 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
                 {files.map((file) => (
                   <div
                     key={file.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: 9,
-                      border: '1px solid var(--border-light)',
-                      borderRadius: 'var(--radius-sm)',
-                    }}
+                    className="upload-queue-item"
                   >
                     <img
                       src={svgStringToDataUrl(file.svgContent)}
                       alt=""
                       style={{ width: 42, height: 42, objectFit: 'contain', flexShrink: 0 }}
                     />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 600, overflowWrap: 'anywhere' }}>
+                    <div className="upload-queue-details">
+                      <div className="upload-queue-filename">
                         {file.fileName}
                       </div>
+                      <label className="upload-queue-title-label" htmlFor={`upload-title-${file.id}`}>
+                        Nama di galeri
+                      </label>
+                      <input
+                        id={`upload-title-${file.id}`}
+                        type="text"
+                        className="input upload-queue-title-input"
+                        value={file.title}
+                        disabled={submitting || processing}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setFiles((current) => current.map((item) =>
+                            item.id === file.id ? { ...item, title: value } : item
+                          ));
+                        }}
+                      />
                       <div className="palette-dots" style={{ marginTop: 4 }}>
                         {file.meta.colors.slice(0, 10).map((hex, index) => (
                           <span
@@ -233,21 +245,6 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
             </div>
           )}
 
-          {files.length === 1 && (
-            <div>
-              <label className="field-label" htmlFor="upload-design-title">
-                Nama / Judul Desain
-              </label>
-              <input
-                id="upload-design-title"
-                type="text"
-                className="input"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={getTitleFromFileName(files[0].fileName)}
-              />
-            </div>
-          )}
         </div>
 
         <div className="modal-footer">
