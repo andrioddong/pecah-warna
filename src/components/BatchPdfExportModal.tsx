@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, X } from 'lucide-react';
+import { mergeColorLayers } from '../lib/svgProcessor';
 import {
   calculateBatchPdfLayout,
   exportBatchMonochromePdf,
@@ -29,6 +30,8 @@ export function BatchPdfExportModal({
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expandedDesignIds, setExpandedDesignIds] = useState<string[]>([]);
+  const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
   const exportDesigns = useMemo(
     () =>
       items.map(({ design: _design, aspectRatio: _aspectRatio, ...item }) => item),
@@ -103,6 +106,55 @@ export function BatchPdfExportModal({
           : item,
       ),
     );
+  };
+
+  const updateLayerName = (designId: string, layerId: string, name: string) => {
+    setItems((current) =>
+      current.map((item) =>
+        item.design.id === designId
+          ? {
+              ...item,
+              layers: item.layers.map((layer) =>
+                layer.id === layerId ? { ...layer, name } : layer,
+              ),
+            }
+          : item,
+      ),
+    );
+  };
+
+  const toggleLayerSelection = (designId: string, layerId: string) => {
+    setSelectedLayerIds((current) => {
+      const selected = current[designId] ?? [];
+      return {
+        ...current,
+        [designId]: selected.includes(layerId)
+          ? selected.filter((id) => id !== layerId)
+          : [...selected, layerId],
+      };
+    });
+  };
+
+  const mergeSelectedLayers = (designId: string) => {
+    const selectedIds = selectedLayerIds[designId] ?? [];
+    if (selectedIds.length < 2) return;
+    setItems((current) =>
+      current.map((item) =>
+        item.design.id === designId
+          ? { ...item, layers: mergeColorLayers(item.layers, selectedIds) }
+          : item,
+      ),
+    );
+    setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
+  };
+
+  const toggleDesignEditor = (designId: string) => {
+    setExpandedDesignIds((current) =>
+      current.includes(designId)
+        ? current.filter((id) => id !== designId)
+        : [...current, designId],
+    );
+    setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
   };
 
   const handleDownload = async () => {
@@ -186,6 +238,15 @@ export function BatchPdfExportModal({
                         <span>{item.layers.length} pecahan warna</span>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm batch-pdf-edit-button"
+                      aria-expanded={expandedDesignIds.includes(item.design.id)}
+                      onClick={() => toggleDesignEditor(item.design.id)}
+                      disabled={exporting}
+                    >
+                      {expandedDesignIds.includes(item.design.id) ? 'Tutup edit' : 'Edit warna'}
+                    </button>
                     <label className="batch-pdf-width">
                       <span>Lebar desain</span>
                       <span className="input-unit-wrap">
@@ -205,6 +266,54 @@ export function BatchPdfExportModal({
                     <div className="batch-pdf-height">
                       Tinggi otomatis <strong>{item.designHeightCm.toFixed(1)} cm</strong>
                     </div>
+                    {expandedDesignIds.includes(item.design.id) && (
+                      <div className="batch-pdf-layer-editor">
+                        <div className="batch-pdf-layer-editor-heading">
+                          <strong>Edit pecahan warna</strong>
+                          {(selectedLayerIds[item.design.id] ?? []).length >= 2 && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => mergeSelectedLayers(item.design.id)}
+                              disabled={exporting}
+                            >
+                              Gabung {(selectedLayerIds[item.design.id] ?? []).length} warna
+                            </button>
+                          )}
+                        </div>
+                        {item.layers.map((layer, layerIndex) => (
+                          <div className="batch-pdf-layer-row" key={layer.id}>
+                            <label className="batch-pdf-layer-check">
+                              <input
+                                type="checkbox"
+                                checked={(selectedLayerIds[item.design.id] ?? []).includes(layer.id)}
+                                onChange={() => toggleLayerSelection(item.design.id, layer.id)}
+                                aria-label={`Pilih warna ${layer.name} untuk digabung di ${item.title}`}
+                                disabled={exporting}
+                              />
+                            </label>
+                            <span
+                              className="batch-pdf-layer-swatch"
+                              style={{ background: layer.color }}
+                              aria-hidden="true"
+                            />
+                            <input
+                              className="input batch-pdf-layer-name"
+                              value={layer.name}
+                              aria-label={`Nama pecahan warna ${layerIndex + 1} pada ${item.title}`}
+                              onChange={(event) =>
+                                updateLayerName(item.design.id, layer.id, event.target.value)
+                              }
+                              disabled={exporting}
+                            />
+                          </div>
+                        ))}
+                        <p className="batch-pdf-layer-help">
+                          Centang minimal dua warna untuk menggabungkannya. Penggabungan ini hanya
+                          berlaku pada PDF massal ini.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

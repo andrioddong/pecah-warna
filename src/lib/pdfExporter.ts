@@ -64,6 +64,7 @@ export function calculateBatchPdfLayout(
 
   const marginCm = 0.6;
   const titleHeightCm = 0.65;
+  const layerLabelHeightCm = 0.6;
   const rows = designs.map((design) => {
     const maxPositiveContourMm = Math.max(
       0,
@@ -79,7 +80,7 @@ export function calculateBatchPdfLayout(
       widthCm:
         design.layers.length * bounds.widthCm +
         Math.max(0, design.layers.length - 1) * gapCm,
-      heightCm: titleHeightCm + bounds.heightCm,
+      heightCm: titleHeightCm + bounds.heightCm + layerLabelHeightCm,
       layerCount: design.layers.length,
     };
   });
@@ -389,6 +390,7 @@ export async function exportBatchMonochromePdf(
 
   const marginCm = 0.6;
   const titleHeightCm = 0.65;
+  const layerLabelHeightCm = 0.6;
   const summary = calculateBatchPdfLayout(designs, gapCm);
   const pageWidthCm = summary.pageWidthCm;
   const pageHeightCm = summary.pageHeightCm;
@@ -445,8 +447,20 @@ export async function exportBatchMonochromePdf(
           width: design.bounds.widthCm,
           height: design.bounds.heightCm,
         });
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(22, 22, 20);
+        doc.text(
+          `${index + 1}. ${layer.name}`,
+          xOffsetCm + design.bounds.widthCm / 2,
+          artY + design.bounds.heightCm + 0.35,
+          {
+            align: 'center',
+            maxWidth: design.bounds.widthCm,
+          },
+        );
       }
-      rowY += titleHeightCm + design.bounds.heightCm + gapCm;
+      rowY += titleHeightCm + design.bounds.heightCm + layerLabelHeightCm + gapCm;
     }
   } finally {
     host.remove();

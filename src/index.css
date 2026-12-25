@@ -1734,7 +1734,7 @@ button {
 
 .batch-pdf-design-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px auto;
+  grid-template-columns: minmax(0, 1fr) auto 140px auto;
   align-items: center;
   gap: 12px;
   padding: 11px 12px;
@@ -1812,6 +1812,63 @@ button {
   font-size: 12px;
 }
 
+.batch-pdf-edit-button {
+  white-space: nowrap;
+}
+
+.batch-pdf-layer-editor {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px;
+  border-top: 1px solid var(--border-light);
+}
+
+.batch-pdf-layer-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.batch-pdf-layer-editor-heading > strong {
+  color: var(--ink-primary);
+  font-size: 12px;
+}
+
+.batch-pdf-layer-row {
+  display: grid;
+  grid-template-columns: 24px 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.batch-pdf-layer-check {
+  display: grid;
+  place-items: center;
+}
+
+.batch-pdf-layer-swatch {
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(30, 41, 59, 0.15);
+  border-radius: 5px;
+}
+
+.batch-pdf-layer-name {
+  min-width: 0;
+  padding-block: 6px;
+}
+
+.batch-pdf-layer-help {
+  margin: 2px 0 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .batch-pdf-summary {
   display: flex;
   flex-direction: column;
@@ -1836,16 +1893,27 @@ button {
   }
 
   .batch-pdf-design-row {
-    grid-template-columns: minmax(0, 1fr) 138px;
+    grid-template-columns: minmax(0, 1fr) auto 138px;
   }
 
   .batch-pdf-design-info {
     grid-column: 1 / -1;
   }
 
-  .batch-pdf-height {
+  .batch-pdf-edit-button {
     grid-column: 1;
     grid-row: 2;
+    justify-self: start;
+  }
+
+  .batch-pdf-width {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .batch-pdf-height {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 }
 
@@ -1878,12 +1946,15 @@ button {
   }
 
   .batch-pdf-design-info,
-  .batch-pdf-height {
+  .batch-pdf-height,
+  .batch-pdf-edit-button,
+  .batch-pdf-width {
     grid-column: 1;
+    grid-row: auto;
   }
 
-  .batch-pdf-height {
-    grid-row: auto;
+  .batch-pdf-layer-editor {
+    grid-column: 1;
   }
 }
 
