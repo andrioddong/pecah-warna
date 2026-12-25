@@ -43,6 +43,11 @@ const AdminDownloadsView = lazy(() =>
 const PdfExportModal = lazy(() =>
   import('./components/PdfExportModal').then((module) => ({ default: module.PdfExportModal })),
 );
+const BatchPdfExportModal = lazy(() =>
+  import('./components/BatchPdfExportModal').then((module) => ({
+    default: module.BatchPdfExportModal,
+  })),
+);
 const UploadModal = lazy(() =>
   import('./components/UploadModal').then((module) => ({ default: module.UploadModal })),
 );
@@ -153,6 +158,7 @@ export function App() {
   const [showDownloadHistory, setShowDownloadHistory] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
+  const [batchPdfDesigns, setBatchPdfDesigns] = useState<DesignRecord[] | null>(null);
 
   // Selected design & configuration state
   const [selectedDesign, setSelectedDesign] = useState<DesignRecord | null>(null);
@@ -474,6 +480,7 @@ export function App() {
               onTotalChange={setFilteredDesignCount}
               onLoadingChange={setLoadingDesigns}
               onSelectDesign={handleSelectDesign}
+              onOpenBatchPdf={setBatchPdfDesigns}
               onPrefetchDesign={prefetchDesignTools}
               onOpenUpload={() => setShowUploadModal(true)}
               onDeleteDesign={handleDelete}
@@ -617,6 +624,38 @@ export function App() {
                   );
                 });
               handleSelectStep('gallery');
+            }}
+          />
+        </Suspense>
+      )}
+
+      {batchPdfDesigns && (
+        <Suspense fallback={
+          <div className="modal-backdrop">
+            <div className="workflow-loading workflow-loading--modal" role="status">
+              <span className="workflow-loading-spinner" aria-hidden="true" />
+              <span>Menyiapkan PDF massal…</span>
+            </div>
+          </div>
+        }>
+          <BatchPdfExportModal
+            designs={batchPdfDesigns}
+            onClose={() => setBatchPdfDesigns(null)}
+            onExported={(fileName, exportedDesigns) => {
+              showToast(`PDF hitam-putih massal "${fileName}" berhasil diunduh.`, 'success');
+              void import('./lib/designStore')
+                .then(({ recordAnonymousDownload }) =>
+                  Promise.all(exportedDesigns.map((design) => recordAnonymousDownload(design))),
+                )
+                .catch((err: unknown) => {
+                  showToast(
+                    err instanceof Error
+                      ? `PDF berhasil diunduh, tetapi gagal mencatat unduhannya: ${err.message}`
+                      : 'PDF berhasil diunduh, tetapi gagal mencatat unduhannya.',
+                    'error',
+                  );
+                });
+              setBatchPdfDesigns(null);
             }}
           />
         </Suspense>

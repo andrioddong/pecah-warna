@@ -1705,6 +1705,188 @@ button {
   max-width: 640px;
 }
 
+.batch-pdf-modal {
+  max-width: 760px !important;
+}
+
+.batch-pdf-description {
+  margin: 6px 0 0;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.batch-pdf-cross-note {
+  padding: 11px 13px;
+  border: 1px solid #cbdaf0;
+  border-radius: var(--radius-xs);
+  background: #edf4ff;
+  color: #344966;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.batch-pdf-design-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.batch-pdf-design-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+}
+
+.batch-pdf-design-info {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.batch-pdf-design-number {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e5efff;
+  color: #155eef;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.batch-pdf-design-info > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.batch-pdf-design-info strong {
+  overflow: hidden;
+  color: var(--ink-primary);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-pdf-design-info > div > span,
+.batch-pdf-width > span:first-child,
+.batch-pdf-height {
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+}
+
+.batch-pdf-width {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.batch-pdf-width .input-unit-wrap {
+  min-width: 0;
+}
+
+.batch-pdf-width input {
+  min-width: 0;
+  padding-block: 6px;
+}
+
+.batch-pdf-height {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.batch-pdf-height strong {
+  color: var(--ink-primary);
+  font-size: 12px;
+}
+
+.batch-pdf-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: #f4f7fc;
+  color: var(--ink-secondary);
+  font-size: 12px;
+}
+
+.batch-pdf-summary strong {
+  color: var(--ink-primary);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .batch-pdf-modal .modal-header,
+  .batch-pdf-modal .modal-body,
+  .batch-pdf-modal .modal-footer {
+    padding-inline: 14px;
+  }
+
+  .batch-pdf-design-row {
+    grid-template-columns: minmax(0, 1fr) 138px;
+  }
+
+  .batch-pdf-design-info {
+    grid-column: 1 / -1;
+  }
+
+  .batch-pdf-height {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 420px) {
+  .gallery-toolbar-side.is-batch-selecting {
+    gap: 8px;
+  }
+
+  .gallery-toolbar-side.is-batch-selecting .gallery-result-count {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .gallery-toolbar-side.is-batch-selecting .btn {
+    flex: 1 1 auto;
+  }
+
+  .batch-pdf-modal .modal-footer {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .batch-pdf-modal .modal-footer .btn {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .batch-pdf-design-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .batch-pdf-design-info,
+  .batch-pdf-height {
+    grid-column: 1;
+  }
+
+  .batch-pdf-height {
+    grid-row: auto;
+  }
+}
+
 .modal-header {
   padding: 18px 22px;
   border-bottom: 1px solid var(--border-light);
@@ -2684,6 +2866,10 @@ body {
   gap: 12px;
 }
 
+.gallery-toolbar-side.is-batch-selecting {
+  flex-wrap: wrap;
+}
+
 .gallery-result-count {
   color: #66748b;
   font-size: 12px;
@@ -2764,6 +2950,54 @@ body {
 
 .design-thumb-wrap img {
   filter: drop-shadow(0 3px 6px rgba(25, 45, 80, 0.1));
+}
+
+.design-card.is-batch-selected {
+  border-color: #155eef;
+  box-shadow: 0 0 0 2px rgba(21, 94, 239, 0.14);
+}
+
+.design-batch-select {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  left: 10px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #d7e1f0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 2px 8px rgba(31, 59, 107, 0.1);
+  cursor: pointer;
+}
+
+.design-batch-select input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.design-batch-select span {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1.5px solid #8b9bb2;
+  border-radius: 5px;
+  color: #fff;
+}
+
+.design-batch-select input:checked + span {
+  border-color: #155eef;
+  background: #155eef;
+}
+
+.design-batch-select input:focus-visible + span {
+  outline: 3px solid rgba(21, 94, 239, 0.25);
+  outline-offset: 2px;
 }
 
 .design-card-delete {

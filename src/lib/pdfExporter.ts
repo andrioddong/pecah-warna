@@ -2,6 +2,7 @@ import type { ColorLayer, CrossConfig, PdfExportOptions } from '../types';
 import { TRANSPARENT_BACKGROUND } from '../types';
 import {
   computeArtboardBounds,
+  createDefaultCrossConfig,
   getCrossStrokeForBg,
   renderCrossMarkSvgAsObjects,
 } from './crossMarks';
@@ -16,6 +17,80 @@ export interface PdfLayoutSummary {
   rows: number;
   gapCm: number;
   labelHeightCm: number;
+}
+
+export interface BatchPdfDesign {
+  title: string;
+  fileName: string;
+  layers: ColorLayer[];
+  viewBox: { x: number; y: number; width: number; height: number };
+  designWidthCm: number;
+  designHeightCm: number;
+}
+
+export interface BatchPdfLayoutSummary {
+  pageWidthCm: number;
+  pageHeightCm: number;
+  totalLayers: number;
+}
+
+function createBatchCrossConfig(designWidthCm: number): CrossConfig {
+  const crossConfig = createDefaultCrossConfig();
+  const halfMark = crossConfig.sizeCm / 2 + crossConfig.strokeMm / 20;
+  crossConfig.points = [
+    {
+      id: 'batch-cross-left',
+      xCm: 0,
+      yCm: -0.5 - halfMark,
+      direction: 'top',
+    },
+    {
+      id: 'batch-cross-right',
+      xCm: designWidthCm,
+      yCm: -0.5 - halfMark,
+      direction: 'top',
+    },
+  ];
+  return crossConfig;
+}
+
+export function calculateBatchPdfLayout(
+  designs: BatchPdfDesign[],
+  gapCm = 1,
+): BatchPdfLayoutSummary {
+  if (designs.length === 0) {
+    return { pageWidthCm: 0, pageHeightCm: 0, totalLayers: 0 };
+  }
+
+  const marginCm = 0.6;
+  const titleHeightCm = 0.65;
+  const rows = designs.map((design) => {
+    const maxPositiveContourMm = Math.max(
+      0,
+      ...design.layers.map((layer) => layer.contourMm ?? 0),
+    );
+    const bounds = computeArtboardBounds(
+      design.designWidthCm,
+      design.designHeightCm,
+      createBatchCrossConfig(design.designWidthCm),
+      0.25 + maxPositiveContourMm / 10,
+    );
+    return {
+      widthCm:
+        design.layers.length * bounds.widthCm +
+        Math.max(0, design.layers.length - 1) * gapCm,
+      heightCm: titleHeightCm + bounds.heightCm,
+      layerCount: design.layers.length,
+    };
+  });
+  return {
+    pageWidthCm: marginCm * 2 + Math.max(...rows.map((row) => row.widthCm)),
+    pageHeightCm:
+      marginCm * 2 +
+      rows.reduce((sum, row) => sum + row.heightCm, 0) +
+      Math.max(0, rows.length - 1) * gapCm,
+    totalLayers: rows.reduce((sum, row) => sum + row.layerCount, 0),
+  };
 }
 
 export function calculatePdfLayout(
@@ -264,6 +339,126 @@ export async function exportVectorPdf(
 
   const blob = doc.output('blob');
   return { blob, summary, fileName };
+}
+
+export async function exportBatchMonochromePdf(
+  designs: BatchPdfDesign[],
+  gapCm = 1,
+): Promise<{ blob: Blob; fileName: string; pageWidthCm: number; pageHeightCm: number }> {
+  if (designs.length < 2) {
+    throw new Error('Pilih minimal dua desain untuk ekspor PDF massal.');
+  }
+  if (designs.some((design) => design.layers.length === 0)) {
+    throw new Error('Setiap desain harus memiliki minimal satu layer warna.');
+  }
+
+  const prepared = await Promise.all(
+    designs.map(async (design) => {
+      const crossConfig = createBatchCrossConfig(design.designWidthCm);
+      const maxPositiveContourMm = Math.max(
+        0,
+        ...design.layers.map((layer) => layer.contourMm ?? 0),
+      );
+      const contourPadCm = maxPositiveContourMm / 10;
+      const bounds = computeArtboardBounds(
+        design.designWidthCm,
+        design.designHeightCm,
+        crossConfig,
+        0.25 + contourPadCm,
+      );
+      const layers = await Promise.all(
+        design.layers.map(async (layer) => {
+          const contourMm = layer.contourMm ?? 0;
+          return contourMm === 0
+            ? layer
+            : {
+                ...layer,
+                primitives: await buildLayerContourPrimitives(
+                  layer,
+                  design.viewBox,
+                  design.designWidthCm,
+                  design.designHeightCm,
+                  contourMm,
+                ),
+              };
+        }),
+      );
+      return { ...design, crossConfig, contourPadCm, bounds, layers };
+    }),
+  );
+
+  const marginCm = 0.6;
+  const titleHeightCm = 0.65;
+  const summary = calculateBatchPdfLayout(designs, gapCm);
+  const pageWidthCm = summary.pageWidthCm;
+  const pageHeightCm = summary.pageHeightCm;
+
+  if (pageWidthCm > 500 || pageHeightCm > 500) {
+    throw new Error(
+      `Ukuran PDF satu halaman terlalu besar (${pageWidthCm.toFixed(1)} × ${pageHeightCm.toFixed(1)} cm). Kurangi jumlah desain atau ukuran cetaknya.`,
+    );
+  }
+
+  const { jsPDF } = await import('jspdf');
+  await import('svg2pdf.js');
+  const doc = new jsPDF({
+    orientation: pageWidthCm >= pageHeightCm ? 'landscape' : 'portrait',
+    unit: 'cm',
+    format: [pageWidthCm, pageHeightCm],
+    compress: true,
+  });
+  const host = document.createElement('div');
+  host.style.position = 'fixed';
+  host.style.left = '-99999px';
+  host.style.top = '-99999px';
+  host.style.pointerEvents = 'none';
+  document.body.appendChild(host);
+
+  try {
+    let rowY = marginCm;
+    for (const design of prepared) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.setTextColor(22, 22, 20);
+      doc.text(design.title, marginCm, rowY + 0.4);
+
+      const artY = rowY + titleHeightCm;
+      for (let index = 0; index < design.layers.length; index += 1) {
+        const layer = design.layers[index];
+        const xOffsetCm =
+          marginCm + index * (design.bounds.widthCm + gapCm);
+        const svgEl = buildStandaloneLayerSvgElement(
+          layer,
+          design.viewBox,
+          design.designWidthCm,
+          design.designHeightCm,
+          design.crossConfig,
+          'bw',
+          '#000000',
+          design.contourPadCm,
+        );
+        host.innerHTML = '';
+        host.appendChild(svgEl);
+        await doc.svg(svgEl, {
+          x: xOffsetCm,
+          y: artY,
+          width: design.bounds.widthCm,
+          height: design.bounds.heightCm,
+        });
+      }
+      rowY += titleHeightCm + design.bounds.heightCm + gapCm;
+    }
+  } finally {
+    host.remove();
+  }
+
+  const fileName = `pecah-warna-${prepared.length}-desain-hitam-putih.pdf`;
+  return {
+    blob: doc.output('blob'),
+    fileName,
+    pageWidthCm: Number(pageWidthCm.toFixed(1)),
+    pageHeightCm: Number(pageHeightCm.toFixed(1)),
+  };
 }
 
 export function triggerBlobDownload(blob: Blob, fileName: string): void {
