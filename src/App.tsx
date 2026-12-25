@@ -47,6 +47,12 @@ const UploadModal = lazy(() =>
   import('./components/UploadModal').then((module) => ({ default: module.UploadModal })),
 );
 
+const APP_HISTORY_KEY = 'pecahWarnaStep';
+
+function isAppStep(value: unknown): value is AppStep {
+  return value === 'gallery' || value === 'configure' || value === 'review';
+}
+
 function scrollToTop(behavior?: ScrollBehavior) {
   const scrollBehavior =
     behavior ??
@@ -175,8 +181,33 @@ export function App() {
     }, 3200);
   }, []);
 
+  useEffect(() => {
+    const currentState =
+      window.history.state && typeof window.history.state === 'object'
+        ? window.history.state
+        : {};
+    window.history.replaceState({ ...currentState, [APP_HISTORY_KEY]: 'gallery' }, '');
+
+    const handlePopState = (event: PopStateEvent) => {
+      const nextStep = isAppStep(event.state?.[APP_HISTORY_KEY])
+        ? event.state[APP_HISTORY_KEY]
+        : 'gallery';
+      setShowDownloadHistory(false);
+      setStep(nextStep);
+      scrollToTop('instant');
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const handleSelectStep = (nextStep: AppStep) => {
+    if (nextStep === step) return;
     setShowDownloadHistory(false);
+    window.history.pushState(
+      { ...window.history.state, [APP_HISTORY_KEY]: nextStep },
+      '',
+    );
     setStep(nextStep);
   };
 
@@ -256,7 +287,7 @@ export function App() {
       setOriginalLayers(reviewLayers);
       setLayers(reviewLayers);
       setHasProcessed(false);
-      setStep('configure');
+      handleSelectStep('configure');
       scrollToTop('instant');
       setIsStageLeaving(false);
     } catch (err) {
@@ -290,7 +321,7 @@ export function App() {
       return;
     }
     setHasProcessed(true);
-    setStep('review');
+    handleSelectStep('review');
     scrollToTop();
     showToast(`Berhasil memecah ${layers.length} warna solid.`, 'success');
   };
@@ -355,7 +386,7 @@ export function App() {
       if (selectedDesign?.id === record.id) {
         setSelectedDesign(null);
         setHasProcessed(false);
-        setStep('gallery');
+        handleSelectStep('gallery');
       }
       showToast(`"${record.title}" dihapus dari galeri.`);
     } catch (err) {
@@ -470,7 +501,7 @@ export function App() {
               onToggleLockRatio={() => setLockRatio((v) => !v)}
               onChangeCrossConfig={setCrossConfig}
               onChangeShirtBg={setShirtBgColor}
-              onBackToGallery={() => setStep('gallery')}
+              onBackToGallery={() => handleSelectStep('gallery')}
               onProcess={handleProcess}
               />
             </Suspense>
@@ -494,7 +525,7 @@ export function App() {
               onChangeLayers={setLayers}
               onMergeSelected={handleMergeSelected}
               onResetLayers={handleResetLayers}
-              onBackToConfigure={() => setStep('configure')}
+              onBackToConfigure={() => handleSelectStep('configure')}
               onOpenPdfModal={() => setShowPdfModal(true)}
               onPrefetchPdfModal={prefetchPdfExport}
               />
@@ -585,7 +616,7 @@ export function App() {
                     'error',
                   );
                 });
-              setStep('gallery');
+              handleSelectStep('gallery');
             }}
           />
         </Suspense>

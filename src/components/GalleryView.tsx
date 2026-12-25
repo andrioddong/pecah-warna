@@ -400,9 +400,8 @@ export function GalleryView({
                         <span className="svg-loading-sheet svg-loading-sheet--back" />
                         <span className="svg-loading-sheet svg-loading-sheet--middle" />
                         <span className="svg-loading-sheet svg-loading-sheet--front" />
-                        <span className="svg-loading-scan" />
                       </span>
-                      <span>Memuat SVG…</span>
+                      <span className="sr-only">Memuat SVG…</span>
                     </div>
                   )}
                   {auth.isAdmin && (
