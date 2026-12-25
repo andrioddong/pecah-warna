@@ -2119,7 +2119,11 @@ body {
 }
 
 .step-tab.active .step-num {
-  background: var(--accent);
+  background: #dc2626;
+}
+
+.step-tab.completed .step-num {
+  background: #1d4ed8;
 }
 
 .header-actions {
