@@ -57,13 +57,14 @@ function createBatchCrossConfig(designWidthCm: number): CrossConfig {
 export function calculateBatchPdfLayout(
   designs: BatchPdfDesign[],
   gapCm = 1,
+  includeFileNames = true,
 ): BatchPdfLayoutSummary {
   if (designs.length === 0) {
     return { pageWidthCm: 0, pageHeightCm: 0, totalLayers: 0 };
   }
 
   const marginCm = 0.6;
-  const titleHeightCm = 0.65;
+  const titleHeightCm = includeFileNames ? 0.65 : 0;
   const rows = designs.map((design) => {
     const maxPositiveContourMm = Math.max(
       0,
@@ -344,6 +345,7 @@ export async function exportVectorPdf(
 export async function exportBatchMonochromePdf(
   designs: BatchPdfDesign[],
   gapCm = 1,
+  includeFileNames = true,
 ): Promise<{ blob: Blob; fileName: string; pageWidthCm: number; pageHeightCm: number }> {
   if (designs.length < 2) {
     throw new Error('Pilih minimal dua desain untuk ekspor PDF massal.');
@@ -388,8 +390,8 @@ export async function exportBatchMonochromePdf(
   );
 
   const marginCm = 0.6;
-  const titleHeightCm = 0.65;
-  const summary = calculateBatchPdfLayout(designs, gapCm);
+  const titleHeightCm = includeFileNames ? 0.65 : 0;
+  const summary = calculateBatchPdfLayout(designs, gapCm, includeFileNames);
   const pageWidthCm = summary.pageWidthCm;
   const pageHeightCm = summary.pageHeightCm;
 
@@ -417,10 +419,12 @@ export async function exportBatchMonochromePdf(
   try {
     let rowY = marginCm;
     for (const design of prepared) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
-      doc.setTextColor(22, 22, 20);
-      doc.text(design.title, marginCm, rowY + 0.4);
+      if (includeFileNames) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(22, 22, 20);
+        doc.text(design.fileName, marginCm, rowY + 0.4);
+      }
 
       const artY = rowY + titleHeightCm;
       for (let index = 0; index < design.layers.length; index += 1) {

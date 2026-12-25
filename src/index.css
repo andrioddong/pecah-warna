@@ -1885,6 +1885,15 @@ button {
   font-size: 13px;
 }
 
+.batch-pdf-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
 @media (max-width: 640px) {
   .batch-pdf-modal .modal-header,
   .batch-pdf-modal .modal-body,

@@ -27,6 +27,7 @@ export function BatchPdfExportModal({
 }: BatchPdfExportModalProps) {
   const [items, setItems] = useState<BatchDesignSetup[]>([]);
   const [gapCm, setGapCm] = useState(1);
+  const [includeFileNames, setIncludeFileNames] = useState(true);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,8 +39,8 @@ export function BatchPdfExportModal({
     [items],
   );
   const layoutSummary = useMemo(
-    () => calculateBatchPdfLayout(exportDesigns, gapCm),
-    [exportDesigns, gapCm],
+    () => calculateBatchPdfLayout(exportDesigns, gapCm, includeFileNames),
+    [exportDesigns, gapCm, includeFileNames],
   );
 
   useEffect(() => {
@@ -164,6 +165,7 @@ export function BatchPdfExportModal({
       const result = await exportBatchMonochromePdf(
         exportDesigns,
         gapCm,
+        includeFileNames,
       );
       triggerBlobDownload(result.blob, result.fileName);
       onExported(result.fileName, items.map((item) => item.design));
@@ -327,6 +329,15 @@ export function BatchPdfExportModal({
                   {layoutSummary.pageHeightCm.toFixed(1)} cm
                 </span>
               </div>
+
+              <label className="batch-pdf-option">
+                <input
+                  type="checkbox"
+                  checked={includeFileNames}
+                  onChange={(event) => setIncludeFileNames(event.target.checked)}
+                />
+                <span>Sertakan nama file di atas setiap baris gambar</span>
+              </label>
 
               <div>
                 <div className="slider-head">
