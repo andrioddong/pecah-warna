@@ -26,6 +26,18 @@ export interface DesignPage {
   total: number;
 }
 
+export interface PreviewBackfillProgress {
+  completed: number;
+  total: number;
+  failed: number;
+}
+
+export interface PreviewBackfillResult {
+  generated: number;
+  failed: string[];
+  skipped: number;
+}
+
 export interface DownloadEvent {
   id: number;
   design_title: string;
@@ -171,7 +183,7 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
     const client = supabase;
     const { data, error } = await client
       .from(SUPABASE_TABLE)
-      .select('id, title, file_name, storage_path, color_count, aspect_ratio, palette, created_at')
+      .select('id, title, file_name, storage_path, preview_path, color_count, aspect_ratio, palette, created_at')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -182,9 +194,10 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
       const { data: originalUrl } = client.storage
         .from(SUPABASE_BUCKET)
         .getPublicUrl(row.storage_path);
-      const { data: previewUrl } = client.storage
-        .from(SUPABASE_BUCKET)
-        .getPublicUrl(getPreviewStoragePath(row.storage_path));
+      const previewPath = row.preview_path as string | null;
+      const { data: previewUrl } = previewPath
+        ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath)
+        : { data: { publicUrl: originalUrl.publicUrl } };
       return {
         id: row.id as string,
         title: row.title as string,
@@ -232,6 +245,11 @@ export async function fetchDesignPage(
           'Fungsi katalog belum disiapkan di Supabase. Jalankan supabase/catalog_performance.sql, lalu muat ulang halaman.',
         );
       }
+      if (error.message.includes('preview_path')) {
+        throw new Error(
+          'Kolom pratinjau belum disiapkan di Supabase. Jalankan supabase/catalog_performance.sql, lalu muat ulang halaman.',
+        );
+      }
       throw new Error(`Gagal memuat halaman galeri: ${error.message}`);
     }
 
@@ -252,6 +270,7 @@ export async function fetchDesignPage(
       title: string;
       file_name: string;
       storage_path: string;
+      preview_path: string | null;
       color_count: number;
       aspect_ratio: number;
       palette: string[];
@@ -263,16 +282,16 @@ export async function fetchDesignPage(
         const { data: originalUrl } = client.storage
           .from(SUPABASE_BUCKET)
           .getPublicUrl(row.storage_path);
-        const { data: previewUrl } = client.storage
-          .from(SUPABASE_BUCKET)
-          .getPublicUrl(getPreviewStoragePath(row.storage_path));
+        const { data: previewUrl } = row.preview_path
+          ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(row.preview_path)
+          : { data: { publicUrl: originalUrl.publicUrl } };
         return {
           id: row.id,
           title: row.title,
           fileName: row.file_name,
           storagePath: row.storage_path,
           previewUrl: previewUrl.publicUrl,
-          previewFallbackUrl: originalUrl.publicUrl,
+          previewFallbackUrl: row.preview_path ? originalUrl.publicUrl : undefined,
           svgContent: '',
           colorCount: row.color_count ?? 0,
           aspectRatio: Number(row.aspect_ratio) || 1,
@@ -328,6 +347,106 @@ export async function fetchDesignSvg(record: DesignRecord): Promise<DesignRecord
   return { ...record, svgContent: sanitizeSvg(await response.text()) };
 }
 
+export async function backfillDesignPreviews(
+  onProgress: (progress: PreviewBackfillProgress) => void,
+): Promise<PreviewBackfillResult> {
+  if (!supabase) {
+    throw new Error('Pembuatan pratinjau massal memerlukan koneksi Supabase.');
+  }
+
+  const client = supabase;
+  const batchSize = 100;
+  const missing: Array<{
+    id: string;
+    title: string;
+    file_name: string;
+    storage_path: string;
+    aspect_ratio: number;
+  }> = [];
+
+  for (let offset = 0; ; offset += batchSize) {
+    const { data, error } = await client
+      .from(SUPABASE_TABLE)
+      .select('id, title, file_name, storage_path, aspect_ratio')
+      .is('preview_path', null)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(offset, offset + batchSize - 1);
+
+    if (error) {
+      if (error.message.includes('preview_path')) {
+        throw new Error(
+          'Kolom pratinjau belum disiapkan di Supabase. Jalankan supabase/catalog_performance.sql, lalu muat ulang halaman.',
+        );
+      }
+      throw new Error(`Gagal mencari desain tanpa pratinjau: ${error.message}`);
+    }
+
+    const rows = data ?? [];
+    missing.push(...rows.map((row) => ({
+      id: row.id as string,
+      title: row.title as string,
+      file_name: row.file_name as string,
+      storage_path: row.storage_path as string,
+      aspect_ratio: Number(row.aspect_ratio) || 1,
+    })));
+    if (rows.length < batchSize) break;
+  }
+
+  const failed: string[] = [];
+  let generated = 0;
+  let completed = 0;
+  onProgress({ completed, total: missing.length, failed: failed.length });
+
+  for (const design of missing) {
+    const previewPath = getPreviewStoragePath(design.storage_path);
+    try {
+      const sourceUrl = client.storage.from(SUPABASE_BUCKET).getPublicUrl(design.storage_path).data.publicUrl;
+      const response = await fetch(sourceUrl);
+      if (!response.ok) {
+        throw new Error(`Gagal mengunduh SVG sumber (HTTP ${response.status}).`);
+      }
+
+      const sanitizedSvg = sanitizeSvg(await response.text());
+      const previewBlob = await createSvgPreview(sanitizedSvg, design.aspect_ratio);
+      const { error: uploadError } = await client.storage
+        .from(SUPABASE_BUCKET)
+        .upload(previewPath, previewBlob, {
+          contentType: previewBlob.type,
+          upsert: true,
+        });
+      if (uploadError) {
+        throw new Error(`Upload pratinjau gagal: ${uploadError.message}`);
+      }
+
+      const { data: updatedDesign, error: updateError } = await client
+        .from(SUPABASE_TABLE)
+        .update({ preview_path: previewPath })
+        .eq('id', design.id)
+        .is('preview_path', null)
+        .select('id')
+        .maybeSingle();
+
+      if (updateError) {
+        throw new Error(`Gagal memperbarui metadata: ${updateError.message}`);
+      }
+
+      if (updatedDesign) generated += 1;
+    } catch (err) {
+      failed.push(`${design.file_name}: ${err instanceof Error ? err.message : 'Kesalahan tidak diketahui.'}`);
+    }
+
+    completed += 1;
+    onProgress({ completed, total: missing.length, failed: failed.length });
+  }
+
+  return {
+    generated,
+    failed,
+    skipped: missing.length - generated - failed.length,
+  };
+}
+
 export async function recordAnonymousDownload(record: DesignRecord): Promise<void> {
   if (!supabase || !record.storagePath) {
     throw new Error('Pencatatan unduhan memerlukan desain yang tersimpan di Supabase.');
@@ -362,12 +481,12 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
       .map((row) => row.design_id)
       .filter((id): id is string => typeof id === 'string'),
   )];
-  const storagePathByDesignId = new Map<string, string>();
+  const previewUrlByDesignId = new Map<string, string>();
 
   if (designIds.length > 0) {
     const { data: designs, error: designsError } = await client
       .from(SUPABASE_TABLE)
-      .select('id, storage_path')
+      .select('id, storage_path, preview_path')
       .in('id', designIds);
 
     if (designsError) {
@@ -375,25 +494,31 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
     }
 
     for (const design of designs ?? []) {
-      if (typeof design.id === 'string' && typeof design.storage_path === 'string') {
-        storagePathByDesignId.set(design.id, design.storage_path);
+      if (
+        typeof design.id === 'string' &&
+        typeof design.storage_path === 'string'
+      ) {
+        const previewPath = typeof design.preview_path === 'string'
+          ? design.preview_path
+          : design.storage_path;
+        previewUrlByDesignId.set(
+          design.id,
+          client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
+        );
       }
     }
   }
 
   const events = (data ?? []).map((row) => {
-    const storagePath = typeof row.design_id === 'string'
-      ? storagePathByDesignId.get(row.design_id)
+    const previewUrl = typeof row.design_id === 'string'
+      ? previewUrlByDesignId.get(row.design_id)
       : undefined;
-    const previewUrl = storagePath
-      ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(storagePath).data.publicUrl
-      : null;
     return {
       id: row.id as number,
       design_title: row.design_title as string,
       file_name: row.file_name as string,
       created_at: row.created_at as string,
-      preview_url: previewUrl,
+      preview_url: previewUrl ?? null,
     };
   });
 
@@ -447,14 +572,6 @@ export async function uploadDesignSvg(
       previewUploaded = true;
     } catch (err) {
       previewError = err instanceof Error ? err.message : 'Kesalahan tidak diketahui.';
-      if (!previewUploaded) {
-        const { error: cleanupError } = await client.storage
-          .from(SUPABASE_BUCKET)
-          .remove([previewStoragePath]);
-        if (cleanupError) {
-          previewError += ` File pratinjau sementara gagal dibersihkan: ${cleanupError.message}`;
-        }
-      }
     }
 
     const { data, error: insertErr } = await client
@@ -463,11 +580,12 @@ export async function uploadDesignSvg(
         title: cleanTitle,
         file_name: fileName,
         storage_path: storagePath,
+        preview_path: previewUploaded ? previewStoragePath : null,
         color_count: meta.colors.length,
         aspect_ratio: Number(meta.aspectRatio.toFixed(4)),
         palette: meta.colors.slice(0, 12),
       })
-      .select('id, title, file_name, storage_path, color_count, aspect_ratio, palette, created_at')
+      .select('id, title, file_name, storage_path, preview_path, color_count, aspect_ratio, palette, created_at')
       .single();
 
     if (insertErr || !data) {

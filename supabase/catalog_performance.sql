@@ -1,6 +1,11 @@
 -- Apply this additive migration to an existing Supabase project.
 -- It does not recreate or modify any admin policies.
 
+create extension if not exists pg_trgm with schema extensions;
+
+alter table public.designs
+  add column if not exists preview_path text;
+
 update storage.buckets
 set allowed_mime_types = array['image/svg+xml', 'image/webp', 'image/png']
 where id = 'svg-designs';
@@ -22,8 +27,8 @@ as $$
     from public.designs d
     where (
       coalesce(p_search, '') = ''
-      or position(lower(p_search) in lower(d.title)) > 0
-      or position(lower(p_search) in lower(d.file_name)) > 0
+      or lower(d.title) like '%' || replace(replace(replace(lower(p_search), '!', '!!'), '%', '!%'), '_', '!_') || '%' escape '!'
+      or lower(d.file_name) like '%' || replace(replace(replace(lower(p_search), '!', '!!'), '%', '!%'), '_', '!_') || '%' escape '!'
     )
     and (
       p_filter not in ('black-and-white', 'color')
@@ -51,6 +56,7 @@ as $$
             'title', title,
             'file_name', file_name,
             'storage_path', storage_path,
+            'preview_path', preview_path,
             'color_count', color_count,
             'aspect_ratio', aspect_ratio,
             'palette', palette,
@@ -71,3 +77,9 @@ $$;
 revoke all on function public.fetch_design_page(integer, integer, text, text) from public;
 grant execute on function public.fetch_design_page(integer, integer, text, text) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+create index if not exists designs_title_trgm_idx
+  on public.designs using gin (lower(title) extensions.gin_trgm_ops);
+
+create index if not exists designs_file_name_trgm_idx
+  on public.designs using gin (lower(file_name) extensions.gin_trgm_ops);

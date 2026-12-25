@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { FileUp, Upload, X } from 'lucide-react';
-import { analyzeSvgMetadata, sanitizeSvg, svgStringToDataUrl } from '../lib/svgProcessor';
+import { analyzeSvgMetadata, sanitizeSvg } from '../lib/svgProcessor';
+import { svgStringToDataUrl } from '../lib/svgUtils';
 import type { ParsedSvgMeta } from '../types';
 
 interface UploadModalProps {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -9,23 +9,13 @@ import {
   Settings,
 } from 'lucide-react';
 import { AdminModal } from './components/AdminModal';
-import { AdminDownloadsView } from './components/AdminDownloadsView';
-import { ConfigureView } from './components/ConfigureView';
 import { GalleryView } from './components/GalleryView';
 import { Header } from './components/Header';
-import { PdfExportModal } from './components/PdfExportModal';
-import { ReviewView } from './components/ReviewView';
-import { UploadModal } from './components/UploadModal';
 import {
   buildPresetPoints,
   createDefaultCrossConfig,
   resizeCrossPairs,
 } from './lib/crossMarks';
-import {
-  getSvgArtworkBounds,
-  mergeColorLayers,
-  separateSvgColors,
-} from './lib/svgProcessor';
 import type {
   AppStep,
   AuthSessionState,
@@ -40,6 +30,22 @@ interface ToastState {
   message: string;
   tone: 'default' | 'success' | 'error';
 }
+
+const ConfigureView = lazy(() =>
+  import('./components/ConfigureView').then((module) => ({ default: module.ConfigureView })),
+);
+const ReviewView = lazy(() =>
+  import('./components/ReviewView').then((module) => ({ default: module.ReviewView })),
+);
+const AdminDownloadsView = lazy(() =>
+  import('./components/AdminDownloadsView').then((module) => ({ default: module.AdminDownloadsView })),
+);
+const PdfExportModal = lazy(() =>
+  import('./components/PdfExportModal').then((module) => ({ default: module.PdfExportModal })),
+);
+const UploadModal = lazy(() =>
+  import('./components/UploadModal').then((module) => ({ default: module.UploadModal })),
+);
 
 function scrollToTop() {
   const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -210,10 +216,13 @@ export function App() {
   const handleSelectDesign = async (design: DesignRecord) => {
     setLoadingDesignId(design.id);
     try {
-      const { fetchDesignSvg } = await import('./lib/designStore');
+      const [{ fetchDesignSvg }, svgProcessor] = await Promise.all([
+        import('./lib/designStore'),
+        import('./lib/svgProcessor'),
+      ]);
       const loadedDesign = await fetchDesignSvg(design);
-      const { viewBox: sourceViewBox, layers: extracted } = separateSvgColors(loadedDesign.svgContent);
-      const viewBox = getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
+      const { viewBox: sourceViewBox, layers: extracted } = svgProcessor.separateSvgColors(loadedDesign.svgContent);
+      const viewBox = svgProcessor.getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
@@ -265,7 +274,8 @@ export function App() {
     showToast(`Berhasil memecah ${layers.length} warna solid.`, 'success');
   };
 
-  const handleMergeSelected = (ids: string[]) => {
+  const handleMergeSelected = async (ids: string[]) => {
+    const { mergeColorLayers } = await import('./lib/svgProcessor');
     const next = mergeColorLayers(layers, ids);
     setLayers(next);
     showToast(`${ids.length} warna berhasil digabung.`, 'success');
@@ -390,7 +400,9 @@ export function App() {
 
         <main id="main-content" className="main-container" tabIndex={-1}>
           {showDownloadHistory ? (
-            <AdminDownloadsView onBack={() => setShowDownloadHistory(false)} />
+            <Suspense fallback={<div className="admin-downloads-state" role="status">Memuat riwayat unduhan…</div>}>
+              <AdminDownloadsView onBack={() => setShowDownloadHistory(false)} />
+            </Suspense>
           ) : (
             <>
           {step === 'gallery' && (
@@ -414,7 +426,8 @@ export function App() {
           )}
   
           {step === 'configure' && selectedDesign && (
-            <ConfigureView
+            <Suspense fallback={<div className="admin-downloads-state" role="status">Memuat alat pengaturan…</div>}>
+              <ConfigureView
               key={selectedDesign.id}
               design={selectedDesign}
               viewBox={svgViewBox}
@@ -429,11 +442,13 @@ export function App() {
               onChangeShirtBg={setShirtBgColor}
               onBackToGallery={() => setStep('gallery')}
               onProcess={handleProcess}
-            />
+              />
+            </Suspense>
           )}
   
           {step === 'review' && selectedDesign && (
-            <ReviewView
+            <Suspense fallback={<div className="admin-downloads-state" role="status">Memuat alat review…</div>}>
+              <ReviewView
               design={selectedDesign}
               viewBox={svgViewBox}
               designWidthCm={designWidthCm}
@@ -446,7 +461,8 @@ export function App() {
               onResetLayers={handleResetLayers}
               onBackToConfigure={() => setStep('configure')}
               onOpenPdfModal={() => setShowPdfModal(true)}
-            />
+              />
+            </Suspense>
           )}
             </>
           )}
@@ -475,44 +491,54 @@ export function App() {
             setShowAdminModal(false);
             setShowDownloadHistory(true);
           }}
+          onGeneratePreviews={async (onProgress) => {
+            const { backfillDesignPreviews } = await import('./lib/designStore');
+            const result = await backfillDesignPreviews(onProgress);
+            setGalleryRefreshKey((key) => key + 1);
+            return result;
+          }}
         />
       )}
 
       {showUploadModal && (
-        <UploadModal
-          onClose={() => {
-            setShowUploadModal(false);
-            setGalleryRefreshKey((key) => key + 1);
-          }}
-          onUpload={handleUpload}
-        />
+        <Suspense fallback={<div className="modal-backdrop"><div className="admin-downloads-state" role="status">Memuat formulir upload…</div></div>}>
+          <UploadModal
+            onClose={() => {
+              setShowUploadModal(false);
+              setGalleryRefreshKey((key) => key + 1);
+            }}
+            onUpload={handleUpload}
+          />
+        </Suspense>
       )}
 
       {showPdfModal && selectedDesign && (
-        <PdfExportModal
-          layers={layers.filter((layer) => layer.visible)}
-          viewBox={svgViewBox}
-          designWidthCm={designWidthCm}
-          designHeightCm={designHeightCm}
-          crossConfig={crossConfig}
-          shirtBgColor={shirtBgColor}
-          fileName={selectedDesign.fileName}
-          onClose={() => setShowPdfModal(false)}
-          onExported={(name) => {
-            showToast(`PDF vektor "${name}" berhasil diunduh.`, 'success');
-            void import('./lib/designStore')
-              .then(({ recordAnonymousDownload }) => recordAnonymousDownload(selectedDesign))
-              .catch((err: unknown) => {
-                showToast(
-                  err instanceof Error
-                    ? `PDF berhasil diunduh, tetapi gagal mencatatnya: ${err.message}`
-                    : 'PDF berhasil diunduh, tetapi gagal mencatatnya.',
-                  'error',
-                );
-              });
-            setStep('gallery');
-          }}
-        />
+        <Suspense fallback={<div className="modal-backdrop"><div className="admin-downloads-state" role="status">Memuat ekspor PDF…</div></div>}>
+          <PdfExportModal
+            layers={layers.filter((layer) => layer.visible)}
+            viewBox={svgViewBox}
+            designWidthCm={designWidthCm}
+            designHeightCm={designHeightCm}
+            crossConfig={crossConfig}
+            shirtBgColor={shirtBgColor}
+            fileName={selectedDesign.fileName}
+            onClose={() => setShowPdfModal(false)}
+            onExported={(name) => {
+              showToast(`PDF vektor "${name}" berhasil diunduh.`, 'success');
+              void import('./lib/designStore')
+                .then(({ recordAnonymousDownload }) => recordAnonymousDownload(selectedDesign))
+                .catch((err: unknown) => {
+                  showToast(
+                    err instanceof Error
+                      ? `PDF berhasil diunduh, tetapi gagal mencatatnya: ${err.message}`
+                      : 'PDF berhasil diunduh, tetapi gagal mencatatnya.',
+                    'error',
+                  );
+                });
+              setStep('gallery');
+            }}
+          />
+        </Suspense>
       )}
 
       {toast && (

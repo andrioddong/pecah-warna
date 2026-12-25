@@ -10,6 +10,7 @@ create table if not exists public.designs (
   title text not null,
   file_name text not null,
   storage_path text not null,
+  preview_path text,
   color_count integer not null default 0,
   aspect_ratio numeric not null default 1,
   palette text[] not null default '{}',
@@ -19,6 +20,11 @@ create table if not exists public.designs (
 
 -- Index urutan terbaru
 create index if not exists designs_created_at_idx on public.designs (created_at desc);
+create extension if not exists pg_trgm with schema extensions;
+create index if not exists designs_title_trgm_idx
+  on public.designs using gin (lower(title) extensions.gin_trgm_ops);
+create index if not exists designs_file_name_trgm_idx
+  on public.designs using gin (lower(file_name) extensions.gin_trgm_ops);
 
 -- Ambil metadata galeri per halaman agar katalog tidak mengunduh seluruh daftar sekaligus.
 create or replace function public.fetch_design_page(
@@ -38,8 +44,8 @@ as $$
     from public.designs d
     where (
       coalesce(p_search, '') = ''
-      or position(lower(p_search) in lower(d.title)) > 0
-      or position(lower(p_search) in lower(d.file_name)) > 0
+      or lower(d.title) like '%' || replace(replace(replace(lower(p_search), '!', '!!'), '%', '!%'), '_', '!_') || '%' escape '!'
+      or lower(d.file_name) like '%' || replace(replace(replace(lower(p_search), '!', '!!'), '%', '!%'), '_', '!_') || '%' escape '!'
     )
     and (
       p_filter not in ('black-and-white', 'color')
@@ -67,6 +73,7 @@ as $$
             'title', title,
             'file_name', file_name,
             'storage_path', storage_path,
+            'preview_path', preview_path,
             'color_count', color_count,
             'aspect_ratio', aspect_ratio,
             'palette', palette,

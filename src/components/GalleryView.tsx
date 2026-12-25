@@ -13,7 +13,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { svgStringToDataUrl } from '../lib/svgProcessor';
+import { svgStringToDataUrl } from '../lib/svgUtils';
 import type { AuthSessionState, DesignCatalogFilter, DesignRecord } from '../types';
 
 interface GalleryViewProps {
@@ -63,6 +63,7 @@ export function GalleryView({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -98,6 +99,7 @@ export function GalleryView({
     onReplaceDesigns,
     onTotalChange,
     query,
+    retryKey,
     refreshKey,
   ]);
 
@@ -303,8 +305,6 @@ export function GalleryView({
         </div>
       </div>
 
-      {pageError && <div className="alert-box alert-error" role="alert">{pageError}</div>}
-
       {loading ? (
         <div className={`gallery-grid ${layout === 'list' ? 'list-view' : ''}`} aria-label="Memuat desain" aria-busy="true">
           {Array.from({ length: 5 }, (_, index) => (
@@ -317,6 +317,19 @@ export function GalleryView({
               </div>
             </div>
           ))}
+        </div>
+      ) : pageError ? (
+        <div className="empty-state gallery-empty-state" role="alert">
+          <span className="empty-state-icon" aria-hidden="true"><Search size={25} /></span>
+          <h2>Katalog tidak dapat dimuat</h2>
+          <p>{pageError}</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setRetryKey((current) => current + 1)}
+          >
+            Coba lagi
+          </button>
         </div>
       ) : designs.length === 0 ? (
         <div className="empty-state gallery-empty-state" role="status">
@@ -370,10 +383,14 @@ export function GalleryView({
                   >
                     {design.isSample && <span className="design-sample-tag">Contoh</span>}
                     <img
+                      key={`${design.id}-${design.previewUrl}`}
                       src={design.previewUrl || svgStringToDataUrl(design.svgContent)}
                       alt={`Pratinjau desain ${design.title}`}
                       loading="lazy"
                       decoding="async"
+                      onLoad={(event) => {
+                        event.currentTarget.style.visibility = '';
+                      }}
                       onError={(event) => {
                         const image = event.currentTarget;
                         const fallbackUrl = design.previewFallbackUrl;

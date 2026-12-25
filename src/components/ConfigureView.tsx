@@ -31,8 +31,8 @@ import {
 import {
   cropSvgToBounds,
   prepareSvgForInlinePreview,
-  svgStringToDataUrl,
 } from '../lib/svgProcessor';
+import { svgStringToDataUrl } from '../lib/svgUtils';
 import { SHIRT_COLORS } from '../lib/shirtColors';
 import type {
   CrossConfig,
