@@ -8,6 +8,7 @@ interface AdminDownloadsViewProps {
 
 export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
   const [events, setEvents] = useState<DownloadEvent[]>([]);
+  const [failedPreviews, setFailedPreviews] = useState<Set<number>>(() => new Set());
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +75,13 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
                   <td>
                     <div className="admin-download-design">
                       <div className="admin-download-preview">
-                        {event.preview_url ? (
-                          <img src={event.preview_url} alt={`Pratinjau ${event.design_title}`} loading="lazy" />
+                        {event.preview_url && !failedPreviews.has(event.id) ? (
+                          <img
+                            src={event.preview_url}
+                            alt={`Pratinjau ${event.design_title}`}
+                            loading="lazy"
+                            onError={() => setFailedPreviews((current) => new Set(current).add(event.id))}
+                          />
                         ) : (
                           <span aria-hidden="true">SVG</span>
                         )}

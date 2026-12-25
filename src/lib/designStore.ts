@@ -233,7 +233,7 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
 
   const { data, error, count } = await client
     .from(DOWNLOAD_EVENTS_TABLE)
-    .select('id, design_title, file_name, created_at, design:designs(storage_path)', { count: 'exact' })
+    .select('id, design_id, design_title, file_name, created_at', { count: 'exact' })
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -241,10 +241,36 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
     throw new Error(`Gagal memuat riwayat unduhan: ${error.message}`);
   }
 
+  const designIds = [...new Set(
+    (data ?? [])
+      .map((row) => row.design_id)
+      .filter((id): id is string => typeof id === 'string'),
+  )];
+  const storagePathByDesignId = new Map<string, string>();
+
+  if (designIds.length > 0) {
+    const { data: designs, error: designsError } = await client
+      .from(SUPABASE_TABLE)
+      .select('id, storage_path')
+      .in('id', designIds);
+
+    if (designsError) {
+      throw new Error(`Gagal memuat pratinjau desain: ${designsError.message}`);
+    }
+
+    for (const design of designs ?? []) {
+      if (typeof design.id === 'string' && typeof design.storage_path === 'string') {
+        storagePathByDesignId.set(design.id, design.storage_path);
+      }
+    }
+  }
+
   const events = (data ?? []).map((row) => {
-    const design = row.design?.[0];
-    const previewUrl = design?.storage_path
-      ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(design.storage_path).data.publicUrl
+    const storagePath = typeof row.design_id === 'string'
+      ? storagePathByDesignId.get(row.design_id)
+      : undefined;
+    const previewUrl = storagePath
+      ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(storagePath).data.publicUrl
       : null;
     return {
       id: row.id as number,
