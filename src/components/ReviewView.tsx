@@ -449,7 +449,7 @@ export function ReviewView({
                       const target = event.target;
                       if (
                         target instanceof Element &&
-                        target.closest('button, label, input:not(.layer-name-input), select, textarea')
+                        target.closest('button, input, select, textarea')
                       ) {
                         return;
                       }
@@ -515,7 +515,6 @@ export function ReviewView({
                         className="layer-name-input"
                         value={layer.name}
                         aria-label={`Nama warna ${layer.name}`}
-                        onFocus={() => focusPdfLayer(layer.id)}
                         onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
                       />
                       <div className="layer-row-actions">
