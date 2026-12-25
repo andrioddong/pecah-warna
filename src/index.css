@@ -1723,11 +1723,6 @@ button {
   flex-wrap: wrap;
 }
 
-.batch-pdf-back-button {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
 .batch-pdf-description {
   margin: 6px 0 0;
   color: var(--ink-secondary);

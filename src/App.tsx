@@ -582,7 +582,6 @@ export function App() {
             }>
               <BatchPdfExportView
                 designs={batchPdfDesigns}
-                onBack={() => handleSelectStep('batch-select')}
                 onExported={(fileName, exportedDesigns) => {
                   showToast(`PDF hitam-putih massal "${fileName}" berhasil diunduh.`, 'success');
                   void import('./lib/designStore')

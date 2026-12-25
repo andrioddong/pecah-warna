@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { mergeColorLayers } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -18,13 +18,11 @@ interface BatchDesignSetup extends BatchPdfDesign {
 
 interface BatchPdfExportViewProps {
   designs: DesignRecord[];
-  onBack: () => void;
   onExported: (fileName: string, designs: DesignRecord[]) => void;
 }
 
 export function BatchPdfExportView({
   designs,
-  onBack,
   onExported,
 }: BatchPdfExportViewProps) {
   const [items, setItems] = useState<BatchDesignSetup[]>([]);
@@ -202,15 +200,6 @@ export function BatchPdfExportView({
               mendapat baris baru pada satu halaman PDF.
             </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm batch-pdf-back-button"
-            onClick={onBack}
-            disabled={exporting}
-          >
-            <ArrowLeft size={16} />
-            Pilih gambar
-          </button>
         </div>
 
         <div className="modal-body">
@@ -367,10 +356,6 @@ export function BatchPdfExportView({
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onBack} disabled={exporting}>
-            <ArrowLeft size={16} />
-            Kembali memilih
-          </button>
           <button
             type="button"
             className="btn btn-primary btn-lg"
