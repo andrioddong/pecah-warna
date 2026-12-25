@@ -1,4 +1,4 @@
-export type AppStep = 'gallery' | 'configure' | 'review';
+export type AppStep = 'gallery' | 'configure' | 'review' | 'batch-select' | 'batch';
 
 export const TRANSPARENT_BACKGROUND = 'transparent';
 

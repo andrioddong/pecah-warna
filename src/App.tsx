@@ -5,6 +5,7 @@ import {
   FileCheck2,
   FileDown,
   Images,
+  Layers3,
   Ruler,
   Settings,
 } from 'lucide-react';
@@ -43,9 +44,9 @@ const AdminDownloadsView = lazy(() =>
 const PdfExportModal = lazy(() =>
   import('./components/PdfExportModal').then((module) => ({ default: module.PdfExportModal })),
 );
-const BatchPdfExportModal = lazy(() =>
+const BatchPdfExportView = lazy(() =>
   import('./components/BatchPdfExportModal').then((module) => ({
-    default: module.BatchPdfExportModal,
+    default: module.BatchPdfExportView,
   })),
 );
 const UploadModal = lazy(() =>
@@ -55,7 +56,13 @@ const UploadModal = lazy(() =>
 const APP_HISTORY_KEY = 'pecahWarnaStep';
 
 function isAppStep(value: unknown): value is AppStep {
-  return value === 'gallery' || value === 'configure' || value === 'review';
+  return (
+    value === 'gallery' ||
+    value === 'configure' ||
+    value === 'review' ||
+    value === 'batch-select' ||
+    value === 'batch'
+  );
 }
 
 function scrollToTop(behavior?: ScrollBehavior) {
@@ -71,6 +78,7 @@ interface WorkflowNavigationProps {
   canReview: boolean;
   canExport: boolean;
   onSelectStep: (step: AppStep) => void;
+  onSelectBatch: () => void;
   onOpenAdmin: () => void;
   onOpenPdf: () => void;
   mobile?: boolean;
@@ -82,6 +90,7 @@ function WorkflowNavigation({
   canReview,
   canExport,
   onSelectStep,
+  onSelectBatch,
   onOpenAdmin,
   onOpenPdf,
   mobile = false,
@@ -99,6 +108,15 @@ function WorkflowNavigation({
       >
         <Images size={19} aria-hidden="true" />
         <span>Galeri</span>
+      </button>
+      <button
+        type="button"
+        className={`workflow-nav-item ${currentStep === 'batch-select' || currentStep === 'batch' ? 'active' : ''}`}
+        aria-current={currentStep === 'batch-select' || currentStep === 'batch' ? 'page' : undefined}
+        onClick={onSelectBatch}
+      >
+        <Layers3 size={19} aria-hidden="true" />
+        <span>PDF Massal</span>
       </button>
       <button
         type="button"
@@ -159,6 +177,7 @@ export function App() {
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [batchPdfDesigns, setBatchPdfDesigns] = useState<DesignRecord[] | null>(null);
+  const [batchSelectedDesigns, setBatchSelectedDesigns] = useState<DesignRecord[]>([]);
 
   // Selected design & configuration state
   const [selectedDesign, setSelectedDesign] = useState<DesignRecord | null>(null);
@@ -215,6 +234,12 @@ export function App() {
       '',
     );
     setStep(nextStep);
+  };
+
+  const handleStartBatchSelection = () => {
+    setBatchPdfDesigns(null);
+    setBatchSelectedDesigns([]);
+    handleSelectStep('batch-select');
   };
 
   const fetchGalleryPage = useCallback(async (
@@ -414,7 +439,7 @@ export function App() {
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
       <Header
-        currentStep={step}
+        currentStep={step === 'batch' || step === 'batch-select' ? 'gallery' : step}
         hasSelectedDesign={Boolean(selectedDesign)}
         hasProcessed={hasProcessed}
         auth={auth}
@@ -444,6 +469,7 @@ export function App() {
             canReview={hasProcessed}
             canExport={Boolean(selectedDesign && hasProcessed)}
             onSelectStep={handleSelectStep}
+            onSelectBatch={handleStartBatchSelection}
             onOpenAdmin={() => setShowAdminModal(true)}
             onOpenPdf={() => setShowPdfModal(true)}
           />
@@ -466,7 +492,7 @@ export function App() {
             </Suspense>
           ) : (
             <>
-          {step === 'gallery' && (
+          {(step === 'gallery' || step === 'batch-select') && (
             <GalleryView
               designs={designs}
               totalDesigns={filteredDesignCount}
@@ -480,7 +506,16 @@ export function App() {
               onTotalChange={setFilteredDesignCount}
               onLoadingChange={setLoadingDesigns}
               onSelectDesign={handleSelectDesign}
-              onOpenBatchPdf={setBatchPdfDesigns}
+              selectedBatchDesigns={batchSelectedDesigns}
+              onBatchSelectionChange={setBatchSelectedDesigns}
+              startBatchSelection={step === 'batch-select'}
+              onExitBatchSelection={() => handleSelectStep('gallery')}
+              onOpenBatchPdf={(selected) => {
+                setBatchSelectedDesigns(selected);
+                setBatchPdfDesigns(selected);
+                handleSelectStep('batch');
+                scrollToTop('instant');
+              }}
               onPrefetchDesign={prefetchDesignTools}
               onOpenUpload={() => setShowUploadModal(true)}
               onDeleteDesign={handleDelete}
@@ -538,6 +573,37 @@ export function App() {
               />
             </Suspense>
           )}
+          {step === 'batch' && batchPdfDesigns && (
+            <Suspense fallback={
+              <div className="workflow-loading" role="status">
+                <span className="workflow-loading-spinner" aria-hidden="true" />
+                <span>Menyiapkan PDF massal…</span>
+              </div>
+            }>
+              <BatchPdfExportView
+                designs={batchPdfDesigns}
+                onBack={() => handleSelectStep('batch-select')}
+                onExported={(fileName, exportedDesigns) => {
+                  showToast(`PDF hitam-putih massal "${fileName}" berhasil diunduh.`, 'success');
+                  void import('./lib/designStore')
+                    .then(({ recordAnonymousDownload }) =>
+                      Promise.all(exportedDesigns.map((design) => recordAnonymousDownload(design))),
+                    )
+                    .catch((err: unknown) => {
+                      showToast(
+                        err instanceof Error
+                          ? `PDF berhasil diunduh, tetapi gagal mencatat unduhannya: ${err.message}`
+                          : 'PDF berhasil diunduh, tetapi gagal mencatat unduhannya.',
+                        'error',
+                      );
+                    });
+                  setBatchPdfDesigns(null);
+                  setBatchSelectedDesigns([]);
+                  handleSelectStep('gallery');
+                }}
+              />
+            </Suspense>
+          )}
             </>
           )}
         </main>
@@ -550,6 +616,7 @@ export function App() {
         canReview={hasProcessed}
         canExport={Boolean(selectedDesign && hasProcessed)}
         onSelectStep={handleSelectStep}
+        onSelectBatch={handleStartBatchSelection}
         onOpenAdmin={() => setShowAdminModal(true)}
         onOpenPdf={() => setShowPdfModal(true)}
       />
@@ -624,38 +691,6 @@ export function App() {
                   );
                 });
               handleSelectStep('gallery');
-            }}
-          />
-        </Suspense>
-      )}
-
-      {batchPdfDesigns && (
-        <Suspense fallback={
-          <div className="modal-backdrop">
-            <div className="workflow-loading workflow-loading--modal" role="status">
-              <span className="workflow-loading-spinner" aria-hidden="true" />
-              <span>Menyiapkan PDF massal…</span>
-            </div>
-          </div>
-        }>
-          <BatchPdfExportModal
-            designs={batchPdfDesigns}
-            onClose={() => setBatchPdfDesigns(null)}
-            onExported={(fileName, exportedDesigns) => {
-              showToast(`PDF hitam-putih massal "${fileName}" berhasil diunduh.`, 'success');
-              void import('./lib/designStore')
-                .then(({ recordAnonymousDownload }) =>
-                  Promise.all(exportedDesigns.map((design) => recordAnonymousDownload(design))),
-                )
-                .catch((err: unknown) => {
-                  showToast(
-                    err instanceof Error
-                      ? `PDF berhasil diunduh, tetapi gagal mencatat unduhannya: ${err.message}`
-                      : 'PDF berhasil diunduh, tetapi gagal mencatat unduhannya.',
-                    'error',
-                  );
-                });
-              setBatchPdfDesigns(null);
             }}
           />
         </Suspense>

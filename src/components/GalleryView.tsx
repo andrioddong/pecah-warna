@@ -35,6 +35,10 @@ interface GalleryViewProps {
   onLoadingChange: (loading: boolean) => void;
   onSelectDesign: (design: DesignRecord) => void;
   onOpenBatchPdf: (designs: DesignRecord[]) => void;
+  selectedBatchDesigns: DesignRecord[];
+  onBatchSelectionChange: (designs: DesignRecord[]) => void;
+  startBatchSelection?: boolean;
+  onExitBatchSelection?: () => void;
   onPrefetchDesign: () => void;
   onOpenUpload: () => void;
   onDeleteDesign: (design: DesignRecord) => Promise<void>;
@@ -57,6 +61,10 @@ export function GalleryView({
   onLoadingChange,
   onSelectDesign,
   onOpenBatchPdf,
+  selectedBatchDesigns,
+  onBatchSelectionChange,
+  startBatchSelection = false,
+  onExitBatchSelection,
   onPrefetchDesign,
   onOpenUpload,
   onDeleteDesign,
@@ -66,12 +74,12 @@ export function GalleryView({
   const [filter, setFilter] = useState<DesignCatalogFilter>('newest');
   const [layout, setLayout] = useState<GalleryLayout>('grid');
   const [batchSelectionMode, setBatchSelectionMode] = useState(false);
-  const [batchSelection, setBatchSelection] = useState<DesignRecord[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const requestId = useRef(0);
+  const isBatchSelectionMode = startBatchSelection || batchSelectionMode;
 
   useEffect(() => {
     const request = ++requestId.current;
@@ -145,10 +153,10 @@ export function GalleryView({
     setFilter('newest');
   };
   const toggleBatchSelection = (design: DesignRecord) => {
-    setBatchSelection((current) =>
-      current.some((selected) => selected.id === design.id)
-        ? current.filter((selected) => selected.id !== design.id)
-        : [...current, design],
+    onBatchSelectionChange(
+      selectedBatchDesigns.some((selected) => selected.id === design.id)
+        ? selectedBatchDesigns.filter((selected) => selected.id !== design.id)
+        : [...selectedBatchDesigns, design],
     );
   };
 
@@ -277,15 +285,16 @@ export function GalleryView({
           </button>
         </div>
 
-        <div className={`gallery-toolbar-side ${batchSelectionMode ? 'is-batch-selecting' : ''}`}>
-          {batchSelectionMode ? (
+        <div className={`gallery-toolbar-side ${isBatchSelectionMode ? 'is-batch-selecting' : ''}`}>
+          {isBatchSelectionMode ? (
             <>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => {
                   setBatchSelectionMode(false);
-                  setBatchSelection([]);
+                  onBatchSelectionChange([]);
+                  onExitBatchSelection?.();
                 }}
               >
                 Batal
@@ -293,11 +302,11 @@ export function GalleryView({
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
-                disabled={batchSelection.length < 2}
-                onClick={() => onOpenBatchPdf(batchSelection)}
+                disabled={selectedBatchDesigns.length < 2}
+                onClick={() => onOpenBatchPdf(selectedBatchDesigns)}
               >
                 <Layers3 size={15} aria-hidden="true" />
-                PDF Hitam-Putih ({batchSelection.length})
+                PDF Hitam-Putih ({selectedBatchDesigns.length})
               </button>
             </>
           ) : (
@@ -310,13 +319,13 @@ export function GalleryView({
             </button>
           )}
           <span className="gallery-result-count" aria-live="polite">
-            {batchSelectionMode
-              ? `${batchSelection.length} desain dipilih`
+            {isBatchSelectionMode
+              ? `${selectedBatchDesigns.length} desain dipilih`
               : loading
                 ? 'Memuat desain…'
                 : `Menampilkan ${designs.length} dari ${totalDesigns} desain`}
           </span>
-          {!batchSelectionMode && (
+          {!isBatchSelectionMode && (
             <div className="gallery-view-toggle" role="group" aria-label="Tampilan galeri">
               <button
                 type="button"
@@ -401,7 +410,7 @@ export function GalleryView({
           {filtered.map((design) => {
             const isDeleting = deletingId === design.id;
             const isLoading = loadingDesignId === design.id;
-            const isBatchSelected = batchSelection.some((selected) => selected.id === design.id);
+            const isBatchSelected = selectedBatchDesigns.some((selected) => selected.id === design.id);
             return (
               <article
                 key={design.id}
@@ -409,7 +418,7 @@ export function GalleryView({
                 aria-busy={isDeleting || isLoading}
               >
                 <div className="design-thumb-container">
-                  {batchSelectionMode && (
+                  {isBatchSelectionMode && (
                     <label className="design-batch-select">
                       <input
                         type="checkbox"
@@ -424,7 +433,7 @@ export function GalleryView({
                     type="button"
                     className="design-thumb-wrap"
                     onClick={() =>
-                      batchSelectionMode ? toggleBatchSelection(design) : onSelectDesign(design)
+                      isBatchSelectionMode ? toggleBatchSelection(design) : onSelectDesign(design)
                     }
                     onPointerEnter={onPrefetchDesign}
                     onFocus={onPrefetchDesign}
@@ -506,20 +515,20 @@ export function GalleryView({
                     <button
                       id={`select-design-${design.id}`}
                       type="button"
-                      className={`btn btn-sm btn-full ${batchSelectionMode && isBatchSelected ? 'btn-secondary' : 'btn-primary'}`}
+                      className={`btn btn-sm btn-full ${isBatchSelectionMode && isBatchSelected ? 'btn-secondary' : 'btn-primary'}`}
                       onClick={() =>
-                        batchSelectionMode ? toggleBatchSelection(design) : onSelectDesign(design)
+                        isBatchSelectionMode ? toggleBatchSelection(design) : onSelectDesign(design)
                       }
                       onPointerEnter={onPrefetchDesign}
                       onFocus={onPrefetchDesign}
                       disabled={loadingDesignId !== null}
                     >
-                      {batchSelectionMode
+                      {isBatchSelectionMode
                         ? isBatchSelected
                           ? 'Dipilih'
                           : 'Pilih untuk PDF'
                         : 'Pilih desain'}
-                      {batchSelectionMode ? (
+                      {isBatchSelectionMode ? (
                         isBatchSelected ? <Check size={15} aria-hidden="true" /> : <Layers3 size={15} aria-hidden="true" />
                       ) : (
                         <ArrowRight size={15} aria-hidden="true" />

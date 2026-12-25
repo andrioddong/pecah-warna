@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, X } from 'lucide-react';
+import { ArrowLeft, Download } from 'lucide-react';
 import { mergeColorLayers } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -16,17 +16,17 @@ interface BatchDesignSetup extends BatchPdfDesign {
   previewSrc: string;
 }
 
-interface BatchPdfExportModalProps {
+interface BatchPdfExportViewProps {
   designs: DesignRecord[];
-  onClose: () => void;
+  onBack: () => void;
   onExported: (fileName: string, designs: DesignRecord[]) => void;
 }
 
-export function BatchPdfExportModal({
+export function BatchPdfExportView({
   designs,
-  onClose,
+  onBack,
   onExported,
-}: BatchPdfExportModalProps) {
+}: BatchPdfExportViewProps) {
   const [items, setItems] = useState<BatchDesignSetup[]>([]);
   const [gapCm, setGapCm] = useState(1);
   const [includeFileNames, setIncludeFileNames] = useState(true);
@@ -172,7 +172,6 @@ export function BatchPdfExportModal({
       );
       triggerBlobDownload(result.blob, result.fileName);
       onExported(result.fileName, items.map((item) => item.design));
-      onClose();
     } catch (exportError) {
       setError(
         exportError instanceof Error
@@ -191,14 +190,8 @@ export function BatchPdfExportModal({
     items.every((item) => item.layers.length > 0);
 
   return (
-    <div className="modal-backdrop" onClick={() => !exporting && onClose()}>
-      <div
-        className="modal-card wide batch-pdf-modal"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="batch-pdf-title"
-      >
+    <section className="batch-pdf-page" aria-labelledby="batch-pdf-title">
+      <div className="batch-pdf-page-card">
         <div className="modal-header">
           <div>
             <h2 className="modal-title" id="batch-pdf-title">
@@ -211,12 +204,12 @@ export function BatchPdfExportModal({
           </div>
           <button
             type="button"
-            className="btn btn-ghost btn-icon"
-            onClick={onClose}
-            aria-label="Tutup"
+            className="btn btn-secondary btn-sm batch-pdf-back-button"
+            onClick={onBack}
             disabled={exporting}
           >
-            <X size={18} />
+            <ArrowLeft size={16} />
+            Pilih gambar
           </button>
         </div>
 
@@ -374,8 +367,9 @@ export function BatchPdfExportModal({
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={exporting}>
-            Batal
+          <button type="button" className="btn btn-secondary" onClick={onBack} disabled={exporting}>
+            <ArrowLeft size={16} />
+            Kembali memilih
           </button>
           <button
             type="button"
@@ -388,6 +382,6 @@ export function BatchPdfExportModal({
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
