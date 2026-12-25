@@ -1,4 +1,10 @@
-import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import { FileUp, Upload, X } from 'lucide-react';
 import { analyzeSvgMetadata, sanitizeSvg } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
@@ -6,6 +12,7 @@ import type { ParsedSvgMeta } from '../types';
 
 interface UploadModalProps {
   onClose: () => void;
+  nextDesignNumber: number;
   onUpload: (
     title: string,
     fileName: string,
@@ -23,11 +30,11 @@ interface QueuedSvg {
   error?: string;
 }
 
-const getTitleFromFileName = (fileName: string) =>
-  fileName.replace(/\.svg$/i, '').replace(/[-_]+/g, ' ').trim();
+const getSequentialTitle = (number: number) => `GMBR${String(number).padStart(2, '0')}`;
 
-export function UploadModal({ onClose, onUpload }: UploadModalProps) {
+export function UploadModal({ onClose, nextDesignNumber, onUpload }: UploadModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const backdropMouseDown = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [files, setFiles] = useState<QueuedSvg[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +67,7 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
         accepted.push({
           id: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`,
           fileName: file.name,
-          title: getTitleFromFileName(file.name),
+          title: '',
           svgContent: sanitized,
           meta,
         });
@@ -71,7 +78,13 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
       }
     }
 
-    setFiles((current) => [...current, ...accepted]);
+    setFiles((current) => [
+      ...current,
+      ...accepted.map((file, index) => ({
+        ...file,
+        title: getSequentialTitle(nextDesignNumber + current.length + index),
+      })),
+    ]);
     if (rejected.length > 0) {
       setError(`Beberapa file tidak dapat ditambahkan:\n${rejected.join('\n')}`);
     }
@@ -126,8 +139,26 @@ export function UploadModal({ onClose, onUpload }: UploadModalProps) {
     if (!submitting && !processing) onClose();
   };
 
+  const handleBackdropMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
+    backdropMouseDown.current = event.target === event.currentTarget;
+  };
+
+  const handleBackdropClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget && backdropMouseDown.current) {
+      closeModal();
+    }
+    backdropMouseDown.current = false;
+  };
+
   return (
-    <div className="modal-backdrop" onClick={closeModal}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={handleBackdropMouseDown}
+      onMouseLeave={() => {
+        backdropMouseDown.current = false;
+      }}
+      onClick={handleBackdropClick}
+    >
       <div className="modal-card wide" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="modal-header">
           <h2 className="modal-title">Upload Desain SVG Hasil Trace</h2>

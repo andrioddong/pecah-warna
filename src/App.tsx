@@ -503,6 +503,13 @@ export function App() {
       {showUploadModal && (
         <Suspense fallback={<div className="modal-backdrop"><div className="admin-downloads-state" role="status">Memuat formulir upload…</div></div>}>
           <UploadModal
+            nextDesignNumber={Math.max(
+              catalogDesignCount,
+              ...designs.map((design) => {
+                const match = /^GMBR(\d+)$/i.exec(design.title.trim());
+                return match ? Number(match[1]) : 0;
+              }),
+            ) + 1}
             onClose={() => {
               setShowUploadModal(false);
               setGalleryRefreshKey((key) => key + 1);
