@@ -354,8 +354,6 @@ export function GalleryView({
           {filtered.map((design) => {
             const isDeleting = deletingId === design.id;
             const isLoading = loadingDesignId === design.id;
-            const fileNameTitle = design.fileName.replace(/\.svg$/i, '');
-            const showFileName = fileNameTitle.toLowerCase() !== design.title.toLowerCase();
             return (
               <article
                 key={design.id}
@@ -421,14 +419,10 @@ export function GalleryView({
                 <div className="design-card-body">
                   <div className="design-card-heading">
                     <h2 className="design-title">{design.title}</h2>
-                    <div className="design-file-meta">
-                      {showFileName && (
-                        <span className="design-file-name" title={design.fileName}>
-                          {design.fileName}
-                        </span>
-                      )}
-                      <span className="mono">{design.colorCount} warna</span>
-                    </div>
+                    <span className="color-count-tag">
+                      <Layers3 size={13} aria-hidden="true" />
+                      {design.colorCount} warna
+                    </span>
                   </div>
 
                   <div className="design-card-details">
@@ -445,7 +439,6 @@ export function GalleryView({
                         <span className="palette-more">+{design.colorCount - 8}</span>
                       )}
                     </div>
-                    <span className="color-count-tag"><Layers3 size={13} aria-hidden="true" /> warna</span>
                   </div>
 
                   <div className="design-card-footer">
