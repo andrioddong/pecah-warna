@@ -1,6 +1,12 @@
-import type { AuthSessionState, DesignRecord, ParsedSvgMeta } from '../types';
+import type {
+  AuthSessionState,
+  DesignCatalogFilter,
+  DesignRecord,
+  ParsedSvgMeta,
+} from '../types';
 import { SAMPLE_DESIGNS } from './sampleDesigns';
 import { analyzeSvgMetadata, sanitizeSvg } from './svgProcessor';
+import { createSvgPreview, getPreviewStoragePath } from './svgPreview';
 import {
   adminEmailRestriction,
   isSupabaseConfigured,
@@ -13,6 +19,12 @@ const DB_NAME = 'pecah-warna-local-db';
 const DB_STORE = 'designs';
 const DEMO_ADMIN_KEY = 'pecah-warna-demo-admin';
 const DOWNLOAD_EVENTS_TABLE = 'download_events';
+export const DESIGN_PAGE_SIZE = 24;
+
+export interface DesignPage {
+  designs: DesignRecord[];
+  total: number;
+}
 
 export interface DownloadEvent {
   id: number;
@@ -156,7 +168,8 @@ export async function updateAdminPassword(password: string): Promise<void> {
 
 export async function fetchAllDesigns(): Promise<DesignRecord[]> {
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase
+    const client = supabase;
+    const { data, error } = await client
       .from(SUPABASE_TABLE)
       .select('id, title, file_name, storage_path, color_count, aspect_ratio, palette, created_at')
       .order('created_at', { ascending: false });
@@ -166,15 +179,19 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
     }
 
     return (data ?? []).map((row) => {
-      const { data: publicUrl } = supabase!.storage
+      const { data: originalUrl } = client.storage
         .from(SUPABASE_BUCKET)
         .getPublicUrl(row.storage_path);
+      const { data: previewUrl } = client.storage
+        .from(SUPABASE_BUCKET)
+        .getPublicUrl(getPreviewStoragePath(row.storage_path));
       return {
         id: row.id as string,
         title: row.title as string,
         fileName: row.file_name as string,
         storagePath: row.storage_path as string,
-        previewUrl: publicUrl.publicUrl,
+        previewUrl: previewUrl.publicUrl,
+        previewFallbackUrl: originalUrl.publicUrl,
         svgContent: '',
         colorCount: (row.color_count as number) ?? 0,
         aspectRatio: Number(row.aspect_ratio) || 1,
@@ -193,6 +210,105 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
     req.onerror = () => reject(req.error);
   });
   return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export async function fetchDesignPage(
+  offset: number,
+  search: string,
+  filter: DesignCatalogFilter,
+): Promise<DesignPage> {
+  if (isSupabaseConfigured && supabase) {
+    const client = supabase;
+    const { data, error } = await client.rpc('fetch_design_page', {
+      p_offset: offset,
+      p_limit: DESIGN_PAGE_SIZE,
+      p_search: search,
+      p_filter: filter,
+    });
+
+    if (error) {
+      if (error.message.includes('Could not find the function public.fetch_design_page')) {
+        throw new Error(
+          'Fungsi katalog belum disiapkan di Supabase. Jalankan supabase/catalog_performance.sql, lalu muat ulang halaman.',
+        );
+      }
+      throw new Error(`Gagal memuat halaman galeri: ${error.message}`);
+    }
+
+    const page = data as {
+      total?: unknown;
+      designs?: unknown;
+    } | null;
+    if (
+      !page ||
+      typeof page.total !== 'number' ||
+      !Array.isArray(page.designs)
+    ) {
+      throw new Error('Respons halaman galeri dari Supabase tidak valid.');
+    }
+
+    const rows = page.designs as Array<{
+      id: string;
+      title: string;
+      file_name: string;
+      storage_path: string;
+      color_count: number;
+      aspect_ratio: number;
+      palette: string[];
+      created_at: string;
+    }>;
+    return {
+      total: page.total,
+      designs: rows.map((row) => {
+        const { data: originalUrl } = client.storage
+          .from(SUPABASE_BUCKET)
+          .getPublicUrl(row.storage_path);
+        const { data: previewUrl } = client.storage
+          .from(SUPABASE_BUCKET)
+          .getPublicUrl(getPreviewStoragePath(row.storage_path));
+        return {
+          id: row.id,
+          title: row.title,
+          fileName: row.file_name,
+          storagePath: row.storage_path,
+          previewUrl: previewUrl.publicUrl,
+          previewFallbackUrl: originalUrl.publicUrl,
+          svgContent: '',
+          colorCount: row.color_count ?? 0,
+          aspectRatio: Number(row.aspect_ratio) || 1,
+          palette: row.palette ?? [],
+          createdAt: row.created_at,
+        };
+      }),
+    };
+  }
+
+  const allDesigns = await fetchAllDesigns();
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const matches = allDesigns.filter((design) => {
+    const matchesSearch =
+      !normalizedSearch ||
+      design.title.toLocaleLowerCase().includes(normalizedSearch) ||
+      design.fileName.toLocaleLowerCase().includes(normalizedSearch);
+    const matchesColor =
+      filter === 'black-and-white'
+        ? design.colorCount === 1
+        : filter === 'color'
+          ? design.colorCount > 1
+          : true;
+    return matchesSearch && matchesColor;
+  });
+
+  if (filter === 'newest') {
+    matches.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  } else {
+    matches.sort((a, b) => a.title.localeCompare(b.title, 'id', { numeric: true }));
+  }
+
+  return {
+    total: matches.length,
+    designs: matches.slice(offset, offset + DESIGN_PAGE_SIZE),
+  };
 }
 
 export async function fetchDesignSvg(record: DesignRecord): Promise<DesignRecord> {
@@ -297,14 +413,17 @@ export async function uploadDesignSvg(
   const cleanTitle = title.trim() || fileName.replace(/\.svg$/i, '');
 
   if (isSupabaseConfigured && supabase) {
+    const client = supabase;
     const safeSlug = fileName
       .replace(/\.svg$/i, '')
       .replace(/[^a-zA-Z0-9-_]+/g, '-')
       .toLowerCase();
     const storagePath = `traces/${Date.now()}-${safeSlug || 'design'}.svg`;
+    const previewStoragePath = getPreviewStoragePath(storagePath);
     const svgBlob = new Blob([sanitizedSvg], { type: 'image/svg+xml' });
+    const previewBlob = await createSvgPreview(sanitizedSvg, meta.aspectRatio);
 
-    const { error: uploadErr } = await supabase.storage
+    const { error: uploadErr } = await client.storage
       .from(SUPABASE_BUCKET)
       .upload(storagePath, svgBlob, { contentType: 'image/svg+xml', upsert: false });
 
@@ -312,7 +431,20 @@ export async function uploadDesignSvg(
       throw new Error(`Upload ke Storage gagal: ${uploadErr.message}`);
     }
 
-    const { data, error: insertErr } = await supabase
+    const { error: previewUploadError } = await client.storage
+      .from(SUPABASE_BUCKET)
+      .upload(previewStoragePath, previewBlob, {
+        contentType: previewBlob.type,
+        upsert: false,
+      });
+
+    if (previewUploadError) {
+      const { error: cleanupError } = await client.storage.from(SUPABASE_BUCKET).remove([storagePath]);
+      const cleanupDetail = cleanupError ? ` File SVG sementara gagal dibersihkan: ${cleanupError.message}` : '';
+      throw new Error(`Upload pratinjau gagal: ${previewUploadError.message}.${cleanupDetail}`);
+    }
+
+    const { data, error: insertErr } = await client
       .from(SUPABASE_TABLE)
       .insert({
         title: cleanTitle,
@@ -326,8 +458,11 @@ export async function uploadDesignSvg(
       .single();
 
     if (insertErr || !data) {
-      await supabase.storage.from(SUPABASE_BUCKET).remove([storagePath]);
-      throw new Error(`Simpan metadata gagal: ${insertErr?.message ?? 'Unknown error'}`);
+      const { error: cleanupError } = await client.storage
+        .from(SUPABASE_BUCKET)
+        .remove([storagePath, previewStoragePath]);
+      const cleanupDetail = cleanupError ? ` File sementara gagal dibersihkan: ${cleanupError.message}` : '';
+      throw new Error(`Simpan metadata gagal: ${insertErr?.message ?? 'Unknown error'}.${cleanupDetail}`);
     }
 
     return {
@@ -335,6 +470,8 @@ export async function uploadDesignSvg(
       title: data.title as string,
       fileName: data.file_name as string,
       storagePath: data.storage_path as string,
+      previewUrl: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewStoragePath).data.publicUrl,
+      previewFallbackUrl: client.storage.from(SUPABASE_BUCKET).getPublicUrl(storagePath).data.publicUrl,
       svgContent: sanitizedSvg,
       colorCount: data.color_count as number,
       aspectRatio: Number(data.aspect_ratio) || meta.aspectRatio,
@@ -370,7 +507,7 @@ export async function deleteDesign(record: DesignRecord): Promise<void> {
     if (record.storagePath) {
       const { error: storageErr } = await supabase.storage
         .from(SUPABASE_BUCKET)
-        .remove([record.storagePath]);
+        .remove([record.storagePath, getPreviewStoragePath(record.storagePath)]);
       if (storageErr) {
         throw new Error(`Gagal menghapus file SVG di Storage: ${storageErr.message}`);
       }

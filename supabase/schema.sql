@@ -20,6 +20,74 @@ create table if not exists public.designs (
 -- Index urutan terbaru
 create index if not exists designs_created_at_idx on public.designs (created_at desc);
 
+-- Ambil metadata galeri per halaman agar katalog tidak mengunduh seluruh daftar sekaligus.
+create or replace function public.fetch_design_page(
+  p_offset integer default 0,
+  p_limit integer default 24,
+  p_search text default '',
+  p_filter text default 'all'
+)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = public, pg_temp
+as $$
+  with filtered_designs as materialized (
+    select d.*
+    from public.designs d
+    where (
+      coalesce(p_search, '') = ''
+      or position(lower(p_search) in lower(d.title)) > 0
+      or position(lower(p_search) in lower(d.file_name)) > 0
+    )
+    and (
+      p_filter not in ('black-and-white', 'color')
+      or (p_filter = 'black-and-white' and d.color_count = 1)
+      or (p_filter = 'color' and d.color_count > 1)
+    )
+  ),
+  page_designs as (
+    select *
+    from filtered_designs
+    order by
+      case when p_filter = 'newest' then created_at end desc,
+      case when p_filter <> 'newest' then title end asc,
+      id asc
+    limit least(greatest(coalesce(p_limit, 24), 1), 48)
+    offset greatest(coalesce(p_offset, 0), 0)
+  )
+  select jsonb_build_object(
+    'total', (select count(*) from filtered_designs),
+    'designs', coalesce(
+      (
+        select jsonb_agg(
+          jsonb_build_object(
+            'id', id,
+            'title', title,
+            'file_name', file_name,
+            'storage_path', storage_path,
+            'color_count', color_count,
+            'aspect_ratio', aspect_ratio,
+            'palette', palette,
+            'created_at', created_at
+          )
+          order by
+            case when p_filter = 'newest' then created_at end desc,
+            case when p_filter <> 'newest' then title end asc,
+            id asc
+        )
+        from page_designs
+      ),
+      '[]'::jsonb
+    )
+  );
+$$;
+
+revoke all on function public.fetch_design_page(integer, integer, text, text) from public;
+grant execute on function public.fetch_design_page(integer, integer, text, text) to anon, authenticated;
+notify pgrst, 'reload schema';
+
 -- 2. Aktifkan Row Level Security (RLS)
 alter table public.designs enable row level security;
 
@@ -50,14 +118,14 @@ create policy "Admin can delete designs"
   to authenticated
   using ((auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN');
 
--- 3. Storage bucket publik untuk file .svg
+-- 3. Storage bucket publik untuk SVG sumber dan pratinjau raster
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'svg-designs',
   'svg-designs',
   true,
   5242880, -- maksimal 5 MB per file SVG
-  array['image/svg+xml']
+  array['image/svg+xml', 'image/webp', 'image/png']
 )
 on conflict (id) do update set
   public = excluded.public,

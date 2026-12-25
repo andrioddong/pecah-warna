@@ -31,6 +31,7 @@ import type {
   AuthSessionState,
   ColorLayer,
   CrossConfig,
+  DesignCatalogFilter,
   DesignRecord,
   ParsedSvgMeta,
 } from './types';
@@ -122,7 +123,10 @@ function WorkflowNavigation({
 export function App() {
   const [step, setStep] = useState<AppStep>('gallery');
   const [designs, setDesigns] = useState<DesignRecord[]>([]);
+  const [catalogDesignCount, setCatalogDesignCount] = useState(0);
+  const [filteredDesignCount, setFilteredDesignCount] = useState(0);
   const [loadingDesigns, setLoadingDesigns] = useState(true);
+  const [galleryRefreshKey, setGalleryRefreshKey] = useState(0);
   const [auth, setAuth] = useState<AuthSessionState>({
     isConfigured: false,
     isAdmin: false,
@@ -167,24 +171,34 @@ export function App() {
     setStep(nextStep);
   };
 
-  // Load initial auth session & SVG gallery
+  const fetchGalleryPage = useCallback(async (
+    offset: number,
+    search: string,
+    filter: DesignCatalogFilter,
+  ) => {
+    const { fetchDesignPage } = await import('./lib/designStore');
+    const page = await fetchDesignPage(offset, search, filter);
+    if (filter === 'all' && !search.trim()) {
+      setCatalogDesignCount(page.total);
+    }
+    return page;
+  }, []);
+  const appendGalleryDesigns = useCallback((nextDesigns: DesignRecord[]) => {
+    setDesigns((current) => [...current, ...nextDesigns]);
+  }, []);
+
+  // Load initial auth session; GalleryView loads only the current metadata page.
   useEffect(() => {
     let active = true;
     const init = async () => {
       try {
-        const designStore = await import('./lib/designStore');
-        const [session, list] = await Promise.all([
-          designStore.getAuthSession(),
-          designStore.fetchAllDesigns(),
-        ]);
+        const { getAuthSession } = await import('./lib/designStore');
+        const session = await getAuthSession();
         if (!active) return;
         setAuth(session);
-        setDesigns(list);
       } catch (err) {
         if (!active) return;
-        showToast(err instanceof Error ? err.message : 'Gagal memuat data.', 'error');
-      } finally {
-        if (active) setLoadingDesigns(false);
+        showToast(err instanceof Error ? err.message : 'Gagal memuat sesi Admin.', 'error');
       }
     };
     void init();
@@ -291,6 +305,7 @@ export function App() {
     const { uploadDesignSvg } = await import('./lib/designStore');
     const created = await uploadDesignSvg(title, fileName, svgContent, meta);
     setDesigns((prev) => [created, ...prev]);
+    setCatalogDesignCount((count) => count + 1);
     showToast(`"${created.title}" berhasil ditambahkan ke galeri.`, 'success');
   };
 
@@ -299,6 +314,8 @@ export function App() {
       const { deleteDesign } = await import('./lib/designStore');
       await deleteDesign(record);
       setDesigns((prev) => prev.filter((d) => d.id !== record.id));
+      setCatalogDesignCount((count) => Math.max(0, count - 1));
+      setGalleryRefreshKey((key) => key + 1);
       if (selectedDesign?.id === record.id) {
         setSelectedDesign(null);
         setHasProcessed(false);
@@ -314,6 +331,9 @@ export function App() {
     const { resetDemoSamples } = await import('./lib/designStore');
     const fresh = await resetDemoSamples();
     setDesigns(fresh);
+    setCatalogDesignCount(fresh.length);
+    setFilteredDesignCount(fresh.length);
+    setGalleryRefreshKey((key) => key + 1);
     showToast('Contoh SVG bawaan dipulihkan.', 'success');
   };
 
@@ -325,7 +345,7 @@ export function App() {
         hasSelectedDesign={Boolean(selectedDesign)}
         hasProcessed={hasProcessed}
         auth={auth}
-        designCount={designs.length}
+        designCount={catalogDesignCount}
         onSelectStep={handleSelectStep}
         onOpenAdmin={() => setShowAdminModal(true)}
       />
@@ -371,9 +391,16 @@ export function App() {
           {step === 'gallery' && (
             <GalleryView
               designs={designs}
+              totalDesigns={filteredDesignCount}
               loading={loadingDesigns}
               loadingDesignId={loadingDesignId}
               auth={auth}
+              refreshKey={galleryRefreshKey}
+              onFetchPage={fetchGalleryPage}
+              onReplaceDesigns={setDesigns}
+              onAppendDesigns={appendGalleryDesigns}
+              onTotalChange={setFilteredDesignCount}
+              onLoadingChange={setLoadingDesigns}
               onSelectDesign={handleSelectDesign}
               onOpenUpload={() => setShowUploadModal(true)}
               onDeleteDesign={handleDelete}
@@ -448,7 +475,10 @@ export function App() {
 
       {showUploadModal && (
         <UploadModal
-          onClose={() => setShowUploadModal(false)}
+          onClose={() => {
+            setShowUploadModal(false);
+            setGalleryRefreshKey((key) => key + 1);
+          }}
           onUpload={handleUpload}
         />
       )}

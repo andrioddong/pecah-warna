@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Circle,
@@ -14,36 +14,92 @@ import {
   X,
 } from 'lucide-react';
 import { svgStringToDataUrl } from '../lib/svgProcessor';
-import type { AuthSessionState, DesignRecord } from '../types';
+import type { AuthSessionState, DesignCatalogFilter, DesignRecord } from '../types';
 
 interface GalleryViewProps {
   designs: DesignRecord[];
+  totalDesigns: number;
   loading: boolean;
   loadingDesignId: string | null;
   auth: AuthSessionState;
+  refreshKey: number;
+  onFetchPage: (
+    offset: number,
+    search: string,
+    filter: DesignCatalogFilter,
+  ) => Promise<{ designs: DesignRecord[]; total: number }>;
+  onReplaceDesigns: (designs: DesignRecord[]) => void;
+  onAppendDesigns: (designs: DesignRecord[]) => void;
+  onTotalChange: (total: number) => void;
+  onLoadingChange: (loading: boolean) => void;
   onSelectDesign: (design: DesignRecord) => void;
   onOpenUpload: () => void;
   onDeleteDesign: (design: DesignRecord) => Promise<void>;
   onResetSamples: () => Promise<void>;
 }
 
-type GalleryFilter = 'all' | 'newest' | 'black-and-white' | 'color';
 type GalleryLayout = 'grid' | 'list';
 
 export function GalleryView({
   designs,
+  totalDesigns,
   loading,
   loadingDesignId,
   auth,
+  refreshKey,
+  onFetchPage,
+  onReplaceDesigns,
+  onAppendDesigns,
+  onTotalChange,
+  onLoadingChange,
   onSelectDesign,
   onOpenUpload,
   onDeleteDesign,
   onResetSamples,
 }: GalleryViewProps) {
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<GalleryFilter>('all');
+  const [filter, setFilter] = useState<DesignCatalogFilter>('all');
   const [layout, setLayout] = useState<GalleryLayout>('grid');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const requestId = useRef(0);
+
+  useEffect(() => {
+    const request = ++requestId.current;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      onLoadingChange(true);
+      setPageError(null);
+      void onFetchPage(0, query.trim(), filter)
+        .then((page) => {
+          if (!active || request !== requestId.current) return;
+          onReplaceDesigns(page.designs);
+          onTotalChange(page.total);
+        })
+        .catch((err: unknown) => {
+          if (!active || request !== requestId.current) return;
+          setPageError(err instanceof Error ? err.message : 'Gagal memuat katalog desain.');
+        })
+        .finally(() => {
+          if (active && request === requestId.current) onLoadingChange(false);
+        });
+    }, query ? 250 : 0);
+
+    return () => {
+      active = false;
+      requestId.current += 1;
+      window.clearTimeout(timer);
+    };
+  }, [
+    filter,
+    onFetchPage,
+    onLoadingChange,
+    onReplaceDesigns,
+    onTotalChange,
+    query,
+    refreshKey,
+  ]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -65,7 +121,6 @@ export function GalleryView({
     }
     return results.sort((a, b) => a.title.localeCompare(b.title, 'id', { numeric: true }));
   }, [designs, filter, query]);
-
   const handleDelete = async (design: DesignRecord) => {
     if (!window.confirm(`Hapus desain "${design.title}" dari galeri?`)) return;
     setDeletingId(design.id);
@@ -79,6 +134,24 @@ export function GalleryView({
   const clearFilters = () => {
     setQuery('');
     setFilter('all');
+  };
+
+  const handleLoadMore = async () => {
+    const request = requestId.current;
+    setLoadingMore(true);
+    setPageError(null);
+    try {
+      const page = await onFetchPage(designs.length, query.trim(), filter);
+      if (request !== requestId.current) return;
+      onAppendDesigns(page.designs);
+      onTotalChange(page.total);
+    } catch (err) {
+      if (request === requestId.current) {
+        setPageError(err instanceof Error ? err.message : 'Gagal memuat desain berikutnya.');
+      }
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   return (
@@ -203,7 +276,9 @@ export function GalleryView({
 
         <div className="gallery-toolbar-side">
           <span className="gallery-result-count" aria-live="polite">
-            {loading ? 'Memuat desain…' : `${filtered.length} desain`}
+            {loading
+              ? 'Memuat desain…'
+              : `Menampilkan ${designs.length} dari ${totalDesigns} desain`}
           </span>
           <div className="gallery-view-toggle" role="group" aria-label="Tampilan galeri">
             <button
@@ -228,6 +303,8 @@ export function GalleryView({
         </div>
       </div>
 
+      {pageError && <div className="alert-box alert-error" role="alert">{pageError}</div>}
+
       {loading ? (
         <div className={`gallery-grid ${layout === 'list' ? 'list-view' : ''}`} aria-label="Memuat desain" aria-busy="true">
           {Array.from({ length: 5 }, (_, index) => (
@@ -241,7 +318,7 @@ export function GalleryView({
             </div>
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : designs.length === 0 ? (
         <div className="empty-state gallery-empty-state" role="status">
           <span className="empty-state-icon" aria-hidden="true"><Search size={25} /></span>
           <h2>Belum ada desain yang cocok</h2>
@@ -296,6 +373,17 @@ export function GalleryView({
                       src={design.previewUrl || svgStringToDataUrl(design.svgContent)}
                       alt={`Pratinjau desain ${design.title}`}
                       loading="lazy"
+                      decoding="async"
+                      onError={(event) => {
+                        const image = event.currentTarget;
+                        const fallbackUrl = design.previewFallbackUrl;
+                        if (fallbackUrl && image.dataset.fallback !== 'used') {
+                          image.dataset.fallback = 'used';
+                          image.src = fallbackUrl;
+                        } else {
+                          image.style.visibility = 'hidden';
+                        }
+                      }}
                     />
                   </button>
                   {auth.isAdmin && (
@@ -358,6 +446,18 @@ export function GalleryView({
               </article>
             );
           })}
+        </div>
+      )}
+      {!loading && designs.length < totalDesigns && (
+        <div className="gallery-load-more">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => void handleLoadMore()}
+            disabled={loadingMore}
+          >
+            {loadingMore ? 'Memuat desain…' : `Muat ${Math.min(24, totalDesigns - designs.length)} desain lagi`}
+          </button>
         </div>
       )}
     </section>

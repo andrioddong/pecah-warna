@@ -46,6 +46,7 @@ export interface DesignRecord {
   fileName: string;
   svgContent: string;
   previewUrl?: string;
+  previewFallbackUrl?: string;
   storagePath?: string;
   colorCount: number;
   aspectRatio: number; // width / height
@@ -53,6 +54,8 @@ export interface DesignRecord {
   createdAt: string;
   isSample?: boolean;
 }
+
+export type DesignCatalogFilter = 'all' | 'newest' | 'black-and-white' | 'color';
 
 export interface ParsedSvgMeta {
   viewBox: { x: number; y: number; width: number; height: number };

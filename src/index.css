@@ -2478,6 +2478,12 @@ body {
   min-height: 50px;
   padding-inline: 16px;
   border-radius: 13px;
+}
+
+.gallery-load-more {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0 8px;
   box-shadow: 0 5px 12px rgba(21, 94, 239, 0.2);
 }
 
