@@ -1087,7 +1087,7 @@ export function ConfigureView({
             </div>
           </div>
 
-          <div className="panel-card print-size-card">
+          <div className="panel-card">
             <div className="panel-card-header">
               <h2 className="panel-title">Ukuran Cetak (cm)</h2>
             </div>

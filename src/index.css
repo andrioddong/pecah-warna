@@ -671,7 +671,7 @@ button {
   box-shadow: var(--shadow-xs);
 }
 
-.print-size-card {
+.app-workspace--configure .panel-rail > .panel-card {
   background:
     radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.86), transparent 30%),
     radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.36), transparent 46%),
