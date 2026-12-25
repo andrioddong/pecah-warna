@@ -272,6 +272,8 @@ export function GalleryView({
         <div className={`gallery-grid ${layout === 'list' ? 'list-view' : ''}`}>
           {filtered.map((design) => {
             const isDeleting = deletingId === design.id;
+            const fileNameTitle = design.fileName.replace(/\.svg$/i, '');
+            const showFileName = fileNameTitle.toLowerCase() !== design.title.toLowerCase();
             return (
               <article
                 key={design.id}
@@ -310,6 +312,11 @@ export function GalleryView({
                   <div className="design-card-heading">
                     <h2 className="design-title">{design.title}</h2>
                     <div className="design-file-meta">
+                      {showFileName && (
+                        <span className="design-file-name" title={design.fileName}>
+                          {design.fileName}
+                        </span>
+                      )}
                       <span className="mono">{design.colorCount} warna</span>
                     </div>
                   </div>

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'pecah-warna-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v6`;
 const APP_ROOT = new URL('./', self.location).href;
 const PRECACHE_URLS = [
   APP_ROOT,
