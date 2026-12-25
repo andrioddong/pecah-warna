@@ -421,7 +421,6 @@ export async function uploadDesignSvg(
     const storagePath = `traces/${Date.now()}-${safeSlug || 'design'}.svg`;
     const previewStoragePath = getPreviewStoragePath(storagePath);
     const svgBlob = new Blob([sanitizedSvg], { type: 'image/svg+xml' });
-    const previewBlob = await createSvgPreview(sanitizedSvg, meta.aspectRatio);
 
     const { error: uploadErr } = await client.storage
       .from(SUPABASE_BUCKET)
@@ -431,17 +430,31 @@ export async function uploadDesignSvg(
       throw new Error(`Upload ke Storage gagal: ${uploadErr.message}`);
     }
 
-    const { error: previewUploadError } = await client.storage
-      .from(SUPABASE_BUCKET)
-      .upload(previewStoragePath, previewBlob, {
-        contentType: previewBlob.type,
-        upsert: false,
-      });
+    let previewError: string | undefined;
+    let previewUploaded = false;
+    try {
+      const previewBlob = await createSvgPreview(sanitizedSvg, meta.aspectRatio);
+      const { error: previewUploadError } = await client.storage
+        .from(SUPABASE_BUCKET)
+        .upload(previewStoragePath, previewBlob, {
+          contentType: previewBlob.type,
+          upsert: false,
+        });
 
-    if (previewUploadError) {
-      const { error: cleanupError } = await client.storage.from(SUPABASE_BUCKET).remove([storagePath]);
-      const cleanupDetail = cleanupError ? ` File SVG sementara gagal dibersihkan: ${cleanupError.message}` : '';
-      throw new Error(`Upload pratinjau gagal: ${previewUploadError.message}.${cleanupDetail}`);
+      if (previewUploadError) {
+        throw new Error(previewUploadError.message);
+      }
+      previewUploaded = true;
+    } catch (err) {
+      previewError = err instanceof Error ? err.message : 'Kesalahan tidak diketahui.';
+      if (!previewUploaded) {
+        const { error: cleanupError } = await client.storage
+          .from(SUPABASE_BUCKET)
+          .remove([previewStoragePath]);
+        if (cleanupError) {
+          previewError += ` File pratinjau sementara gagal dibersihkan: ${cleanupError.message}`;
+        }
+      }
     }
 
     const { data, error: insertErr } = await client
@@ -458,9 +471,10 @@ export async function uploadDesignSvg(
       .single();
 
     if (insertErr || !data) {
-      const { error: cleanupError } = await client.storage
-        .from(SUPABASE_BUCKET)
-        .remove([storagePath, previewStoragePath]);
+      const pathsToRemove = previewUploaded
+        ? [storagePath, previewStoragePath]
+        : [storagePath];
+      const { error: cleanupError } = await client.storage.from(SUPABASE_BUCKET).remove(pathsToRemove);
       const cleanupDetail = cleanupError ? ` File sementara gagal dibersihkan: ${cleanupError.message}` : '';
       throw new Error(`Simpan metadata gagal: ${insertErr?.message ?? 'Unknown error'}.${cleanupDetail}`);
     }
@@ -470,8 +484,11 @@ export async function uploadDesignSvg(
       title: data.title as string,
       fileName: data.file_name as string,
       storagePath: data.storage_path as string,
-      previewUrl: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewStoragePath).data.publicUrl,
+      previewUrl: previewUploaded
+        ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewStoragePath).data.publicUrl
+        : undefined,
       previewFallbackUrl: client.storage.from(SUPABASE_BUCKET).getPublicUrl(storagePath).data.publicUrl,
+      previewError,
       svgContent: sanitizedSvg,
       colorCount: data.color_count as number,
       aspectRatio: Number(data.aspect_ratio) || meta.aspectRatio,

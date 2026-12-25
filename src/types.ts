@@ -47,6 +47,7 @@ export interface DesignRecord {
   svgContent: string;
   previewUrl?: string;
   previewFallbackUrl?: string;
+  previewError?: string;
   storagePath?: string;
   colorCount: number;
   aspectRatio: number; // width / height

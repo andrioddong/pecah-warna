@@ -306,7 +306,12 @@ export function App() {
     const created = await uploadDesignSvg(title, fileName, svgContent, meta);
     setDesigns((prev) => [created, ...prev]);
     setCatalogDesignCount((count) => count + 1);
-    showToast(`"${created.title}" berhasil ditambahkan ke galeri.`, 'success');
+    showToast(
+      created.previewError
+        ? `"${created.title}" tersimpan, tetapi pratinjau gagal dibuat: ${created.previewError}`
+        : `"${created.title}" berhasil ditambahkan ke galeri.`,
+      created.previewError ? 'default' : 'success',
+    );
   };
 
   const handleDelete = async (record: DesignRecord) => {
