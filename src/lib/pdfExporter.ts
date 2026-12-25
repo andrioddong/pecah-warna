@@ -34,8 +34,16 @@ export interface BatchPdfLayoutSummary {
   totalLayers: number;
 }
 
-function createBatchCrossConfig(designWidthCm: number): CrossConfig {
+function createBatchCrossConfig(
+  designWidthCm: number,
+  includeRegistrationMarks: boolean,
+): CrossConfig {
   const crossConfig = createDefaultCrossConfig();
+  if (!includeRegistrationMarks) {
+    crossConfig.points = [];
+    return crossConfig;
+  }
+
   const halfMark = crossConfig.sizeCm / 2 + crossConfig.strokeMm / 20;
   crossConfig.points = [
     {
@@ -73,7 +81,10 @@ export function calculateBatchPdfLayout(
     const bounds = computeArtboardBounds(
       design.designWidthCm,
       design.designHeightCm,
-      createBatchCrossConfig(design.designWidthCm),
+      createBatchCrossConfig(
+        design.designWidthCm,
+        design.layers.length > 1,
+      ),
       0.25 + maxPositiveContourMm / 10,
     );
     return {
@@ -356,7 +367,10 @@ export async function exportBatchMonochromePdf(
 
   const prepared = await Promise.all(
     designs.map(async (design) => {
-      const crossConfig = createBatchCrossConfig(design.designWidthCm);
+      const crossConfig = createBatchCrossConfig(
+        design.designWidthCm,
+        design.layers.length > 1,
+      );
       const maxPositiveContourMm = Math.max(
         0,
         ...design.layers.map((layer) => layer.contourMm ?? 0),
@@ -450,32 +464,39 @@ export async function exportBatchMonochromePdf(
           height: design.bounds.heightCm,
         });
 
-        const topY = Math.min(...design.crossConfig.points.map((point) => point.yCm));
-        const topPoints = design.crossConfig.points.filter(
-          (point) => point.yCm <= topY + 0.2,
-        );
-        const labelAnchor = topPoints.reduce(
-          (leftmost, point) => (point.xCm < leftmost.xCm ? point : leftmost),
-          topPoints[0],
-        );
-        const labelX =
-          xOffsetCm +
-          labelAnchor.xCm -
-          design.bounds.minX +
-          design.crossConfig.sizeCm / 2 +
-          design.crossConfig.strokeMm / 20 +
-          0.18;
-        const labelY =
-          artY + labelAnchor.yCm - design.bounds.minY - 0.42;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(12);
-        doc.setTextColor(22, 22, 20);
-        doc.text(
-          `${index + 1}. ${layer.name}`,
-          labelX,
-          labelY,
-          { maxWidth: Math.max(0.1, xOffsetCm + design.bounds.widthCm - labelX - 0.1) },
-        );
+        if (design.layers.length > 1) {
+          const topY = Math.min(...design.crossConfig.points.map((point) => point.yCm));
+          const topPoints = design.crossConfig.points.filter(
+            (point) => point.yCm <= topY + 0.2,
+          );
+          const labelAnchor = topPoints.reduce(
+            (leftmost, point) => (point.xCm < leftmost.xCm ? point : leftmost),
+            topPoints[0],
+          );
+          const labelX =
+            xOffsetCm +
+            labelAnchor.xCm -
+            design.bounds.minX +
+            design.crossConfig.sizeCm / 2 +
+            design.crossConfig.strokeMm / 20 +
+            0.18;
+          const labelY =
+            artY + labelAnchor.yCm - design.bounds.minY - 0.42;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(12);
+          doc.setTextColor(22, 22, 20);
+          doc.text(
+            `${index + 1}. ${layer.name}`,
+            labelX,
+            labelY,
+            {
+              maxWidth: Math.max(
+                0.1,
+                xOffsetCm + design.bounds.widthCm - labelX - 0.1,
+              ),
+            },
+          );
+        }
       }
       rowY += titleHeightCm + design.bounds.heightCm + gapCm;
     }
