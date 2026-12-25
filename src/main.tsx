@@ -6,9 +6,13 @@ import App from './App.tsx'
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .register(`${import.meta.env.BASE_URL}sw.js`, {
+        scope: import.meta.env.BASE_URL,
+        updateViaCache: 'none',
+      })
+      .then((registration) => registration.update())
       .catch((error: unknown) => {
-        console.error('Gagal mendaftarkan service worker PecahWarna.', error)
+        console.error('Gagal memperbarui service worker PecahWarna.', error)
       })
   })
 }
