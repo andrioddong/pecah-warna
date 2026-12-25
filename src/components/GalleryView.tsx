@@ -60,7 +60,7 @@ export function GalleryView({
   onResetSamples,
 }: GalleryViewProps) {
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<DesignCatalogFilter>('all');
+  const [filter, setFilter] = useState<DesignCatalogFilter>('newest');
   const [layout, setLayout] = useState<GalleryLayout>('grid');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -137,7 +137,7 @@ export function GalleryView({
 
   const clearFilters = () => {
     setQuery('');
-    setFilter('all');
+    setFilter('newest');
   };
 
   const handleLoadMore = async () => {

@@ -3578,7 +3578,16 @@ body {
 
 .app-workspace--configure .main-container,
 .app-workspace--review .main-container {
-  animation: workflow-stage-enter 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: workflow-stage-enter 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.main-container.is-stage-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px) scale(0.995);
+  transition:
+    opacity 180ms ease-in,
+    transform 180ms ease-in;
 }
 
 @keyframes workflow-spinner {
@@ -3598,12 +3607,12 @@ body {
 
 @keyframes workflow-stage-enter {
   from {
-    opacity: 0.75;
-    transform: translateY(5px);
+    opacity: 0;
+    transform: translateY(12px) scale(0.995);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -3611,9 +3620,11 @@ body {
   .design-loading-indicator,
   .workflow-loading,
   .workflow-loading-spinner,
+  .main-container.is-stage-leaving,
   .app-workspace--configure .main-container,
   .app-workspace--review .main-container {
     animation: none;
+    transition: none;
   }
 }
 

@@ -47,9 +47,11 @@ const UploadModal = lazy(() =>
   import('./components/UploadModal').then((module) => ({ default: module.UploadModal })),
 );
 
-function scrollToTop() {
-  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-  window.scrollTo({ top: 0, behavior });
+function scrollToTop(behavior?: ScrollBehavior) {
+  const scrollBehavior =
+    behavior ??
+    (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+  window.scrollTo({ top: 0, behavior: scrollBehavior });
 }
 
 interface WorkflowNavigationProps {
@@ -149,6 +151,7 @@ export function App() {
   // Selected design & configuration state
   const [selectedDesign, setSelectedDesign] = useState<DesignRecord | null>(null);
   const [loadingDesignId, setLoadingDesignId] = useState<string | null>(null);
+  const [isStageLeaving, setIsStageLeaving] = useState(false);
   const [svgViewBox, setSvgViewBox] = useState({ x: 0, y: 0, width: 400, height: 400 });
   const [designWidthCm, setDesignWidthCm] = useState(20);
   const [designHeightCm, setDesignHeightCm] = useState(20);
@@ -228,6 +231,7 @@ export function App() {
       const [{ fetchDesignSvg }, svgProcessor] = await Promise.all([
         import('./lib/designStore'),
         import('./lib/svgProcessor'),
+        import('./components/ConfigureView'),
       ]);
       const loadedDesign = await fetchDesignSvg(design);
       const { viewBox: sourceViewBox, layers: extracted } = svgProcessor.separateSvgColors(loadedDesign.svgContent);
@@ -239,6 +243,10 @@ export function App() {
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
 
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setIsStageLeaving(true);
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
+      }
       setSelectedDesign(loadedDesign);
       setSvgViewBox(viewBox);
       setDesignWidthCm(defaultW);
@@ -249,7 +257,8 @@ export function App() {
       setLayers(reviewLayers);
       setHasProcessed(false);
       setStep('configure');
-      scrollToTop();
+      scrollToTop('instant');
+      setIsStageLeaving(false);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal membaca SVG.', 'error');
     } finally {
@@ -410,7 +419,11 @@ export function App() {
           </div>
         </aside>
 
-        <main id="main-content" className="main-container" tabIndex={-1}>
+        <main
+          id="main-content"
+          className={`main-container ${isStageLeaving ? 'is-stage-leaving' : ''}`}
+          tabIndex={-1}
+        >
           {showDownloadHistory ? (
             <Suspense fallback={<div className="admin-downloads-state" role="status">Memuat riwayat unduhan…</div>}>
               <AdminDownloadsView onBack={() => setShowDownloadHistory(false)} />
