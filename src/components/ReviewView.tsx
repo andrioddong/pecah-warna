@@ -77,7 +77,6 @@ export function ReviewView({
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
   const contourRequestRef = useRef(0);
   const stripScrollRef = useRef<HTMLDivElement | null>(null);
-  const reviewDetailRailRef = useRef<HTMLDivElement | null>(null);
 
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
@@ -354,22 +353,9 @@ export function ReviewView({
       </div>
 
       <div className="workbench review-workbench">
+        <div className="review-right-rail">
         {/* Horizontal 1-Page PDF Schematic Strip */}
-        <div
-          className="pdf-strip-card review-pdf-strip"
-          onWheel={(event) => {
-            const detailRail = reviewDetailRailRef.current;
-            if (
-              !detailRail ||
-              detailRail.scrollHeight <= detailRail.clientHeight ||
-              Math.abs(event.deltaY) <= Math.abs(event.deltaX)
-            ) {
-              return;
-            }
-            detailRail.scrollTop += event.deltaY;
-            event.preventDefault();
-          }}
-        >
+        <div className="pdf-strip-card review-pdf-strip">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <strong style={{ fontSize: 13 }}>
               Skema Susunan PDF 1 Halaman (Berderet ke Kanan · Jarak 1 cm)
@@ -655,7 +641,7 @@ export function ReviewView({
         </aside>
 
         {/* Right Review Panels */}
-        <div className="review-detail-rail" ref={reviewDetailRailRef}>
+        <div className="review-detail-rail">
           {/* Detailed Plate Cards */}
           {finalLayers.length === 0 ? (
             <div className="empty-state">
@@ -759,6 +745,7 @@ export function ReviewView({
               })}
             </div>
           )}
+        </div>
         </div>
       </div>
     </section>
