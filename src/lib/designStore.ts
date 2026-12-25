@@ -19,6 +19,7 @@ export interface DownloadEvent {
   design_title: string;
   file_name: string;
   created_at: string;
+  preview_url: string | null;
 }
 
 function openLocalDb(): Promise<IDBDatabase> {
@@ -228,10 +229,11 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
   if (!supabase) {
     throw new Error('Riwayat unduhan hanya tersedia saat terhubung ke Supabase.');
   }
+  const client = supabase;
 
-  const { data, error, count } = await supabase
+  const { data, error, count } = await client
     .from(DOWNLOAD_EVENTS_TABLE)
-    .select('id, design_title, file_name, created_at', { count: 'exact' })
+    .select('id, design_title, file_name, created_at, design:designs(storage_path)', { count: 'exact' })
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -239,7 +241,21 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
     throw new Error(`Gagal memuat riwayat unduhan: ${error.message}`);
   }
 
-  return { total: count ?? 0, events: (data ?? []) as DownloadEvent[] };
+  const events = (data ?? []).map((row) => {
+    const design = row.design?.[0];
+    const previewUrl = design?.storage_path
+      ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(design.storage_path).data.publicUrl
+      : null;
+    return {
+      id: row.id as number,
+      design_title: row.design_title as string,
+      file_name: row.file_name as string,
+      created_at: row.created_at as string,
+      preview_url: previewUrl,
+    };
+  });
+
+  return { total: count ?? 0, events };
 }
 
 export async function uploadDesignSvg(

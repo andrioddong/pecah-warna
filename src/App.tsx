@@ -9,6 +9,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { AdminModal } from './components/AdminModal';
+import { AdminDownloadsView } from './components/AdminDownloadsView';
 import { ConfigureView } from './components/ConfigureView';
 import { GalleryView } from './components/GalleryView';
 import { Header } from './components/Header';
@@ -131,6 +132,7 @@ export function App() {
 
   // Modals
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showDownloadHistory, setShowDownloadHistory] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
 
@@ -159,6 +161,11 @@ export function App() {
       setToast((prev) => (prev?.message === message ? null : prev));
     }, 3200);
   }, []);
+
+  const handleSelectStep = (nextStep: AppStep) => {
+    setShowDownloadHistory(false);
+    setStep(nextStep);
+  };
 
   // Load initial auth session & SVG gallery
   useEffect(() => {
@@ -319,7 +326,7 @@ export function App() {
         hasProcessed={hasProcessed}
         auth={auth}
         designCount={designs.length}
-        onSelectStep={setStep}
+        onSelectStep={handleSelectStep}
         onOpenAdmin={() => setShowAdminModal(true)}
       />
 
@@ -329,7 +336,7 @@ export function App() {
             type="button"
             className="sidebar-brand"
             aria-label="PecahWarna — Galeri desain"
-            onClick={() => setStep('gallery')}
+            onClick={() => handleSelectStep('gallery')}
           >
             <img
               className="sidebar-brand-logo"
@@ -344,7 +351,7 @@ export function App() {
             canConfigure={Boolean(selectedDesign)}
             canReview={hasProcessed}
             canExport={Boolean(selectedDesign && hasProcessed)}
-            onSelectStep={setStep}
+            onSelectStep={handleSelectStep}
             onOpenAdmin={() => setShowAdminModal(true)}
             onOpenPdf={() => setShowPdfModal(true)}
           />
@@ -357,6 +364,10 @@ export function App() {
         </aside>
 
         <main id="main-content" className="main-container" tabIndex={-1}>
+          {showDownloadHistory ? (
+            <AdminDownloadsView onBack={() => setShowDownloadHistory(false)} />
+          ) : (
+            <>
           {step === 'gallery' && (
             <GalleryView
               designs={designs}
@@ -405,6 +416,8 @@ export function App() {
               onOpenPdfModal={() => setShowPdfModal(true)}
             />
           )}
+            </>
+          )}
         </main>
       </div>
 
@@ -414,7 +427,7 @@ export function App() {
         canConfigure={Boolean(selectedDesign)}
         canReview={hasProcessed}
         canExport={Boolean(selectedDesign && hasProcessed)}
-        onSelectStep={setStep}
+        onSelectStep={handleSelectStep}
         onOpenAdmin={() => setShowAdminModal(true)}
         onOpenPdf={() => setShowPdfModal(true)}
       />
@@ -426,6 +439,10 @@ export function App() {
           onLogin={handleAdminLogin}
           onLogout={handleAdminLogout}
           onUpdatePassword={handleAdminPasswordUpdate}
+          onOpenDownloads={() => {
+            setShowAdminModal(false);
+            setShowDownloadHistory(true);
+          }}
         />
       )}
 
