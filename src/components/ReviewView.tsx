@@ -449,7 +449,6 @@ export function ReviewView({
                   <div
                     key={layer.id}
                     className={`layer-row ${isSelected ? 'selected' : ''} ${focusedLayerId === layer.id ? 'pdf-focused' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${draggedLayerId === layer.id ? 'dragging' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
-                    draggable
                     onClick={(event) => {
                       const target = event.target;
                       if (
@@ -463,8 +462,8 @@ export function ReviewView({
                     onDragStart={(event) => {
                       const target = event.target;
                       if (
-                        target instanceof Element &&
-                        target.closest('input, select, textarea, button:not(.layer-drag-handle)')
+                        !(target instanceof Element) ||
+                        !target.closest('.layer-drag-handle')
                       ) {
                         event.preventDefault();
                         return;
@@ -490,8 +489,9 @@ export function ReviewView({
                       <button
                         type="button"
                         className="btn btn-ghost btn-icon layer-drag-handle"
+                        draggable
                         aria-label={`Seret untuk mengubah posisi ${layer.name}`}
-                        title="Seret kartu ini atau ikon untuk mengubah posisi warna"
+                        title="Seret ikon ini untuk mengubah posisi warna"
                       >
                         <GripVertical size={16} />
                       </button>
