@@ -333,9 +333,69 @@ export function ReviewView({
         </div>
       </div>
 
-      <div className="workbench">
+      <div className="workbench review-workbench">
+        {/* Horizontal 1-Page PDF Schematic Strip */}
+        <div className="pdf-strip-card review-pdf-strip">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 13 }}>
+              Skema Susunan PDF 1 Halaman (Berderet ke Kanan · Jarak 1 cm)
+            </strong>
+            <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
+              {finalLayers.length} kolom × {pdfSingleRowLayout.itemWidthCm.toFixed(1)} cm
+            </span>
+          </div>
+
+          <div className="strip-scroll">
+            {finalLayers.map((layer, idx) => (
+              <div key={`strip-${layer.id}`} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div className="strip-item">
+                  <div
+                    className="strip-item-canvas"
+                    style={{
+                      background:
+                        viewFilter === 'bw'
+                          ? '#FFFFFF'
+                          : shirtBgColor === TRANSPARENT_BACKGROUND
+                          ? 'transparent'
+                          : isLightColor(layer.color) && shirtBgColor.toUpperCase() === '#FFFFFF'
+                          ? 'transparent'
+                          : shirtBgColor,
+                    }}
+                  >
+                    <svg
+                      viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
+                      style={{ width: '100%', height: 'auto', display: 'block' }}
+                      dangerouslySetInnerHTML={{
+                        __html: renderPlateSvg(layer, viewFilter === 'bw' ? 'bw' : 'color'),
+                      }}
+                    />
+                  </div>
+                  <div className="strip-item-label">
+                    <span
+                      className="palette-dot"
+                      style={{ background: viewFilter === 'bw' ? '#000' : layer.color, width: 10, height: 10 }}
+                    />
+                    <span>{idx + 1}.</span>
+                    <input
+                      type="text"
+                      className="strip-item-name-input"
+                      value={layer.name}
+                      aria-label={`Nama warna kolom ${idx + 1}`}
+                      title="Klik untuk mengubah nama warna"
+                      onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
+                    />
+                  </div>
+                </div>
+                {idx < finalLayers.length - 1 && (
+                  <span className="strip-gap-indicator">1 cm</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Left layer controls */}
-        <aside className="panel-rail">
+        <aside className="panel-rail review-layer-rail">
           {/* Layer Warna & Gabung Warna */}
           <div className="panel-card">
             <div className="panel-card-header">
@@ -546,67 +606,7 @@ export function ReviewView({
         </aside>
 
         {/* Right Review Panels */}
-        <div>
-          {/* Horizontal 1-Page PDF Schematic Strip */}
-          <div className="pdf-strip-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <strong style={{ fontSize: 13 }}>
-                Skema Susunan PDF 1 Halaman (Berderet ke Kanan · Jarak 1 cm)
-              </strong>
-              <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
-                {finalLayers.length} kolom × {pdfSingleRowLayout.itemWidthCm.toFixed(1)} cm
-              </span>
-            </div>
-
-            <div className="strip-scroll">
-              {finalLayers.map((layer, idx) => (
-                <div key={`strip-${layer.id}`} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div className="strip-item">
-                    <div
-                      className="strip-item-canvas"
-                      style={{
-                        background:
-                          viewFilter === 'bw'
-                            ? '#FFFFFF'
-                            : shirtBgColor === TRANSPARENT_BACKGROUND
-                            ? 'transparent'
-                            : isLightColor(layer.color) && shirtBgColor.toUpperCase() === '#FFFFFF'
-                            ? 'transparent'
-                            : shirtBgColor,
-                      }}
-                    >
-                      <svg
-                        viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
-                        style={{ width: '100%', height: 'auto', display: 'block' }}
-                        dangerouslySetInnerHTML={{
-                          __html: renderPlateSvg(layer, viewFilter === 'bw' ? 'bw' : 'color'),
-                        }}
-                      />
-                    </div>
-                    <div className="strip-item-label">
-                      <span
-                        className="palette-dot"
-                        style={{ background: viewFilter === 'bw' ? '#000' : layer.color, width: 10, height: 10 }}
-                      />
-                      <span>{idx + 1}.</span>
-                      <input
-                        type="text"
-                        className="strip-item-name-input"
-                        value={layer.name}
-                        aria-label={`Nama warna kolom ${idx + 1}`}
-                        title="Klik untuk mengubah nama warna"
-                        onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
-                      />
-                    </div>
-                  </div>
-                  {idx < finalLayers.length - 1 && (
-                    <span className="strip-gap-indicator">1 cm</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
+        <div className="review-detail-rail">
           {/* Detailed Plate Cards */}
           {finalLayers.length === 0 ? (
             <div className="empty-state">

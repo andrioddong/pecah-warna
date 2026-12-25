@@ -625,6 +625,25 @@ button {
   align-items: start;
 }
 
+.review-workbench {
+  grid-template-areas:
+    "layers schema"
+    "layers preview";
+}
+
+.review-layer-rail {
+  grid-area: layers;
+}
+
+.review-pdf-strip {
+  grid-area: schema;
+}
+
+.review-detail-rail {
+  grid-area: preview;
+  min-width: 0;
+}
+
 .panel-rail {
   display: flex;
   flex-direction: column;
@@ -1916,6 +1935,13 @@ button {
 
   .workbench {
     grid-template-columns: 1fr;
+  }
+
+  .review-workbench {
+    grid-template-areas:
+      "schema"
+      "layers"
+      "preview";
   }
 
   .gallery-grid {
