@@ -33,6 +33,7 @@ interface GalleryViewProps {
   onTotalChange: (total: number) => void;
   onLoadingChange: (loading: boolean) => void;
   onSelectDesign: (design: DesignRecord) => void;
+  onPrefetchDesign: () => void;
   onOpenUpload: () => void;
   onDeleteDesign: (design: DesignRecord) => Promise<void>;
   onResetSamples: () => Promise<void>;
@@ -53,6 +54,7 @@ export function GalleryView({
   onTotalChange,
   onLoadingChange,
   onSelectDesign,
+  onPrefetchDesign,
   onOpenUpload,
   onDeleteDesign,
   onResetSamples,
@@ -370,14 +372,16 @@ export function GalleryView({
             return (
               <article
                 key={design.id}
-                className={`design-card ${isDeleting ? 'is-deleting' : ''}`}
-                aria-busy={isDeleting}
+                className={`design-card ${isDeleting ? 'is-deleting' : ''} ${isLoading ? 'is-loading' : ''}`}
+                aria-busy={isDeleting || isLoading}
               >
                 <div className="design-thumb-container">
                   <button
                     type="button"
                     className="design-thumb-wrap"
                     onClick={() => onSelectDesign(design)}
+                    onPointerEnter={onPrefetchDesign}
+                    onFocus={onPrefetchDesign}
                     disabled={loadingDesignId !== null}
                     aria-label={`Pilih desain ${design.title}`}
                   >
@@ -403,6 +407,12 @@ export function GalleryView({
                       }}
                     />
                   </button>
+                  {isLoading && (
+                    <div className="design-loading-indicator" role="status">
+                      <span className="workflow-loading-spinner" aria-hidden="true" />
+                      <span>Memuat SVG…</span>
+                    </div>
+                  )}
                   {auth.isAdmin && (
                     <button
                       type="button"
@@ -453,9 +463,11 @@ export function GalleryView({
                       type="button"
                       className="btn btn-primary btn-sm btn-full"
                       onClick={() => onSelectDesign(design)}
+                      onPointerEnter={onPrefetchDesign}
+                      onFocus={onPrefetchDesign}
                       disabled={loadingDesignId !== null}
                     >
-                      {isLoading ? 'Memuat SVG…' : 'Pilih desain'}
+                      Pilih desain
                       <ArrowRight size={15} aria-hidden="true" />
                     </button>
                   </div>

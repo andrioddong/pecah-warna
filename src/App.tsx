@@ -192,6 +192,15 @@ export function App() {
   const appendGalleryDesigns = useCallback((nextDesigns: DesignRecord[]) => {
     setDesigns((current) => [...current, ...nextDesigns]);
   }, []);
+  const prefetchDesignTools = useCallback(() => {
+    void Promise.allSettled([
+      import('./components/ConfigureView'),
+      import('./lib/svgProcessor'),
+    ]);
+  }, []);
+  const prefetchPdfExport = useCallback(() => {
+    void Promise.allSettled([import('./components/PdfExportModal')]);
+  }, []);
 
   // Load initial auth session; GalleryView loads only the current metadata page.
   useEffect(() => {
@@ -422,6 +431,7 @@ export function App() {
               onTotalChange={setFilteredDesignCount}
               onLoadingChange={setLoadingDesigns}
               onSelectDesign={handleSelectDesign}
+              onPrefetchDesign={prefetchDesignTools}
               onOpenUpload={() => setShowUploadModal(true)}
               onDeleteDesign={handleDelete}
               onResetSamples={handleResetSamples}
@@ -429,7 +439,12 @@ export function App() {
           )}
   
           {step === 'configure' && selectedDesign && (
-            <Suspense fallback={<div className="admin-downloads-state" role="status">Memuat alat pengaturan…</div>}>
+            <Suspense fallback={
+              <div className="workflow-loading" role="status">
+                <span className="workflow-loading-spinner" aria-hidden="true" />
+                <span>Menyusun area pengaturan…</span>
+              </div>
+            }>
               <ConfigureView
               key={selectedDesign.id}
               design={selectedDesign}
@@ -450,7 +465,12 @@ export function App() {
           )}
   
           {step === 'review' && selectedDesign && (
-            <Suspense fallback={<div className="admin-downloads-state" role="status">Memuat alat review…</div>}>
+            <Suspense fallback={
+              <div className="workflow-loading" role="status">
+                <span className="workflow-loading-spinner" aria-hidden="true" />
+                <span>Menyiapkan pratinjau desain…</span>
+              </div>
+            }>
               <ReviewView
               design={selectedDesign}
               viewBox={svgViewBox}
@@ -464,6 +484,7 @@ export function App() {
               onResetLayers={handleResetLayers}
               onBackToConfigure={() => setStep('configure')}
               onOpenPdfModal={() => setShowPdfModal(true)}
+              onPrefetchPdfModal={prefetchPdfExport}
               />
             </Suspense>
           )}
@@ -523,7 +544,14 @@ export function App() {
       )}
 
       {showPdfModal && selectedDesign && (
-        <Suspense fallback={<div className="modal-backdrop"><div className="admin-downloads-state" role="status">Memuat ekspor PDF…</div></div>}>
+        <Suspense fallback={
+          <div className="modal-backdrop">
+            <div className="workflow-loading workflow-loading--modal" role="status">
+              <span className="workflow-loading-spinner" aria-hidden="true" />
+              <span>Menyiapkan pengaturan PDF…</span>
+            </div>
+          </div>
+        }>
           <PdfExportModal
             layers={layers.filter((layer) => layer.visible)}
             viewBox={svgViewBox}

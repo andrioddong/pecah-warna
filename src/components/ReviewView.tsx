@@ -43,6 +43,7 @@ interface ReviewViewProps {
   onResetLayers: () => void;
   onBackToConfigure: () => void;
   onOpenPdfModal: () => void;
+  onPrefetchPdfModal: () => void;
 }
 
 type ReviewViewFilter = 'both' | 'color' | 'bw';
@@ -65,6 +66,7 @@ export function ReviewView({
   onResetLayers,
   onBackToConfigure,
   onOpenPdfModal,
+  onPrefetchPdfModal,
 }: ReviewViewProps) {
   const [viewFilter, setViewFilter] = useState<ReviewViewFilter>('both');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -321,6 +323,8 @@ export function ReviewView({
             type="button"
             className="btn btn-primary btn-lg"
             disabled={finalLayers.length === 0 || pendingContourLayers.length > 0 || contourErrors.length > 0}
+            onPointerEnter={onPrefetchPdfModal}
+            onFocus={onPrefetchPdfModal}
             onClick={onOpenPdfModal}
           >
             <Download size={16} />
