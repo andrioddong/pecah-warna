@@ -381,7 +381,6 @@ export function App() {
         hasSelectedDesign={Boolean(selectedDesign)}
         hasProcessed={hasProcessed}
         auth={auth}
-        designCount={catalogDesignCount}
         onSelectStep={handleSelectStep}
         onOpenAdmin={() => setShowAdminModal(true)}
       />
