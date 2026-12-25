@@ -4400,13 +4400,11 @@ body {
 
 @media (min-width: 768px) {
   .app-workspace--gallery,
-  .app-workspace--batch-select,
   .app-workspace--batch {
     grid-template-columns: 168px minmax(0, 1fr);
   }
 
   .app-workspace--gallery .workflow-sidebar,
-  .app-workspace--batch-select .workflow-sidebar,
   .app-workspace--batch .workflow-sidebar {
     position: sticky;
     top: calc(var(--header-h) + 24px);
@@ -4426,19 +4424,16 @@ body {
   }
 
   .app-workspace--gallery .workflow-sidebar > :not(.workflow-sidebar-nav),
-  .app-workspace--batch-select .workflow-sidebar > :not(.workflow-sidebar-nav),
   .app-workspace--batch .workflow-sidebar > :not(.workflow-sidebar-nav) {
     display: flex;
   }
 
   .app-workspace--gallery .sidebar-eyebrow,
-  .app-workspace--batch-select .sidebar-eyebrow,
   .app-workspace--batch .sidebar-eyebrow {
     display: block;
   }
 
   .app-workspace--gallery .workflow-sidebar-nav,
-  .app-workspace--batch-select .workflow-sidebar-nav,
   .app-workspace--batch .workflow-sidebar-nav {
     position: static;
     z-index: auto;
@@ -4462,7 +4457,6 @@ body {
   }
 
   .app-workspace--gallery .workflow-sidebar-nav .workflow-nav-item,
-  .app-workspace--batch-select .workflow-sidebar-nav .workflow-nav-item,
   .app-workspace--batch .workflow-sidebar-nav .workflow-nav-item {
     display: flex;
     flex: 0 1 auto;
@@ -4482,7 +4476,6 @@ body {
   }
 
   .app-workspace--gallery .workflow-sidebar-nav .workflow-nav-item > span,
-  .app-workspace--batch-select .workflow-sidebar-nav .workflow-nav-item > span,
   .app-workspace--batch .workflow-sidebar-nav .workflow-nav-item > span {
     position: static;
     bottom: auto;
@@ -4506,8 +4499,6 @@ body {
 
   .app-workspace--gallery .workflow-sidebar-nav .workflow-nav-item:hover:not(:disabled) > span,
   .app-workspace--gallery .workflow-sidebar-nav .workflow-nav-item:focus-visible > span,
-  .app-workspace--batch-select .workflow-sidebar-nav .workflow-nav-item:hover:not(:disabled) > span,
-  .app-workspace--batch-select .workflow-sidebar-nav .workflow-nav-item:focus-visible > span,
   .app-workspace--batch .workflow-sidebar-nav .workflow-nav-item:hover:not(:disabled) > span,
   .app-workspace--batch .workflow-sidebar-nav .workflow-nav-item:focus-visible > span {
     position: static;
@@ -4522,13 +4513,11 @@ body {
   }
 
   .app-workspace--gallery .workflow-sidebar-nav .workflow-nav-item.active::after,
-  .app-workspace--batch-select .workflow-sidebar-nav .workflow-nav-item.active::after,
   .app-workspace--batch .workflow-sidebar-nav .workflow-nav-item.active::after {
     display: none;
   }
 
   .app-workspace--gallery .main-container,
-  .app-workspace--batch-select .main-container,
   .app-workspace--batch .main-container {
     padding-bottom: 40px;
   }

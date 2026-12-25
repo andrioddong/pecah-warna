@@ -37,8 +37,6 @@ interface GalleryViewProps {
   onOpenBatchPdf: (designs: DesignRecord[]) => void;
   selectedBatchDesigns: DesignRecord[];
   onBatchSelectionChange: (designs: DesignRecord[]) => void;
-  startBatchSelection?: boolean;
-  onExitBatchSelection?: () => void;
   onPrefetchDesign: () => void;
   onOpenUpload: () => void;
   onDeleteDesign: (design: DesignRecord) => Promise<void>;
@@ -63,8 +61,6 @@ export function GalleryView({
   onOpenBatchPdf,
   selectedBatchDesigns,
   onBatchSelectionChange,
-  startBatchSelection = false,
-  onExitBatchSelection,
   onPrefetchDesign,
   onOpenUpload,
   onDeleteDesign,
@@ -79,7 +75,7 @@ export function GalleryView({
   const [pageError, setPageError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const requestId = useRef(0);
-  const isBatchSelectionMode = startBatchSelection || batchSelectionMode;
+  const isBatchSelectionMode = batchSelectionMode;
 
   useEffect(() => {
     const request = ++requestId.current;
@@ -294,7 +290,6 @@ export function GalleryView({
                 onClick={() => {
                   setBatchSelectionMode(false);
                   onBatchSelectionChange([]);
-                  onExitBatchSelection?.();
                 }}
               >
                 Batal

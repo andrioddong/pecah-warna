@@ -60,7 +60,6 @@ function isAppStep(value: unknown): value is AppStep {
     value === 'gallery' ||
     value === 'configure' ||
     value === 'review' ||
-    value === 'batch-select' ||
     value === 'batch'
   );
 }
@@ -77,6 +76,7 @@ interface WorkflowNavigationProps {
   canConfigure: boolean;
   canReview: boolean;
   canExport: boolean;
+  canOpenBatch: boolean;
   onSelectStep: (step: AppStep) => void;
   onSelectBatch: () => void;
   onOpenAdmin: () => void;
@@ -89,6 +89,7 @@ function WorkflowNavigation({
   canConfigure,
   canReview,
   canExport,
+  canOpenBatch,
   onSelectStep,
   onSelectBatch,
   onOpenAdmin,
@@ -111,8 +112,9 @@ function WorkflowNavigation({
       </button>
       <button
         type="button"
-        className={`workflow-nav-item ${currentStep === 'batch-select' || currentStep === 'batch' ? 'active' : ''}`}
-        aria-current={currentStep === 'batch-select' || currentStep === 'batch' ? 'page' : undefined}
+        className={`workflow-nav-item ${currentStep === 'batch' ? 'active' : ''}`}
+        aria-current={currentStep === 'batch' ? 'page' : undefined}
+        disabled={!canOpenBatch}
         onClick={onSelectBatch}
       >
         <Layers3 size={19} aria-hidden="true" />
@@ -236,10 +238,8 @@ export function App() {
     setStep(nextStep);
   };
 
-  const handleStartBatchSelection = () => {
-    setBatchPdfDesigns(null);
-    setBatchSelectedDesigns([]);
-    handleSelectStep('batch-select');
+  const handleOpenBatchPage = () => {
+    if (batchPdfDesigns) handleSelectStep('batch');
   };
 
   const fetchGalleryPage = useCallback(async (
@@ -439,7 +439,7 @@ export function App() {
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
       <Header
-        currentStep={step === 'batch' || step === 'batch-select' ? 'gallery' : step}
+        currentStep={step === 'batch' ? 'gallery' : step}
         hasSelectedDesign={Boolean(selectedDesign)}
         hasProcessed={hasProcessed}
         auth={auth}
@@ -468,8 +468,9 @@ export function App() {
             canConfigure={Boolean(selectedDesign)}
             canReview={hasProcessed}
             canExport={Boolean(selectedDesign && hasProcessed)}
+            canOpenBatch={Boolean(batchPdfDesigns)}
             onSelectStep={handleSelectStep}
-            onSelectBatch={handleStartBatchSelection}
+            onSelectBatch={handleOpenBatchPage}
             onOpenAdmin={() => setShowAdminModal(true)}
             onOpenPdf={() => setShowPdfModal(true)}
           />
@@ -492,7 +493,7 @@ export function App() {
             </Suspense>
           ) : (
             <>
-          {(step === 'gallery' || step === 'batch-select') && (
+          {step === 'gallery' && (
             <GalleryView
               designs={designs}
               totalDesigns={filteredDesignCount}
@@ -508,8 +509,6 @@ export function App() {
               onSelectDesign={handleSelectDesign}
               selectedBatchDesigns={batchSelectedDesigns}
               onBatchSelectionChange={setBatchSelectedDesigns}
-              startBatchSelection={step === 'batch-select'}
-              onExitBatchSelection={() => handleSelectStep('gallery')}
               onOpenBatchPdf={(selected) => {
                 setBatchSelectedDesigns(selected);
                 setBatchPdfDesigns(selected);
@@ -614,8 +613,9 @@ export function App() {
         canConfigure={Boolean(selectedDesign)}
         canReview={hasProcessed}
         canExport={Boolean(selectedDesign && hasProcessed)}
+        canOpenBatch={Boolean(batchPdfDesigns)}
         onSelectStep={handleSelectStep}
-        onSelectBatch={handleStartBatchSelection}
+        onSelectBatch={handleOpenBatchPage}
         onOpenAdmin={() => setShowAdminModal(true)}
         onOpenPdf={() => setShowPdfModal(true)}
       />
