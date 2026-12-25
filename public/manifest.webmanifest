@@ -2,15 +2,10 @@
   "id": "./",
   "name": "PecahWarna Sablon",
   "short_name": "PecahWarna",
-  "description": "Pisahkan warna desain SVG untuk sablon, atur ukuran, dan ekspor PDF vektor.",
+  "description": "Aplikasi pecah warna vektor SVG dan ekspor PDF untuk sablon.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "launch_handler": {
-    "client_mode": "navigate-existing"
-  },
-  "prefer_related_applications": false,
-  "categories": ["productivity", "utilities"],
   "background_color": "#f4f7ff",
   "theme_color": "#1d4ed8",
   "icons": [
