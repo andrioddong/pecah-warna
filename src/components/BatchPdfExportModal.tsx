@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { mergeColorLayers } from '../lib/svgProcessor';
+import { mergeColorLayers, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
   calculateBatchPdfLayout,
@@ -33,6 +33,7 @@ export function BatchPdfExportView({
   const [error, setError] = useState<string | null>(null);
   const [expandedDesignIds, setExpandedDesignIds] = useState<string[]>([]);
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
+  const [focusedLayerIds, setFocusedLayerIds] = useState<Record<string, string | null>>({});
   const exportDesigns = useMemo(
     () =>
       items.map(({ design: _design, aspectRatio: _aspectRatio, ...item }) => item),
@@ -137,6 +138,13 @@ export function BatchPdfExportView({
     });
   };
 
+  const toggleLayerFocus = (designId: string, layerId: string) => {
+    setFocusedLayerIds((current) => ({
+      ...current,
+      [designId]: current[designId] === layerId ? null : layerId,
+    }));
+  };
+
   const mergeSelectedLayers = (designId: string) => {
     const selectedIds = selectedLayerIds[designId] ?? [];
     if (selectedIds.length < 2) return;
@@ -147,6 +155,7 @@ export function BatchPdfExportView({
           : item,
       ),
     );
+    setFocusedLayerIds((current) => ({ ...current, [designId]: null }));
     setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
   };
 
@@ -216,15 +225,32 @@ export function BatchPdfExportView({
                 pecahan warna.
               </div>
               <div className="batch-pdf-design-grid">
-                {items.map((item, index) => (
-                  <div className="batch-pdf-design-row" key={item.design.id}>
-                    <div
-                      className="batch-pdf-design-preview"
-                      role="img"
-                      aria-label={`Preview desain ${item.title}`}
-                    >
-                      <img src={item.previewSrc} alt="" />
-                    </div>
+                {items.map((item, index) => {
+                  const focusedLayerId = focusedLayerIds[item.design.id];
+                  const focusedLayer = item.layers.find((layer) => layer.id === focusedLayerId);
+                  const previewSrc = focusedLayer
+                    ? svgStringToDataUrl(
+                        `<svg xmlns="http://www.w3.org/2000/svg" width="${item.viewBox.width}" height="${item.viewBox.height}" viewBox="${item.viewBox.x} ${item.viewBox.y} ${item.viewBox.width} ${item.viewBox.height}">${renderLayerPrimitivesMarkup(focusedLayer, 'color')}</svg>`,
+                      )
+                    : item.previewSrc;
+                  return (
+                    <div className="batch-pdf-design-row" key={item.design.id}>
+                        <div
+                          className={`batch-pdf-design-preview ${focusedLayer ? 'is-color-focused' : ''}`}
+                          role="img"
+                          aria-label={
+                            focusedLayer
+                              ? `Preview ${item.title}, fokus warna ${focusedLayer.name}`
+                              : `Preview desain ${item.title}`
+                          }
+                        >
+                          <img src={previewSrc} alt="" />
+                          {focusedLayer && (
+                            <span className="batch-pdf-preview-focus-label">
+                              {focusedLayer.name}
+                            </span>
+                          )}
+                        </div>
                     <div className="batch-pdf-design-details">
                       <div className="batch-pdf-design-info">
                         <span className="batch-pdf-design-number">{index + 1}</span>
@@ -268,16 +294,31 @@ export function BatchPdfExportView({
                       <div className="batch-pdf-layer-editor">
                         <div className="batch-pdf-layer-editor-heading">
                           <strong>Edit pecahan warna</strong>
-                          {(selectedLayerIds[item.design.id] ?? []).length >= 2 && (
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              onClick={() => mergeSelectedLayers(item.design.id)}
-                              disabled={exporting}
-                            >
-                              Gabung {(selectedLayerIds[item.design.id] ?? []).length} warna
-                            </button>
-                          )}
+                          <div className="batch-pdf-layer-editor-actions">
+                            {focusedLayer && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => setFocusedLayerIds((current) => ({
+                                  ...current,
+                                  [item.design.id]: null,
+                                }))}
+                                disabled={exporting}
+                              >
+                                Tampilkan semua warna
+                              </button>
+                            )}
+                            {(selectedLayerIds[item.design.id] ?? []).length >= 2 && (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => mergeSelectedLayers(item.design.id)}
+                                disabled={exporting}
+                              >
+                                Gabung {(selectedLayerIds[item.design.id] ?? []).length} warna
+                              </button>
+                            )}
+                          </div>
                         </div>
                         {item.layers.map((layer, layerIndex) => (
                           <div className="batch-pdf-layer-row" key={layer.id}>
@@ -290,10 +331,15 @@ export function BatchPdfExportView({
                                 disabled={exporting}
                               />
                             </label>
-                            <span
-                              className="batch-pdf-layer-swatch"
+                            <button
+                              type="button"
+                              className={`batch-pdf-layer-swatch ${focusedLayerId === layer.id ? 'is-focused' : ''}`}
                               style={{ background: layer.color }}
-                              aria-hidden="true"
+                              aria-label={`${focusedLayerId === layer.id ? 'Batalkan fokus' : 'Fokus'} preview warna ${layer.name} pada ${item.title}`}
+                              aria-pressed={focusedLayerId === layer.id}
+                              title={`Fokus preview: ${layer.name}`}
+                              onClick={() => toggleLayerFocus(item.design.id, layer.id)}
+                              disabled={exporting}
                             />
                             <input
                               className="input batch-pdf-layer-name"
@@ -307,13 +353,15 @@ export function BatchPdfExportView({
                           </div>
                         ))}
                         <p className="batch-pdf-layer-help">
-                          Centang minimal dua warna untuk menggabungkannya. Penggabungan ini hanya
-                          berlaku pada PDF massal ini.
+                          Klik swatch untuk fokus preview; klik lagi atau pilih “Tampilkan semua
+                          warna” untuk kembali. Centang minimal dua warna untuk menggabungkannya.
+                          Penggabungan ini hanya berlaku pada PDF massal ini.
                         </p>
                       </div>
                     )}
-                  </div>
-                ))}
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="batch-pdf-summary">
