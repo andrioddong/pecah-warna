@@ -556,7 +556,7 @@ export function separateSvgColors(rawSvg: string): {
         name: savedName,
         color: hex,
         originalColors: [hex],
-        visible: true,
+        visible: hex.toUpperCase() !== '#FFFFFF',
         primitives: primitivesByColor.get(hex) ?? [],
       };
     }
@@ -571,7 +571,7 @@ export function separateSvgColors(rawSvg: string): {
       name: displayName,
       color: hex,
       originalColors: [hex],
-      visible: true,
+      visible: hex.toUpperCase() !== '#FFFFFF',
       primitives: primitivesByColor.get(hex) ?? [],
     };
   });
