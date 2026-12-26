@@ -237,8 +237,9 @@ export function getColorNameId(hex: string): string {
   const saturation =
     delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
 
+  if (lightness < 0.08) return 'Hitam';
+
   if (saturation < 0.1) {
-    if (lightness < 0.08) return 'Hitam';
     if (lightness < 0.28) return 'Abu-abu tua';
     if (lightness < 0.62) return 'Abu-abu';
     if (lightness < 0.88) return 'Abu-abu muda';

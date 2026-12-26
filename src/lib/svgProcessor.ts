@@ -551,9 +551,13 @@ export function separateSvgColors(rawSvg: string): {
   const layers: ColorLayer[] = orderedColors.map((hex, idx) => {
     const savedName = savedNames[hex.toUpperCase()];
     if (savedName !== undefined) {
+      const currentColorName = getColorNameId(hex);
       return {
         id: `layer-${idx}-${hex.replace('#', '')}`,
-        name: savedName,
+        name:
+          savedName === 'Merah tua' && currentColorName === 'Hitam'
+            ? currentColorName
+            : savedName,
         color: hex,
         originalColors: [hex],
         visible: hex.toUpperCase() !== '#FFFFFF',
