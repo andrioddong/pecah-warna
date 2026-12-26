@@ -317,7 +317,7 @@ export function GalleryView({
             {isBatchSelectionMode
               ? `${selectedBatchDesigns.length} desain dipilih`
               : loading
-                ? 'Memuat desain…'
+                ? null
                 : `${totalDesigns} desain`}
           </span>
           {!isBatchSelectionMode && (
