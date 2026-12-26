@@ -196,10 +196,10 @@ export function App() {
     createDefaultCrossConfig()
   );
 
-  // Review edits are temporary until an Admin saves deleted color sections.
+  // Review edits are temporary until an Admin saves color changes.
   const [originalLayers, setOriginalLayers] = useState<ColorLayer[]>([]);
   const [layers, setLayers] = useState<ColorLayer[]>([]);
-  const [hasUnsavedColorDeletes, setHasUnsavedColorDeletes] = useState(false);
+  const [hasUnsavedColorChanges, setHasUnsavedColorChanges] = useState(false);
   const [isSavingColorChanges, setIsSavingColorChanges] = useState(false);
   const [hasProcessed, setHasProcessed] = useState(false);
 
@@ -330,7 +330,7 @@ export function App() {
       setCrossConfig(createDefaultCrossConfig());
       setOriginalLayers(reviewLayers);
       setLayers(reviewLayers);
-      setHasUnsavedColorDeletes(false);
+      setHasUnsavedColorChanges(false);
       setHasProcessed(false);
       handleSelectStep('configure');
       scrollToTop('instant');
@@ -380,19 +380,24 @@ export function App() {
 
   const handleResetLayers = () => {
     setLayers(originalLayers);
-    setHasUnsavedColorDeletes(false);
+    setHasUnsavedColorChanges(false);
     showToast('Layer dikembalikan ke warna asli SVG.');
+  };
+
+  const handleRenameLayer = (nextLayers: ColorLayer[]) => {
+    setLayers(nextLayers);
+    if (auth.isAdmin) setHasUnsavedColorChanges(true);
   };
 
   const handleDeleteLayer = (deletedLayer: ColorLayer, nextLayers: ColorLayer[]) => {
     setLayers(nextLayers);
     if (auth.isAdmin && deletedLayer.kind !== 'base-block') {
-      setHasUnsavedColorDeletes(true);
+      setHasUnsavedColorChanges(true);
     }
   };
 
   const handleSaveColorChanges = async () => {
-    if (!selectedDesign || !auth.isAdmin || !hasUnsavedColorDeletes) return;
+    if (!selectedDesign || !auth.isAdmin || !hasUnsavedColorChanges) return;
     setIsSavingColorChanges(true);
     try {
       const [{ saveDesignSvg }, { serializeColorLayersToSvg }] = await Promise.all([
@@ -408,7 +413,7 @@ export function App() {
         ),
       );
       setOriginalLayers(layers);
-      setHasUnsavedColorDeletes(false);
+      setHasUnsavedColorChanges(false);
       setGalleryRefreshKey((key) => key + 1);
       showToast(
         result.warning ?? 'Perubahan bagian warna tersimpan ke galeri.',
@@ -437,7 +442,7 @@ export function App() {
         svgViewBox,
         designWidthCm,
         designHeightCm,
-        currentBlock?.color ?? '#000000',
+        currentBlock?.color ?? '#f0f0f0',
         fillHoles,
       ),
       buildBaseBlockLayer(
@@ -445,7 +450,7 @@ export function App() {
         svgViewBox,
         designWidthCm,
         designHeightCm,
-        originalBlock?.color ?? '#000000',
+        originalBlock?.color ?? '#f0f0f0',
         fillHoles,
       ),
     ]);
@@ -663,9 +668,10 @@ export function App() {
               shirtBgColor={shirtBgColor}
               layers={layers}
               isAdmin={auth.isAdmin}
-              hasUnsavedColorDeletes={hasUnsavedColorDeletes}
+              hasUnsavedColorChanges={hasUnsavedColorChanges}
               isSavingColorChanges={isSavingColorChanges}
               onChangeLayers={setLayers}
+              onRenameLayer={handleRenameLayer}
               onDeleteLayer={handleDeleteLayer}
               onSaveColorChanges={() => void handleSaveColorChanges()}
               onToggleBaseBlockFillHoles={handleToggleBaseBlockFillHoles}

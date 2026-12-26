@@ -521,10 +521,46 @@ export function separateSvgColors(rawSvg: string): {
   layers: ColorLayer[];
 } {
   const { meta, primitivesByColor, orderedColors } = extractSvgPrimitivesAndMeta(rawSvg);
+  const parsedSvg = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+  const namesMetadata = parsedSvg.querySelector('metadata#pecahwarna-color-names');
+  let savedNames: Record<string, string> = {};
+  if (namesMetadata?.textContent) {
+    let parsedNames: unknown;
+    try {
+      parsedNames = JSON.parse(namesMetadata.textContent);
+    } catch {
+      throw new Error('Metadata nama warna di SVG tidak valid.');
+    }
+    if (
+      !parsedNames ||
+      typeof parsedNames !== 'object' ||
+      Array.isArray(parsedNames) ||
+      Object.entries(parsedNames).some(
+        ([color, name]) =>
+          !/^#[0-9a-f]{6}$/i.test(color) ||
+          typeof name !== 'string',
+      )
+    ) {
+      throw new Error('Metadata nama warna di SVG tidak valid.');
+    }
+    savedNames = parsedNames as Record<string, string>;
+  }
 
   // Deduplicate Indonesian names if two distinct shades map to the same name
   const nameCounts = new Map<string, number>();
   const layers: ColorLayer[] = orderedColors.map((hex, idx) => {
+    const savedName = savedNames[hex.toUpperCase()];
+    if (savedName !== undefined) {
+      return {
+        id: `layer-${idx}-${hex.replace('#', '')}`,
+        name: savedName,
+        color: hex,
+        originalColors: [hex],
+        visible: true,
+        primitives: primitivesByColor.get(hex) ?? [],
+      };
+    }
+
     const baseName = getColorNameId(hex);
     const seen = (nameCounts.get(baseName) ?? 0) + 1;
     nameCounts.set(baseName, seen);
@@ -548,7 +584,7 @@ export async function buildBaseBlockLayer(
   viewBox: { x: number; y: number; width: number; height: number },
   designWidthCm: number,
   designHeightCm: number,
-  color = '#000000',
+  color = '#f0f0f0',
   fillHoles = false,
 ): Promise<ColorLayer> {
   if (
@@ -797,11 +833,15 @@ export function serializeColorLayersToSvg(
   layers: ColorLayer[],
   viewBox: { x: number; y: number; width: number; height: number },
 ): string {
-  const artwork = layers
-    .filter((layer) => layer.kind !== 'base-block')
+  const editableLayers = layers.filter((layer) => layer.kind !== 'base-block');
+  const artwork = editableLayers
     .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
     .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}">${artwork}</svg>`;
+  const savedNames = Object.fromEntries(
+    editableLayers.map((layer) => [layer.color.toUpperCase(), layer.name]),
+  );
+  const metadata = `<metadata id="pecahwarna-color-names">${escapeXmlAttr(JSON.stringify(savedNames))}</metadata>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}">${metadata}${artwork}</svg>`;
 }
 
 export async function buildLayerContourPrimitives(

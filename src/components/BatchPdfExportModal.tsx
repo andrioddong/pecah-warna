@@ -153,7 +153,7 @@ export function BatchPdfExportView({
         item.viewBox,
         item.designWidthCm,
         item.designHeightCm,
-        currentBlock?.color ?? '#000000',
+        currentBlock?.color ?? '#f0f0f0',
         fillHoles,
       );
       setItems((current) =>

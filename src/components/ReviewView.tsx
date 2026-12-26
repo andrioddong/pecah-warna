@@ -39,9 +39,10 @@ interface ReviewViewProps {
   shirtBgColor: string;
   layers: ColorLayer[];
   isAdmin: boolean;
-  hasUnsavedColorDeletes: boolean;
+  hasUnsavedColorChanges: boolean;
   isSavingColorChanges: boolean;
   onChangeLayers: (next: ColorLayer[]) => void;
+  onRenameLayer: (next: ColorLayer[]) => void;
   onDeleteLayer: (layer: ColorLayer, nextLayers: ColorLayer[]) => void;
   onSaveColorChanges: () => void;
   onToggleBaseBlockFillHoles: (fillHoles: boolean) => Promise<void>;
@@ -68,9 +69,10 @@ export function ReviewView({
   shirtBgColor,
   layers,
   isAdmin,
-  hasUnsavedColorDeletes,
+  hasUnsavedColorChanges,
   isSavingColorChanges,
   onChangeLayers,
+  onRenameLayer,
   onDeleteLayer,
   onSaveColorChanges,
   onToggleBaseBlockFillHoles,
@@ -218,7 +220,14 @@ export function ReviewView({
   };
 
   const updateLayer = (id: string, patch: Partial<ColorLayer>) => {
-    onChangeLayers(layers.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+    const nextLayers = layers.map((layer) =>
+      layer.id === id ? { ...layer, ...patch } : layer,
+    );
+    if (patch.name !== undefined) {
+      onRenameLayer(nextLayers);
+    } else {
+      onChangeLayers(nextLayers);
+    }
   };
 
   const toggleBaseBlockFillHoles = async (fillHoles: boolean) => {
@@ -471,7 +480,7 @@ export function ReviewView({
                   <RotateCcw size={12} />
                   Reset
                 </button>
-                {isAdmin && hasUnsavedColorDeletes && (
+                {isAdmin && hasUnsavedColorChanges && (
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
