@@ -1729,14 +1729,15 @@ button {
   gap: 3px;
   margin-inline: -22px;
   padding: 10px 22px 0;
-  background: #e8edf5;
+  background: #e1e6ef;
 }
 
 .batch-pdf-sheet-workspace {
   margin-top: -20px;
+  margin-inline: -22px;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: #e8edf5;
+  background: #e1e6ef;
 }
 
 .batch-pdf-sheet-tab {
@@ -1749,7 +1750,7 @@ button {
   border: 1px solid transparent;
   border-bottom: 2px solid transparent;
   border-radius: 8px 8px 0 0;
-  background: #f1f4f8;
+  background: #edf0f5;
   color: var(--ink-secondary);
   cursor: pointer;
   text-align: left;
@@ -1821,6 +1822,7 @@ button {
 }
 
 .batch-pdf-sheet-panel {
+  margin-inline: 22px;
   padding-top: 14px;
   background: var(--bg-surface);
 }
@@ -2099,6 +2101,10 @@ button {
     padding-inline: 14px;
   }
 
+  .batch-pdf-sheet-workspace {
+    margin-inline: -14px;
+  }
+
   .batch-pdf-sheet-tabs:not(.is-compact) {
     gap: 2px;
   }
@@ -2120,6 +2126,7 @@ button {
   }
 
   .batch-pdf-sheet-panel {
+    margin-inline: 14px;
     padding-top: 10px;
   }
 
