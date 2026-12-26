@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Download, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { mergeColorLayers, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -482,17 +482,6 @@ export function BatchPdfExportView({
           )}
         </div>
 
-        <div className="modal-footer">
-          <button
-            type="button"
-            className="btn btn-primary btn-lg"
-            disabled={!canExport}
-            onClick={() => void handleDownload()}
-          >
-            <Download size={16} />
-            {exporting ? 'Membuat PDF…' : 'Unduh PDF Satu Halaman'}
-          </button>
-        </div>
       </div>
     </section>
   );

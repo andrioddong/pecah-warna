@@ -1719,10 +1719,6 @@ button {
   box-shadow: var(--shadow-xs);
 }
 
-.batch-pdf-page .modal-footer {
-  flex-wrap: wrap;
-}
-
 .batch-pdf-sheet-tabs {
   display: grid;
   min-width: 0;
@@ -2192,8 +2188,7 @@ button {
 }
 
 @media (max-width: 640px) {
-  .batch-pdf-page .modal-body,
-  .batch-pdf-page .modal-footer {
+  .batch-pdf-page .modal-body {
     padding-inline: 14px;
   }
 
@@ -2262,16 +2257,6 @@ button {
 
   .gallery-toolbar-side.is-batch-selecting .btn {
     flex: 1 1 auto;
-  }
-
-  .batch-pdf-page .modal-footer {
-    align-items: stretch;
-    flex-direction: column-reverse;
-  }
-
-  .batch-pdf-page .modal-footer .btn {
-    justify-content: center;
-    width: 100%;
   }
 
   .batch-pdf-design-row {
