@@ -1729,7 +1729,7 @@ button {
   gap: 3px;
   margin-inline: -22px;
   padding: 10px 22px 0;
-  background: linear-gradient(180deg, #f1f5fb 0%, #eef2f8 100%);
+  background: #e8edf5;
 }
 
 .batch-pdf-sheet-workspace {
@@ -1749,7 +1749,7 @@ button {
   border: 1px solid transparent;
   border-bottom: 2px solid transparent;
   border-radius: 8px 8px 0 0;
-  background: rgba(255, 255, 255, 0.42);
+  background: #f1f4f8;
   color: var(--ink-secondary);
   cursor: pointer;
   text-align: left;
