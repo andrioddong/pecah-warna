@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { mergeColorLayers, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -197,6 +197,13 @@ export function BatchPdfExportView({
     }
   };
 
+  const activeSheetIndex = items.findIndex((item) => item.design.id === activeDesignId);
+  const nextSheet = items[activeSheetIndex + 1];
+
+  const handleNextSheet = () => {
+    if (nextSheet) setActiveDesignId(nextSheet.design.id);
+  };
+
   const handleDownload = async () => {
     setExporting(true);
     setError(null);
@@ -327,12 +334,24 @@ export function BatchPdfExportView({
                         <img src={previewSrc} alt="" />
                       </div>
                       <div className="batch-pdf-design-details">
-                        <div className="batch-pdf-design-info">
-                          <span className="batch-pdf-design-number">{index + 1}</span>
-                          <div>
-                            <strong>{item.title}</strong>
-                            <span>{item.layers.length} pecahan warna</span>
+                        <div className="batch-pdf-design-info-row">
+                          <div className="batch-pdf-design-info">
+                            <span className="batch-pdf-design-number">{index + 1}</span>
+                            <div>
+                              <strong>{item.title}</strong>
+                              <span>{item.layers.length} pecahan warna</span>
+                            </div>
                           </div>
+                          <button
+                            type="button"
+                            className="batch-pdf-next-sheet"
+                            onClick={handleNextSheet}
+                            disabled={!nextSheet}
+                            aria-label={nextSheet ? `Lanjut ke sheet ${activeSheetIndex + 2}` : 'Sudah di sheet terakhir'}
+                          >
+                            NEXT
+                            <ArrowRight size={15} aria-hidden="true" />
+                          </button>
                         </div>
                         <div className="batch-pdf-design-controls">
                           <label className="batch-pdf-width">

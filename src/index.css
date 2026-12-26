@@ -1728,6 +1728,57 @@ button {
   background: #e8edf5;
 }
 
+.batch-pdf-design-info-row {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.batch-pdf-next-sheet {
+  display: inline-flex;
+  min-height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid #cbdcff;
+  border-radius: 8px;
+  background:
+    radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.86), transparent 30%),
+    radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.36), transparent 46%),
+    linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
+  color: #155eef;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: filter 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.batch-pdf-next-sheet:hover:not(:disabled) {
+  filter: brightness(0.97);
+  box-shadow: 0 4px 12px rgba(21, 94, 239, 0.16);
+  transform: translateY(-1px);
+}
+
+.batch-pdf-next-sheet:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.batch-pdf-next-sheet:focus-visible {
+  outline: 3px solid rgba(21, 94, 239, 0.35);
+  outline-offset: 2px;
+}
+
+.batch-pdf-next-sheet:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.35);
+  opacity: 0.55;
+}
+
 .batch-pdf-sheet-tab-item {
   position: relative;
   min-width: 0;
@@ -2194,6 +2245,13 @@ button {
 
   .batch-pdf-sheet-tabs {
     padding-inline: 14px;
+  }
+
+  .batch-pdf-next-sheet {
+    min-height: 32px;
+    gap: 4px;
+    padding-inline: 9px;
+    font-size: 10px;
   }
 
   .batch-pdf-sheet-workspace {
