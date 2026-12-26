@@ -626,6 +626,7 @@ export async function buildBaseBlockLayer(
       </g>
     </svg>`;
     const doc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+    scope.activate();
     const imported = scope.project.importSVG(doc.documentElement as unknown as SVGElement, {
       insert: false,
       applyMatrix: true,
@@ -823,6 +824,7 @@ export async function mergeColorLayersWithKnockout(
         </g>
       </svg>`;
       const doc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+      scope.activate();
       const imported = scope.project.importSVG(doc.documentElement as unknown as SVGElement, {
         insert: false,
         applyMatrix: true,
@@ -1068,6 +1070,7 @@ async function uniteLayerPrimitives(
       </g>
     </svg>`;
     const doc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+    scope.activate();
     const imported = scope.project.importSVG(doc.documentElement as unknown as SVGElement, {
       insert: false,
       applyMatrix: true,
@@ -1227,6 +1230,7 @@ export async function buildLayerContourPrimitives(
       </g>
     </svg>`;
     const doc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+    scope.activate();
     const imported = scope.project.importSVG(doc.documentElement as unknown as SVGElement, {
       insert: false,
       applyMatrix: true,
