@@ -33,6 +33,8 @@ export function BatchPdfExportView({
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blockErrors, setBlockErrors] = useState<Record<string, string>>({});
+  const [updatingBlockIds, setUpdatingBlockIds] = useState<string[]>([]);
   const [activeDesignId, setActiveDesignId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
   const [focusedLayerIds, setFocusedLayerIds] = useState<Record<string, string | null>>({});
@@ -64,9 +66,13 @@ export function BatchPdfExportView({
             );
             const aspectRatio = viewBox.width / viewBox.height;
             const defaultWidthCm = 20;
-            const layers: ColorLayer[] = separated.layers.map((layer, index) =>
-              index === 0 ? { ...layer, name: 'Blok', color: '#000000' } : layer,
+            const blockLayer = await svgProcessor.buildBaseBlockLayer(
+              separated.layers,
+              viewBox,
+              defaultWidthCm,
+              Number((defaultWidthCm / aspectRatio).toFixed(2)),
             );
+            const layers: ColorLayer[] = [blockLayer, ...separated.layers];
             return {
               design,
               previewSrc: svgStringToDataUrl(design.svgContent),
@@ -130,6 +136,49 @@ export function BatchPdfExportView({
           : item,
       ),
     );
+  };
+
+  const toggleBaseBlockFillHoles = async (designId: string, fillHoles: boolean) => {
+    const item = items.find((entry) => entry.design.id === designId);
+    if (!item) return;
+
+    setUpdatingBlockIds((current) => [...current, designId]);
+    setBlockErrors((current) => ({ ...current, [designId]: '' }));
+    try {
+      const { buildBaseBlockLayer } = await import('../lib/svgProcessor');
+      const currentBlock = item.layers.find((layer) => layer.kind === 'base-block');
+      const sourceLayers = item.layers.filter((layer) => layer.kind !== 'base-block');
+      const rebuiltBlock = await buildBaseBlockLayer(
+        sourceLayers.length > 0 ? sourceLayers : currentBlock ? [currentBlock] : [],
+        item.viewBox,
+        item.designWidthCm,
+        item.designHeightCm,
+        currentBlock?.color ?? '#000000',
+        fillHoles,
+      );
+      setItems((current) =>
+        current.map((entry) =>
+          entry.design.id === designId
+            ? {
+                ...entry,
+                layers: entry.layers.map((layer) =>
+                  layer.kind === 'base-block'
+                    ? { ...layer, fillHoles, primitives: rebuiltBlock.primitives }
+                    : layer,
+                ),
+              }
+            : entry,
+        ),
+      );
+    } catch (blockError) {
+      setBlockErrors((current) => ({
+        ...current,
+        [designId]:
+          blockError instanceof Error ? blockError.message : 'Gagal memperbarui BLOK.',
+      }));
+    } finally {
+      setUpdatingBlockIds((current) => current.filter((id) => id !== designId));
+    }
   };
 
   const toggleLayerSelection = (designId: string, layerId: string) => {
@@ -229,6 +278,7 @@ export function BatchPdfExportView({
   const canExport =
     !loading &&
     !exporting &&
+    updatingBlockIds.length === 0 &&
     items.length >= 2 &&
     items.every((item) => item.layers.length > 0);
 
@@ -291,7 +341,7 @@ export function BatchPdfExportView({
                           aria-label={`Hapus sheet ${item.title} dari PDF massal`}
                           title={`Hapus ${item.title}`}
                           onClick={() => removeSheet(item.design.id)}
-                          disabled={exporting}
+                          disabled={exporting || updatingBlockIds.includes(item.design.id)}
                         >
                           <X size={12} aria-hidden="true" />
                         </button>
@@ -374,6 +424,25 @@ export function BatchPdfExportView({
                             Tinggi <strong>{item.designHeightCm.toFixed(1)} cm</strong>
                           </div>
                         </div>
+                        {item.layers.find((layer) => layer.kind === 'base-block') && (
+                          <label className="batch-pdf-fill-holes">
+                            <input
+                              type="checkbox"
+                              checked={
+                                item.layers.find((layer) => layer.kind === 'base-block')
+                                  ?.fillHoles ?? false
+                              }
+                              disabled={exporting || updatingBlockIds.includes(item.design.id)}
+                              onChange={(event) =>
+                                void toggleBaseBlockFillHoles(
+                                  item.design.id,
+                                  event.target.checked,
+                                )
+                              }
+                            />
+                            <span>Tutup lubang di dalam bentuk BLOK</span>
+                          </label>
+                        )}
                         <div
                           className={`batch-pdf-layer-editor ${item.layers.length >= 7 ? 'has-two-columns' : ''}`}
                         >
@@ -450,6 +519,11 @@ export function BatchPdfExportView({
                                 </div>
                               ))}
                             </div>
+                            {blockErrors[item.design.id] && (
+                              <p className="layer-contour-error" role="alert">
+                                BLOK: {blockErrors[item.design.id]}
+                              </p>
+                            )}
                             <p className="batch-pdf-layer-help">
                               Klik swatch untuk fokus preview. Centang minimal dua warna untuk
                               menggabungkannya di PDF ini.

@@ -80,6 +80,8 @@ export interface ColorLayer {
   id: string;
   name: string;
   color: string; // #RRGGBB
+  kind?: 'base-block';
+  fillHoles?: boolean;
   /** Positive values expand the plate; negative values inset it. */
   contourMm?: number;
   originalColors: string[];

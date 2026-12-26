@@ -304,13 +304,17 @@ export function App() {
       ]);
       const loadedDesign = await fetchDesignSvg(design);
       const { viewBox: sourceViewBox, layers: extracted } = svgProcessor.separateSvgColors(loadedDesign.svgContent);
-      const reviewLayers = extracted.map((layer, index) =>
-        index === 0 ? { ...layer, name: 'Blok', color: '#000000' } : layer
-      );
       const viewBox = svgProcessor.getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
+      const blockLayer = await svgProcessor.buildBaseBlockLayer(
+        extracted,
+        viewBox,
+        defaultW,
+        defaultH,
+      );
+      const reviewLayers = [blockLayer, ...extracted];
 
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         setIsStageLeaving(true);
@@ -374,6 +378,47 @@ export function App() {
   const handleResetLayers = () => {
     setLayers(originalLayers);
     showToast('Layer dikembalikan ke warna asli SVG.');
+  };
+
+  const handleToggleBaseBlockFillHoles = async (fillHoles: boolean) => {
+    if (!selectedDesign) return;
+    const { buildBaseBlockLayer } = await import('./lib/svgProcessor');
+    const currentBlock = layers.find((layer) => layer.kind === 'base-block');
+    const originalBlock = originalLayers.find((layer) => layer.kind === 'base-block');
+    const sourceLayers = layers.filter((layer) => layer.kind !== 'base-block');
+    const originalSourceLayers = originalLayers.filter((layer) => layer.kind !== 'base-block');
+    const [rebuiltBlock, rebuiltOriginalBlock] = await Promise.all([
+      buildBaseBlockLayer(
+        sourceLayers.length > 0 ? sourceLayers : originalSourceLayers,
+        svgViewBox,
+        designWidthCm,
+        designHeightCm,
+        currentBlock?.color ?? '#000000',
+        fillHoles,
+      ),
+      buildBaseBlockLayer(
+        originalSourceLayers,
+        svgViewBox,
+        designWidthCm,
+        designHeightCm,
+        originalBlock?.color ?? '#000000',
+        fillHoles,
+      ),
+    ]);
+    setLayers(
+      layers.map((layer) =>
+        layer.kind === 'base-block'
+          ? { ...layer, fillHoles, primitives: rebuiltBlock.primitives }
+          : layer,
+      ),
+    );
+    setOriginalLayers(
+      originalLayers.map((layer) =>
+        layer.kind === 'base-block'
+          ? { ...layer, fillHoles, primitives: rebuiltOriginalBlock.primitives }
+          : layer,
+      ),
+    );
   };
 
   const handleAdminLogin = async (email: string, password: string) => {
@@ -574,6 +619,7 @@ export function App() {
               shirtBgColor={shirtBgColor}
               layers={layers}
               onChangeLayers={setLayers}
+              onToggleBaseBlockFillHoles={handleToggleBaseBlockFillHoles}
               onMergeSelected={handleMergeSelected}
               onResetLayers={handleResetLayers}
               onBackToConfigure={() => handleSelectStep('configure')}

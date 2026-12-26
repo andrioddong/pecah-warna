@@ -543,6 +543,140 @@ export function separateSvgColors(rawSvg: string): {
   return { viewBox: meta.viewBox, layers };
 }
 
+export async function buildBaseBlockLayer(
+  sourceLayers: ColorLayer[],
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+  color = '#000000',
+  fillHoles = false,
+): Promise<ColorLayer> {
+  if (
+    !Number.isFinite(designWidthCm) ||
+    designWidthCm <= 0 ||
+    !Number.isFinite(designHeightCm) ||
+    designHeightCm <= 0
+  ) {
+    throw new Error('Ukuran desain harus valid untuk membuat BLOK.');
+  }
+  if (sourceLayers.length === 0) {
+    throw new Error('Tidak ada pecahan warna untuk membentuk BLOK.');
+  }
+
+  const { default: paper } = await import('paper');
+  const scope = new paper.PaperScope();
+  scope.setup(new scope.Size(1, 1));
+
+  try {
+    const scaleX = designWidthCm / viewBox.width;
+    const scaleY = designHeightCm / viewBox.height;
+    const paperUnitsPerCm = 96 / 2.54;
+    const layerMarkup = sourceLayers
+      .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
+      .join('');
+    const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" width="${designWidthCm}cm" height="${designHeightCm}cm" viewBox="0 0 ${designWidthCm} ${designHeightCm}">
+      <g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">
+        ${layerMarkup}
+      </g>
+    </svg>`;
+    const doc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+    const imported = scope.project.importSVG(doc.documentElement as unknown as SVGElement, {
+      insert: false,
+      applyMatrix: true,
+      expandShapes: true,
+    });
+    const paths = imported
+      .getItems({ class: scope.PathItem })
+      .filter((item) => !(item.parent instanceof scope.PathItem)) as paper.PathItem[];
+
+    let silhouette: paper.PathItem | null = null;
+    for (const item of paths) {
+      let shape: paper.PathItem | null = null;
+      if (item.fillColor) {
+        shape = item.clone({ insert: false });
+        shape.fillColor = color;
+        shape.strokeColor = null;
+      } else if (item.strokeColor) {
+        shape = item.outline({
+          width: item.strokeWidth,
+          join: item.strokeJoin,
+          cap: item.strokeCap,
+          miterLimit: item.miterLimit,
+          insert: false,
+        });
+        shape.fillColor = color;
+        shape.strokeColor = null;
+      }
+      if (!shape) continue;
+
+      silhouette = silhouette
+        ? silhouette.unite(shape, { insert: false })
+        : shape;
+    }
+
+    if (!silhouette || silhouette.isEmpty()) {
+      throw new Error('Tidak dapat membentuk siluet BLOK dari pecahan warna desain ini.');
+    }
+
+    if (fillHoles && silhouette instanceof scope.CompoundPath) {
+      for (const contour of silhouette.children) {
+        if (contour instanceof scope.Path) contour.clockwise = true;
+      }
+      silhouette.fillRule = 'nonzero';
+    }
+
+    silhouette.transform(
+      new scope.Matrix(
+        1 / (scaleX * paperUnitsPerCm),
+        0,
+        0,
+        1 / (scaleY * paperUnitsPerCm),
+        viewBox.x,
+        viewBox.y,
+      ),
+    );
+
+    const attributes: Record<string, string> = {
+      d: silhouette.pathData,
+      fill: color,
+      stroke: 'none',
+    };
+    if (fillHoles) {
+      attributes['fill-rule'] = 'nonzero';
+    } else if (silhouette.fillRule && silhouette.fillRule !== 'nonzero') {
+      attributes['fill-rule'] = silhouette.fillRule;
+    }
+
+    return {
+      id: 'base-block',
+      kind: 'base-block',
+      fillHoles,
+      name: 'BLOK',
+      color,
+      originalColors: Array.from(
+        new Set(sourceLayers.flatMap((layer) => layer.originalColors)),
+      ),
+      visible: true,
+      primitives: [
+        {
+          id: 'base-block-silhouette',
+          tagName: 'path',
+          attributes,
+          paintType: 'fill',
+          originalColor: color,
+          order: Math.min(
+            ...sourceLayers.flatMap((layer) =>
+              layer.primitives.map((primitive) => primitive.order),
+            ),
+          ),
+        },
+      ],
+    };
+  } finally {
+    scope.remove();
+  }
+}
+
 /**
  * Merges selected layer IDs into a single layer, preserving original paint order.
  */

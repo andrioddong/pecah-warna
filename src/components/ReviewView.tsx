@@ -39,6 +39,7 @@ interface ReviewViewProps {
   shirtBgColor: string;
   layers: ColorLayer[];
   onChangeLayers: (next: ColorLayer[]) => void;
+  onToggleBaseBlockFillHoles: (fillHoles: boolean) => Promise<void>;
   onMergeSelected: (ids: string[]) => void;
   onResetLayers: () => void;
   onBackToConfigure: () => void;
@@ -62,6 +63,7 @@ export function ReviewView({
   shirtBgColor,
   layers,
   onChangeLayers,
+  onToggleBaseBlockFillHoles,
   onMergeSelected,
   onResetLayers,
   onBackToConfigure,
@@ -76,6 +78,8 @@ export function ReviewView({
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
   const [focusedContourLayerId, setFocusedContourLayerId] = useState<string | null>(null);
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
+  const [updatingBaseBlock, setUpdatingBaseBlock] = useState(false);
+  const [baseBlockError, setBaseBlockError] = useState<string | null>(null);
   const contourRequestRef = useRef(0);
   const stripScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -205,6 +209,20 @@ export function ReviewView({
 
   const updateLayer = (id: string, patch: Partial<ColorLayer>) => {
     onChangeLayers(layers.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  };
+
+  const toggleBaseBlockFillHoles = async (fillHoles: boolean) => {
+    setUpdatingBaseBlock(true);
+    setBaseBlockError(null);
+    try {
+      await onToggleBaseBlockFillHoles(fillHoles);
+    } catch (error) {
+      setBaseBlockError(
+        error instanceof Error ? error.message : 'Gagal memperbarui BLOK.',
+      );
+    } finally {
+      setUpdatingBaseBlock(false);
+    }
   };
 
   const focusPdfLayer = (id: string) => {
@@ -565,6 +583,19 @@ export function ReviewView({
                         }}
                       />
                     </label>
+                    {layer.kind === 'base-block' && (
+                      <label className="layer-contour-control">
+                        <input
+                          type="checkbox"
+                          checked={layer.fillHoles ?? false}
+                          disabled={updatingBaseBlock}
+                          onChange={(event) =>
+                            void toggleBaseBlockFillHoles(event.target.checked)
+                          }
+                        />
+                        <span>Tutup lubang di dalam bentuk</span>
+                      </label>
+                    )}
                     {contourResults[layer.id]?.contourMm === layer.contourMm &&
                       contourResults[layer.id]?.error && (
                         <p className="layer-contour-error" role="alert">
@@ -575,6 +606,11 @@ export function ReviewView({
                 );
               })}
             </div>
+            {baseBlockError && (
+              <p className="layer-contour-error" role="alert">
+                BLOK: {baseBlockError}
+              </p>
+            )}
             {pendingContourLayers.length > 0 && (
               <p className="layer-contour-status" role="status">
                 Menghitung kontur vektor...
