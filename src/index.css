@@ -3133,6 +3133,24 @@ body {
   box-shadow: 0 9px 24px rgba(21, 94, 239, 0.09);
 }
 
+.gallery-count-pill {
+  position: absolute;
+  z-index: 3;
+  top: 16px;
+  right: 18px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.78);
+  color: #365b9e;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(44, 80, 144, 0.08);
+  backdrop-filter: blur(8px);
+}
+
 .gallery-hero::before,
 .gallery-hero::after {
   position: absolute;
@@ -4062,8 +4080,14 @@ body {
     padding: 16px 18px;
   }
 
+  .gallery-count-pill {
+    top: 12px;
+    right: 12px;
+  }
+
   .gallery-hero .page-title {
     font-size: clamp(23px, 4vw, 29px);
+    padding-right: 84px;
   }
 
   .gallery-hero-art {
@@ -4195,6 +4219,13 @@ body {
     grid-template-columns: 1fr;
     min-height: auto;
     padding: 15px 16px;
+  }
+
+  .gallery-count-pill {
+    top: 10px;
+    right: 10px;
+    padding: 6px 9px;
+    font-size: 11px;
   }
 
   .gallery-hero-art {

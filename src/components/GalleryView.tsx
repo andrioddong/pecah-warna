@@ -224,6 +224,11 @@ export function GalleryView({
             alt=""
           />
         </div>
+        {!loading && (
+          <span className="gallery-count-pill" aria-live="polite">
+            {totalDesigns} desain
+          </span>
+        )}
       </section>
 
       {auth.mode === 'demo' && auth.isAdmin && (
@@ -313,13 +318,11 @@ export function GalleryView({
               Pilih beberapa
             </button>
           )}
-          <span className="gallery-result-count" aria-live="polite">
-            {isBatchSelectionMode
-              ? `${selectedBatchDesigns.length} desain dipilih`
-              : loading
-                ? null
-                : `${totalDesigns} desain`}
-          </span>
+          {isBatchSelectionMode && (
+            <span className="gallery-result-count" aria-live="polite">
+              {selectedBatchDesigns.length} desain dipilih
+            </span>
+          )}
           {!isBatchSelectionMode && (
             <div className="gallery-view-toggle" role="group" aria-label="Tampilan galeri">
               <button
