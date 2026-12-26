@@ -240,10 +240,6 @@ export function BatchPdfExportView({
             </div>
           ) : (
             <>
-              <div className="batch-pdf-cross-note">
-                Cross otomatis: sepasang di kiri dan kanan, dengan jarak 0,5 cm di atas setiap
-                pecahan warna.
-              </div>
               <div className="batch-pdf-sheet-tabs" role="tablist" aria-label="Pilih desain PDF">
                 {items.map((item, index) => {
                   const isActive = item.design.id === activeDesignId;

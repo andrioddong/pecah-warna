@@ -1730,16 +1730,6 @@ button {
   line-height: 1.5;
 }
 
-.batch-pdf-cross-note {
-  padding: 11px 13px;
-  border: 1px solid #cbdaf0;
-  border-radius: var(--radius-xs);
-  background: #edf4ff;
-  color: #344966;
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
 .batch-pdf-sheet-tabs {
   display: flex;
   min-width: 0;
