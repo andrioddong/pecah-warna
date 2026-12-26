@@ -1740,16 +1740,87 @@ button {
   line-height: 1.5;
 }
 
+.batch-pdf-sheet-tabs {
+  display: flex;
+  min-width: 0;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 8px 8px 0;
+  border-bottom: 1px solid var(--border-light);
+  background: #f4f7fc;
+  scrollbar-width: thin;
+}
+
+.batch-pdf-sheet-tab {
+  display: flex;
+  min-width: 120px;
+  max-width: 220px;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.batch-pdf-sheet-tab:hover {
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink-primary);
+}
+
+.batch-pdf-sheet-tab.is-active {
+  position: relative;
+  margin-bottom: -1px;
+  border-color: var(--border-light);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.batch-pdf-sheet-tab:focus-visible {
+  outline: 2px solid #155eef;
+  outline-offset: -2px;
+}
+
+.batch-pdf-sheet-number {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  place-items: center;
+  border-radius: 6px;
+  background: #e5efff;
+  color: #155eef;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.batch-pdf-sheet-tab.is-active .batch-pdf-sheet-number {
+  background: #155eef;
+  color: #fff;
+}
+
+.batch-pdf-sheet-title {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .batch-pdf-design-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
 .batch-pdf-design-row {
   display: grid;
   min-width: 0;
-  grid-template-columns: 132px minmax(0, 1fr);
+  grid-template-columns: minmax(220px, 0.42fr) minmax(0, 1fr);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
@@ -1759,7 +1830,7 @@ button {
 .batch-pdf-design-preview {
   position: relative;
   display: grid;
-  min-height: 138px;
+  min-height: 250px;
   place-items: center;
   padding: 10px;
   background:
@@ -2020,7 +2091,13 @@ button {
   }
 
   .batch-pdf-design-row {
-    grid-template-columns: 120px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .batch-pdf-design-preview {
+    min-height: 240px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-light);
   }
 
   .batch-pdf-design-controls {
@@ -2058,7 +2135,7 @@ button {
   }
 
   .batch-pdf-design-row {
-    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .batch-pdf-width {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { Download } from 'lucide-react';
 import { mergeColorLayers, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
@@ -31,6 +31,7 @@ export function BatchPdfExportView({
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeDesignId, setActiveDesignId] = useState<string | null>(null);
   const [expandedDesignIds, setExpandedDesignIds] = useState<string[]>([]);
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
   const [focusedLayerIds, setFocusedLayerIds] = useState<Record<string, string | null>>({});
@@ -77,7 +78,10 @@ export function BatchPdfExportView({
             };
           }),
         );
-        if (active) setItems(prepared);
+        if (active) {
+          setItems(prepared);
+          setActiveDesignId(prepared[0]?.design.id ?? null);
+        }
       })
       .catch((loadError: unknown) => {
         if (active) {
@@ -168,6 +172,22 @@ export function BatchPdfExportView({
     setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
   };
 
+  const handleSheetKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex = index;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % items.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + items.length) % items.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = items.length - 1;
+    else return;
+
+    event.preventDefault();
+    const nextDesignId = items[nextIndex]?.design.id;
+    if (nextDesignId) {
+      setActiveDesignId(nextDesignId);
+      document.getElementById(`batch-pdf-sheet-tab-${nextIndex}`)?.focus();
+    }
+  };
+
   const handleDownload = async () => {
     setExporting(true);
     setError(null);
@@ -205,8 +225,8 @@ export function BatchPdfExportView({
               PDF Massal Hitam-Putih
             </h2>
             <p className="batch-pdf-description">
-              Atur lebar tiap desain. Pecahan warna tersusun ke samping, dan setiap desain
-              mendapat baris baru pada satu halaman PDF.
+              Pilih sheet di atas untuk mengatur satu desain secara penuh. Pecahan warna tersusun
+              ke samping, dan setiap desain mendapat baris baru pada satu halaman PDF.
             </p>
           </div>
         </div>
@@ -224,40 +244,70 @@ export function BatchPdfExportView({
                 Cross otomatis: sepasang di kiri dan kanan, dengan jarak 0,5 cm di atas setiap
                 pecahan warna.
               </div>
-              <div className="batch-pdf-design-grid">
+              <div className="batch-pdf-sheet-tabs" role="tablist" aria-label="Pilih desain PDF">
                 {items.map((item, index) => {
-                  const focusedLayerId = focusedLayerIds[item.design.id];
-                  const focusedLayer = item.layers.find((layer) => layer.id === focusedLayerId);
-                  const previewSrc = focusedLayer
-                    ? svgStringToDataUrl(
-                        `<svg xmlns="http://www.w3.org/2000/svg" width="${item.viewBox.width}" height="${item.viewBox.height}" viewBox="${item.viewBox.x} ${item.viewBox.y} ${item.viewBox.width} ${item.viewBox.height}">${renderLayerPrimitivesMarkup(focusedLayer, 'color')}</svg>`,
-                      )
-                    : item.previewSrc;
+                  const isActive = item.design.id === activeDesignId;
                   return (
-                    <div className="batch-pdf-design-row" key={item.design.id}>
-                        <div
-                          className={`batch-pdf-design-preview ${focusedLayer ? 'is-color-focused' : ''}`}
-                          role="img"
-                          aria-label={
-                            focusedLayer
-                              ? `Preview ${item.title}, fokus warna ${focusedLayer.name}`
-                              : `Preview desain ${item.title}`
-                          }
-                        >
-                          <img src={previewSrc} alt="" />
-                          {focusedLayer && (
-                            <span className="batch-pdf-preview-focus-label">
-                              {focusedLayer.name}
-                            </span>
-                          )}
-                        </div>
-                    <div className="batch-pdf-design-details">
+                    <button
+                      type="button"
+                      className={`batch-pdf-sheet-tab ${isActive ? 'is-active' : ''}`}
+                      id={`batch-pdf-sheet-tab-${index}`}
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-controls="batch-pdf-sheet-panel"
+                      tabIndex={isActive ? 0 : -1}
+                      title={item.title}
+                      key={item.design.id}
+                      onClick={() => setActiveDesignId(item.design.id)}
+                      onKeyDown={(event) => handleSheetKeyDown(event, index)}
+                    >
+                      <span className="batch-pdf-sheet-number">{index + 1}</span>
+                      <span className="batch-pdf-sheet-title">{item.title}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {items.map((item, index) => {
+                if (item.design.id !== activeDesignId) return null;
+                const focusedLayerId = focusedLayerIds[item.design.id];
+                const focusedLayer = item.layers.find((layer) => layer.id === focusedLayerId);
+                const previewSrc = focusedLayer
+                  ? svgStringToDataUrl(
+                      `<svg xmlns="http://www.w3.org/2000/svg" width="${item.viewBox.width}" height="${item.viewBox.height}" viewBox="${item.viewBox.x} ${item.viewBox.y} ${item.viewBox.width} ${item.viewBox.height}">${renderLayerPrimitivesMarkup(focusedLayer, 'color')}</svg>`,
+                    )
+                  : item.previewSrc;
+                return (
+                  <div
+                    className="batch-pdf-design-grid"
+                    id="batch-pdf-sheet-panel"
+                    role="tabpanel"
+                    aria-labelledby={`batch-pdf-sheet-tab-${index}`}
+                    key={item.design.id}
+                  >
+                    <div className="batch-pdf-design-row">
+                      <div
+                        className={`batch-pdf-design-preview ${focusedLayer ? 'is-color-focused' : ''}`}
+                        role="img"
+                        aria-label={
+                          focusedLayer
+                            ? `Preview ${item.title}, fokus warna ${focusedLayer.name}`
+                            : `Preview desain ${item.title}`
+                        }
+                      >
+                        <img src={previewSrc} alt="" />
+                        {focusedLayer && (
+                          <span className="batch-pdf-preview-focus-label">
+                            {focusedLayer.name}
+                          </span>
+                        )}
+                      </div>
+                      <div className="batch-pdf-design-details">
                       <div className="batch-pdf-design-info">
                         <span className="batch-pdf-design-number">{index + 1}</span>
                         <div>
                           <strong>{item.title}</strong>
                           <span>{item.layers.length} pecahan warna</span>
-                        </div>
+                          </div>
                       </div>
                       <div className="batch-pdf-design-controls">
                         <label className="batch-pdf-width">
@@ -360,9 +410,9 @@ export function BatchPdfExportView({
                       </div>
                     )}
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                );
+              })}
 
               <div className="batch-pdf-summary">
                 <strong>
