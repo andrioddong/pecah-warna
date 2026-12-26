@@ -1945,8 +1945,8 @@ button {
 
 .batch-pdf-width {
   display: flex;
-  min-width: 110px;
-  flex: 1 1 115px;
+  min-width: 0;
+  width: min(100%, 180px);
   flex-direction: column;
   gap: 4px;
 }
@@ -1978,32 +1978,33 @@ button {
 
 .batch-pdf-design-controls {
   display: grid;
-  grid-template-columns: minmax(95px, 1fr) auto auto;
+  grid-template-columns: minmax(120px, 180px) auto auto;
   align-items: end;
   gap: 10px;
 }
 
 .batch-pdf-layer-editor {
-  grid-column: 1 / -1;
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: 7px;
-  padding: 11px;
-  border-top: 1px solid var(--border-light);
-  background: var(--bg-canvas);
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-xs);
+  background: #f8fafd;
 }
 
 .batch-pdf-layer-editor-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 2px;
+  gap: 6px;
+  margin-bottom: 1px;
 }
 
 .batch-pdf-layer-editor-heading > strong {
   color: var(--ink-primary);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .batch-pdf-layer-editor-actions {
@@ -2015,20 +2016,21 @@ button {
 
 .batch-pdf-layer-row {
   display: grid;
-  grid-template-columns: 24px 18px minmax(0, 1fr);
+  grid-template-columns: 20px 16px minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .batch-pdf-layer-check {
   display: grid;
   place-items: center;
+  justify-self: center;
 }
 
 .batch-pdf-layer-swatch {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   padding: 0;
   border: 1px solid rgba(30, 41, 59, 0.15);
   border-radius: 5px;
@@ -2055,14 +2057,16 @@ button {
 
 .batch-pdf-layer-name {
   min-width: 0;
-  padding-block: 6px;
+  min-height: 30px;
+  padding: 4px 7px;
+  font-size: 11.5px;
 }
 
 .batch-pdf-layer-help {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   color: var(--ink-muted);
-  font-size: 11px;
-  line-height: 1.45;
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .batch-pdf-summary {
@@ -2140,7 +2144,7 @@ button {
   }
 
   .batch-pdf-design-controls {
-    grid-template-columns: minmax(110px, 1fr) auto;
+    grid-template-columns: minmax(110px, 180px) auto;
   }
 
   .batch-pdf-edit-button {
