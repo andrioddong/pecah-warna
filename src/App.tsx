@@ -217,6 +217,13 @@ export function App() {
     setCanDownloadBatchPdf(Boolean(handler));
   }, []);
 
+  const resetBatchWorkflow = useCallback(() => {
+    setBatchPdfDesigns(null);
+    setBatchSelectedDesigns([]);
+    setCanDownloadBatchPdf(false);
+    batchPdfDownloadRef.current = null;
+  }, []);
+
   useEffect(() => {
     const currentState =
       window.history.state && typeof window.history.state === 'object'
@@ -229,15 +236,17 @@ export function App() {
         ? event.state[APP_HISTORY_KEY]
         : 'gallery';
       setShowDownloadHistory(false);
+      if (nextStep === 'gallery') resetBatchWorkflow();
       setStep(nextStep);
       scrollToTop('instant');
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [resetBatchWorkflow]);
 
   const handleSelectStep = (nextStep: AppStep) => {
+    if (nextStep === 'gallery') resetBatchWorkflow();
     if (nextStep === step) return;
     setShowDownloadHistory(false);
     window.history.pushState(
@@ -757,8 +766,7 @@ export function App() {
                         'error',
                       );
                     });
-                  setBatchPdfDesigns(null);
-                  setBatchSelectedDesigns([]);
+                  resetBatchWorkflow();
                   handleSelectStep('gallery');
                 }}
               />
