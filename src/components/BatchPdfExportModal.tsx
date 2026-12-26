@@ -311,11 +311,6 @@ export function BatchPdfExportView({
                         }
                       >
                         <img src={previewSrc} alt="" />
-                        {focusedLayer && (
-                          <span className="batch-pdf-preview-focus-label">
-                            {focusedLayer.name}
-                          </span>
-                        )}
                       </div>
                       <div className="batch-pdf-design-details">
                         <div className="batch-pdf-design-info">
