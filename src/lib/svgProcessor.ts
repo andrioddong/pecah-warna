@@ -792,6 +792,10 @@ export async function mergeColorLayersWithKnockout(
 ): Promise<ColorLayer[]> {
   const mergedLayers = mergeColorLayers(layers, layerIdsToMerge);
   const selectedIds = new Set(layerIdsToMerge);
+  const mergedLayer = mergedLayers.find(
+    (layer) => !layers.some((source) => source.id === layer.id),
+  );
+  if (!mergedLayer) return mergedLayers;
   const knockoutLayers = layers.filter(
     (layer) => selectedIds.has(layer.id) && layer.kind !== 'base-block',
   );
@@ -803,7 +807,6 @@ export async function mergeColorLayersWithKnockout(
       layer.kind !== 'base-block' &&
       !isPureWhiteColor(layer.color),
   );
-  if (targetLayers.length === 0) return mergedLayers;
 
   const { default: paper } = await import('paper');
   const scope = new paper.PaperScope();
@@ -865,6 +868,34 @@ export async function mergeColorLayersWithKnockout(
     }
     if (!knockout || knockout.isEmpty()) return mergedLayers;
 
+    const blockLayer = layers.find(
+      (layer) => selectedIds.has(layer.id) && layer.kind === 'base-block',
+    );
+    const otherSelectedLayers = layers.filter(
+      (layer) => selectedIds.has(layer.id) && layer.kind !== 'base-block',
+    );
+    const mergedPrimitives = await uniteLayerPrimitives(
+      mergedLayer,
+      mergedLayer.primitives,
+      viewBox,
+      designWidthCm,
+      designHeightCm,
+    );
+    const contourSourcePrimitives = blockLayer?.primitives;
+    const contourOtherPrimitives = otherSelectedLayers.flatMap(
+      (layer) => layer.primitives,
+    );
+    const fusedLayer: ColorLayer = {
+      ...mergedLayer,
+      primitives: mergedPrimitives,
+      ...(contourSourcePrimitives
+        ? {
+            contourSourcePrimitives,
+            contourOtherPrimitives,
+          }
+        : {}),
+    };
+
     const replacedLayers = await Promise.all(
       targetLayers.map(async (layer) => {
         const silhouette = importSilhouette(layer);
@@ -904,7 +935,11 @@ export async function mergeColorLayersWithKnockout(
     const replacements = new Map(
       targetLayers.map((layer, index) => [layer.id, replacedLayers[index]]),
     );
-    return mergedLayers.map((layer) => replacements.get(layer.id) ?? layer);
+    return mergedLayers.map((layer) =>
+      layer.id === fusedLayer.id
+        ? fusedLayer
+        : replacements.get(layer.id) ?? layer,
+    );
   } finally {
     scope.remove();
   }
@@ -1010,6 +1045,95 @@ export function renderLayerPrimitivesMarkup(
   }).join('');
 }
 
+async function uniteLayerPrimitives(
+  layer: ColorLayer,
+  primitives: SvgPrimitive[],
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+): Promise<SvgPrimitive[]> {
+  if (primitives.length < 2) return primitives;
+
+  const { default: paper } = await import('paper');
+  const scope = new paper.PaperScope();
+  scope.setup(new scope.Size(1, 1));
+  try {
+    const scaleX = designWidthCm / viewBox.width;
+    const scaleY = designHeightCm / viewBox.height;
+    const paperUnitsPerCm = 96 / 2.54;
+    const sourceLayer = { ...layer, primitives };
+    const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" width="${designWidthCm}cm" height="${designHeightCm}cm" viewBox="0 0 ${designWidthCm} ${designHeightCm}">
+      <g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">
+        ${renderLayerPrimitivesMarkup(sourceLayer, 'color')}
+      </g>
+    </svg>`;
+    const doc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+    const imported = scope.project.importSVG(doc.documentElement as unknown as SVGElement, {
+      insert: false,
+      applyMatrix: true,
+      expandShapes: true,
+    });
+    const paths = imported
+      .getItems({ class: scope.PathItem })
+      .filter((item) => !(item.parent instanceof scope.PathItem)) as paper.PathItem[];
+    let silhouette: paper.PathItem | null = null;
+    for (const item of paths) {
+      let shape: paper.PathItem | null = null;
+      if (item.fillColor) {
+        shape = item.clone({ insert: false });
+        shape.fillColor = layer.color;
+        shape.strokeColor = null;
+      } else if (item.strokeColor) {
+        shape = item.outline({
+          width: item.strokeWidth,
+          join: item.strokeJoin,
+          cap: item.strokeCap,
+          miterLimit: item.miterLimit,
+          insert: false,
+        });
+        shape.fillColor = layer.color;
+        shape.strokeColor = null;
+      }
+      if (!shape) continue;
+      silhouette = silhouette
+        ? silhouette.unite(shape, { insert: false })
+        : shape;
+    }
+    if (!silhouette || silhouette.isEmpty()) {
+      throw new Error(`Tidak dapat melebur geometri layer "${layer.name}".`);
+    }
+
+    silhouette.transform(
+      new scope.Matrix(
+        1 / (scaleX * paperUnitsPerCm),
+        0,
+        0,
+        1 / (scaleY * paperUnitsPerCm),
+        viewBox.x,
+        viewBox.y,
+      ),
+    );
+    const attributes: Record<string, string> = {
+      d: silhouette.pathData,
+      fill: layer.color,
+      stroke: 'none',
+    };
+    if (silhouette.fillRule && silhouette.fillRule !== 'nonzero') {
+      attributes['fill-rule'] = silhouette.fillRule;
+    }
+    return [{
+      id: `union-${layer.id}`,
+      tagName: 'path',
+      attributes,
+      paintType: 'fill',
+      originalColor: layer.color,
+      order: Math.min(...primitives.map((primitive) => primitive.order)),
+    }];
+  } finally {
+    scope.remove();
+  }
+}
+
 export function serializeColorLayersToSvg(
   layers: ColorLayer[],
   viewBox: { x: number; y: number; width: number; height: number },
@@ -1039,6 +1163,34 @@ export async function buildLayerContourPrimitives(
     throw new Error('Nilai kontur harus berupa angka yang valid.');
   }
   if (contourMm === 0) return layer.primitives;
+  if (layer.contourSourcePrimitives?.length) {
+    const contourSourceLayer: ColorLayer = {
+      ...layer,
+      contourSourcePrimitives: undefined,
+      contourOtherPrimitives: undefined,
+      primitives: layer.contourSourcePrimitives,
+    };
+    const contouredSource = await buildLayerContourPrimitives(
+      contourSourceLayer,
+      viewBox,
+      designWidthCm,
+      designHeightCm,
+      contourMm,
+    );
+    const contourPrimitives = [
+      ...contouredSource,
+      ...(layer.contourOtherPrimitives ?? []),
+    ];
+    return contourPrimitives.length > 1
+      ? uniteLayerPrimitives(
+          layer,
+          contourPrimitives,
+          viewBox,
+          designWidthCm,
+          designHeightCm,
+        )
+      : contourPrimitives;
+  }
   if (layer.contourPrimitiveIds?.length) {
     const contourIds = new Set(layer.contourPrimitiveIds);
     const contourLayer: ColorLayer = {
