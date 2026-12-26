@@ -10,7 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { isLightColor } from '../lib/colorNames';
+import { isLightColor, isPureWhiteColor } from '../lib/colorNames';
 import {
   computeArtboardBounds,
   getCrossStrokeForBg,
@@ -107,8 +107,13 @@ export function ReviewView({
       }),
     [contourResults, layers],
   );
+  const listedLayers = layersWithContours.filter(
+    (layer) => !isPureWhiteColor(layer.color),
+  );
   const finalLayers = useMemo(
-    () => layersWithContours.filter((layer) => layer.visible),
+    () => layersWithContours.filter(
+      (layer) => layer.visible && !isPureWhiteColor(layer.color),
+    ),
     [layersWithContours],
   );
   const pendingContourLayers = layers.filter(
@@ -199,7 +204,11 @@ export function ReviewView({
   );
 
   const autoMergePreviewCount = useMemo(
-    () => autoMergeSimilarLayers(layers, autoThreshold).length,
+    () =>
+      autoMergeSimilarLayers(
+        layers.filter((layer) => !isPureWhiteColor(layer.color)),
+        autoThreshold,
+      ).length,
     [autoThreshold, layers]
   );
 
@@ -214,8 +223,14 @@ export function ReviewView({
   };
 
   const handleAutoMerge = () => {
-    const merged = autoMergeSimilarLayers(layers, autoThreshold);
-    onChangeLayers(merged);
+    const mergeableLayers = layers.filter(
+      (layer) => !isPureWhiteColor(layer.color),
+    );
+    const hiddenWhiteLayers = layers.filter((layer) =>
+      isPureWhiteColor(layer.color),
+    );
+    const merged = autoMergeSimilarLayers(mergeableLayers, autoThreshold);
+    onChangeLayers([...merged, ...hiddenWhiteLayers]);
     setSelectedIds([]);
   };
 
@@ -466,7 +481,7 @@ export function ReviewView({
           {/* Layer Warna & Gabung Warna */}
           <div className="panel-card">
             <div className="panel-card-header">
-              <h2 className="panel-title">Daftar Warna ({layers.length})</h2>
+              <h2 className="panel-title">Daftar Warna ({listedLayers.length})</h2>
               <div className="layer-header-actions">
                 <button
                   type="button"
@@ -493,7 +508,7 @@ export function ReviewView({
               </div>
             </div>
             <div className="layer-list">
-              {layers.map((layer) => {
+              {listedLayers.map((layer) => {
                 const isSelected = selectedIds.includes(layer.id);
                 return (
                   <div

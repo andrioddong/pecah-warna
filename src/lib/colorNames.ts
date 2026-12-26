@@ -4,6 +4,10 @@ export interface RGB {
   b: number;
 }
 
+export function isPureWhiteColor(hex: string): boolean {
+  return hex.trim().toUpperCase() === '#FFFFFF';
+}
+
 const NAMED_COLORS_CACHE: Record<string, string> = {
   black: '#000000',
   white: '#FFFFFF',

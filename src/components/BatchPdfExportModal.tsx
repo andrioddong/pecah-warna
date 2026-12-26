@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { mergeColorLayers, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
+import { isPureWhiteColor } from '../lib/colorNames';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
   calculateBatchPdfLayout,
@@ -41,7 +42,12 @@ export function BatchPdfExportView({
   const downloadHandlerRef = useRef<() => void>(() => undefined);
   const exportDesigns = useMemo(
     () =>
-      items.map(({ design: _design, aspectRatio: _aspectRatio, ...item }) => item),
+      items.map(({ design: _design, aspectRatio: _aspectRatio, ...item }) => ({
+        ...item,
+        layers: item.layers.filter(
+          (layer) => layer.visible && !isPureWhiteColor(layer.color),
+        ),
+      })),
     [items],
   );
   const layoutSummary = useMemo(
@@ -357,7 +363,10 @@ export function BatchPdfExportView({
                 {items.map((item, index) => {
                 if (item.design.id !== activeDesignId) return null;
                 const focusedLayerId = focusedLayerIds[item.design.id];
-                const focusedLayer = item.layers.find((layer) => layer.id === focusedLayerId);
+                const editorLayers = item.layers.filter(
+                  (layer) => !isPureWhiteColor(layer.color),
+                );
+                const focusedLayer = editorLayers.find((layer) => layer.id === focusedLayerId);
                 const previewSrc = focusedLayer
                   ? svgStringToDataUrl(
                       `<svg xmlns="http://www.w3.org/2000/svg" width="${item.viewBox.width}" height="${item.viewBox.height}" viewBox="${item.viewBox.x} ${item.viewBox.y} ${item.viewBox.width} ${item.viewBox.height}">${renderLayerPrimitivesMarkup(focusedLayer, 'color')}</svg>`,
@@ -389,7 +398,7 @@ export function BatchPdfExportView({
                             <span className="batch-pdf-design-number">{index + 1}</span>
                             <div>
                               <strong>{item.title}</strong>
-                              <span>{item.layers.length} pecahan warna</span>
+                              <span>{editorLayers.length} pecahan warna</span>
                             </div>
                           </div>
                           <button
@@ -444,7 +453,7 @@ export function BatchPdfExportView({
                           </label>
                         )}
                         <div
-                          className={`batch-pdf-layer-editor ${item.layers.length >= 7 ? 'has-two-columns' : ''}`}
+                          className={`batch-pdf-layer-editor ${editorLayers.length >= 7 ? 'has-two-columns' : ''}`}
                         >
                             <div className="batch-pdf-layer-editor-heading">
                               <strong>Edit pecahan warna</strong>
@@ -475,9 +484,9 @@ export function BatchPdfExportView({
                               </div>
                             </div>
                             <div className="batch-pdf-layer-list">
-                              {(item.layers.length >= 7
-                                ? [item.layers.slice(0, 6), item.layers.slice(6)]
-                                : [item.layers]
+                              {(editorLayers.length >= 7
+                                ? [editorLayers.slice(0, 6), editorLayers.slice(6)]
+                                : [editorLayers]
                               ).map((layers, columnIndex) => (
                                 <div className="batch-pdf-layer-column" key={columnIndex}>
                                   {layers.map((layer, layerIndex) => {
