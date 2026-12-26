@@ -740,8 +740,17 @@ export function mergeColorLayers(
 
   // Choose dominant layer (most primitives) as default color if not explicitly given
   const dominant = [...toMerge].sort((a, b) => b.primitives.length - a.primitives.length)[0];
+  const baseBlock = toMerge.find((layer) => layer.kind === 'base-block');
   const mergedColor = normalizeColor(targetColor) ?? dominant.color;
   const mergedName = targetName?.trim() || dominant.name;
+  const contourPrimitiveIds = Array.from(
+    new Set([
+      ...toMerge.flatMap((layer) => layer.contourPrimitiveIds ?? []),
+      ...(baseBlock?.primitives.map((primitive) => primitive.id) ?? []),
+    ]),
+  );
+  const contourSource =
+    baseBlock ?? toMerge.find((layer) => layer.contourPrimitiveIds?.length);
 
   const combinedPrimitives = toMerge
     .flatMap((l) => l.primitives)
@@ -752,7 +761,8 @@ export function mergeColorLayers(
     id: `merged-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: mergedName,
     color: mergedColor,
-    contourMm: dominant.contourMm ?? 0,
+    contourMm: contourSource?.contourMm ?? dominant.contourMm ?? 0,
+    ...(contourPrimitiveIds.length > 0 ? { contourPrimitiveIds } : {}),
     originalColors,
     visible: toMerge.some((l) => l.visible),
     primitives: combinedPrimitives,
@@ -795,11 +805,21 @@ export function autoMergeSimilarLayers(layers: ColorLayer[], threshold: number):
   return groups.map((grp) => {
     if (grp.length === 1) return grp[0];
     const dominant = [...grp].sort((a, b) => b.primitives.length - a.primitives.length)[0];
+    const baseBlock = grp.find((layer) => layer.kind === 'base-block');
+    const contourPrimitiveIds = Array.from(
+      new Set([
+        ...grp.flatMap((layer) => layer.contourPrimitiveIds ?? []),
+        ...(baseBlock?.primitives.map((primitive) => primitive.id) ?? []),
+      ]),
+    );
+    const contourSource =
+      baseBlock ?? grp.find((layer) => layer.contourPrimitiveIds?.length);
     return {
       id: `auto-${dominant.id}`,
       name: dominant.name,
       color: dominant.color,
-      contourMm: dominant.contourMm ?? 0,
+      contourMm: contourSource?.contourMm ?? dominant.contourMm ?? 0,
+      ...(contourPrimitiveIds.length > 0 ? { contourPrimitiveIds } : {}),
       originalColors: Array.from(new Set(grp.flatMap((g) => g.originalColors))),
       visible: grp.some((g) => g.visible),
       primitives: grp.flatMap((g) => g.primitives).sort((a, b) => a.order - b.order),
@@ -869,6 +889,27 @@ export async function buildLayerContourPrimitives(
     throw new Error('Nilai kontur harus berupa angka yang valid.');
   }
   if (contourMm === 0) return layer.primitives;
+  if (layer.contourPrimitiveIds?.length) {
+    const contourIds = new Set(layer.contourPrimitiveIds);
+    const contourLayer: ColorLayer = {
+      ...layer,
+      contourPrimitiveIds: undefined,
+      primitives: layer.primitives.filter((primitive) => contourIds.has(primitive.id)),
+    };
+    const untouchedPrimitives = layer.primitives.filter(
+      (primitive) => !contourIds.has(primitive.id),
+    );
+    const contouredPrimitives = await buildLayerContourPrimitives(
+      contourLayer,
+      viewBox,
+      designWidthCm,
+      designHeightCm,
+      contourMm,
+    );
+    return [...contouredPrimitives, ...untouchedPrimitives].sort(
+      (a, b) => a.order - b.order,
+    );
+  }
 
   const { default: paper } = await import('paper');
   const scope = new paper.PaperScope();
