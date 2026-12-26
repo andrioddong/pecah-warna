@@ -1820,6 +1820,10 @@ button {
   gap: 12px;
 }
 
+.batch-pdf-sheet-panel {
+  padding-top: 14px;
+}
+
 .batch-pdf-design-row {
   display: grid;
   min-width: 0;
@@ -2112,6 +2116,10 @@ button {
 
   .batch-pdf-design-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .batch-pdf-sheet-panel {
+    padding-top: 10px;
   }
 
   .batch-pdf-design-row {

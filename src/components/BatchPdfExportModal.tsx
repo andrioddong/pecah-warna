@@ -268,7 +268,7 @@ export function BatchPdfExportView({
                   : item.previewSrc;
                 return (
                   <div
-                    className="batch-pdf-design-grid"
+                    className="batch-pdf-design-grid batch-pdf-sheet-panel"
                     id="batch-pdf-sheet-panel"
                     role="tabpanel"
                     aria-labelledby={`batch-pdf-sheet-tab-${index}`}
