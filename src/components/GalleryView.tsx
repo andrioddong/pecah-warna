@@ -318,7 +318,7 @@ export function GalleryView({
               ? `${selectedBatchDesigns.length} desain dipilih`
               : loading
                 ? 'Memuat desain…'
-                : `Menampilkan ${designs.length} dari ${totalDesigns} desain`}
+                : `${totalDesigns} desain`}
           </span>
           {!isBatchSelectionMode && (
             <div className="gallery-view-toggle" role="group" aria-label="Tampilan galeri">
