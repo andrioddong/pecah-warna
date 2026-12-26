@@ -414,7 +414,7 @@ export function ReviewView({
         <div className="pdf-strip-card review-pdf-strip">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <strong style={{ fontSize: 13 }}>
-              Skema Susunan PDF 1 Halaman (Berderet ke Kanan · Jarak 1 cm)
+              Skema Susunan PDF
             </strong>
             <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
               {finalLayers.length} kolom × {pdfSingleRowLayout.itemWidthCm.toFixed(1)} cm
