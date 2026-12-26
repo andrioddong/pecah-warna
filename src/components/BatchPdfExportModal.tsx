@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
-import { ArrowLeft, ArrowRight, Download, X } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { mergeColorLayers, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -32,7 +32,6 @@ export function BatchPdfExportView({
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeDesignId, setActiveDesignId] = useState<string | null>(null);
-  const [stage, setStage] = useState<'edit' | 'settings'>('edit');
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
   const [focusedLayerIds, setFocusedLayerIds] = useState<Record<string, string | null>>({});
   const exportDesigns = useMemo(
@@ -235,26 +234,7 @@ export function BatchPdfExportView({
             </div>
           ) : (
             <>
-              <ol className="batch-pdf-flow-steps" aria-label="Tahap PDF massal">
-                <li
-                  className={stage === 'edit' ? 'is-current' : 'is-complete'}
-                  aria-current={stage === 'edit' ? 'step' : undefined}
-                >
-                  <span>1</span>
-                  <strong>Edit desain</strong>
-                </li>
-                <li
-                  className={stage === 'settings' ? 'is-current' : ''}
-                  aria-current={stage === 'settings' ? 'step' : undefined}
-                >
-                  <span>2</span>
-                  <strong>Pengaturan PDF</strong>
-                </li>
-              </ol>
-
-              {stage === 'edit' ? (
-                <>
-                  <div className="batch-pdf-sheet-workspace">
+              <div className="batch-pdf-sheet-workspace">
                 <div
                   className={`batch-pdf-sheet-tabs ${items.length > 4 ? 'is-compact' : ''}`}
                   style={{ gridTemplateColumns: `repeat(${Math.min(items.length, 8)}, minmax(0, 1fr))` }}
@@ -447,88 +427,58 @@ export function BatchPdfExportView({
                   </div>
                 );
                 })}
-                  </div>
+              </div>
 
-                  <div className="batch-pdf-stage-actions">
-                    {items.length < 2 && (
-                      <p role="status">Pilih minimal dua desain untuk membuat PDF massal.</p>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-lg"
-                      disabled={!canExport}
-                      onClick={() => setStage('settings')}
-                    >
-                      Lanjut ke pengaturan PDF
-                      <ArrowRight size={16} aria-hidden="true" />
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="batch-pdf-settings">
-                  <div className="batch-pdf-summary">
-                    <strong>
-                      {items.length} desain · {layoutSummary.totalLayers} pecahan warna
-                    </strong>
-                    <span>
-                      Satu halaman PDF vektor · {layoutSummary.pageWidthCm.toFixed(1)} ×{' '}
-                      {layoutSummary.pageHeightCm.toFixed(1)} cm
-                    </span>
-                  </div>
+              <div className="batch-pdf-summary">
+                <strong>
+                  {items.length} desain · {layoutSummary.totalLayers} pecahan warna
+                </strong>
+                <span>
+                  Satu halaman PDF vektor · {layoutSummary.pageWidthCm.toFixed(1)} ×{' '}
+                  {layoutSummary.pageHeightCm.toFixed(1)} cm
+                </span>
+              </div>
 
-                  <label className="batch-pdf-option">
-                    <input
-                      type="checkbox"
-                      checked={includeFileNames}
-                      onChange={(event) => setIncludeFileNames(event.target.checked)}
-                    />
-                    <span>Sertakan nama file di atas setiap baris gambar</span>
-                  </label>
+              <label className="batch-pdf-option">
+                <input
+                  type="checkbox"
+                  checked={includeFileNames}
+                  onChange={(event) => setIncludeFileNames(event.target.checked)}
+                />
+                <span>Sertakan nama file di atas setiap baris gambar</span>
+              </label>
 
-                  <div>
-                    <div className="slider-head">
-                      <span>Jarak antar pecahan dan baris gambar</span>
-                      <span className="mono">{gapCm.toFixed(1)} cm</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.5"
-                      max="3"
-                      step="0.5"
-                      className="range-input"
-                      value={gapCm}
-                      onChange={(event) => setGapCm(Number(event.target.value))}
-                      aria-label="Jarak antar pecahan warna dan baris gambar"
-                    />
-                  </div>
+              <div>
+                <div className="slider-head">
+                  <span>Jarak antar pecahan dan baris gambar</span>
+                  <span className="mono">{gapCm.toFixed(1)} cm</span>
                 </div>
-              )}
+                <input
+                  type="range"
+                  min="0.5"
+                  max="3"
+                  step="0.5"
+                  className="range-input"
+                  value={gapCm}
+                  onChange={(event) => setGapCm(Number(event.target.value))}
+                  aria-label="Jarak antar pecahan warna dan baris gambar"
+                />
+              </div>
             </>
           )}
         </div>
 
-        {stage === 'settings' && (
-          <div className="modal-footer">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={exporting}
-              onClick={() => setStage('edit')}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              Kembali ke edit desain
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-lg"
-              disabled={!canExport}
-              onClick={() => void handleDownload()}
-            >
-              <Download size={16} />
-              {exporting ? 'Membuat PDF…' : 'Unduh PDF Satu Halaman'}
-            </button>
-          </div>
-        )}
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="btn btn-primary btn-lg"
+            disabled={!canExport}
+            onClick={() => void handleDownload()}
+          >
+            <Download size={16} />
+            {exporting ? 'Membuat PDF…' : 'Unduh PDF Satu Halaman'}
+          </button>
+        </div>
       </div>
     </section>
   );
