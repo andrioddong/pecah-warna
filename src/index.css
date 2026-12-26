@@ -1723,6 +1723,105 @@ button {
   flex-wrap: wrap;
 }
 
+.batch-pdf-flow-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.batch-pdf-flow-steps li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  background: #f5f7fb;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.batch-pdf-flow-steps li > span {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 23px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e4e9f1;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.batch-pdf-flow-steps li.is-current {
+  border-color: #b9d0fb;
+  background: #edf4ff;
+  color: #174bb1;
+}
+
+.batch-pdf-flow-steps li.is-current > span {
+  background: #155eef;
+  color: #fff;
+}
+
+.batch-pdf-flow-steps li.is-complete {
+  border-color: #d3e2fb;
+  color: var(--ink-primary);
+}
+
+.batch-pdf-flow-steps li.is-complete > span {
+  background: #dceaff;
+  color: #174bb1;
+}
+
+.batch-pdf-stage-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+.batch-pdf-stage-actions > p {
+  margin: 0 auto 0 0;
+  color: var(--ink-secondary);
+  font-size: 12px;
+}
+
+.batch-pdf-stage-actions .btn {
+  border-color: #cbdcff;
+  background:
+    radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.86), transparent 30%),
+    radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.36), transparent 46%),
+    linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
+  color: #174bb1;
+}
+
+.batch-pdf-stage-actions .btn:hover:not(:disabled) {
+  border-color: #a9c7fb;
+  transform: translateY(-1px);
+}
+
+.batch-pdf-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 220px;
+}
+
+.batch-pdf-settings .batch-pdf-summary {
+  padding: 18px;
+}
+
+.batch-pdf-settings .slider-head {
+  margin-bottom: 8px;
+}
+
 .batch-pdf-sheet-tabs {
   display: grid;
   min-width: 0;
@@ -2272,6 +2371,29 @@ button {
   .batch-pdf-page .modal-footer .btn {
     justify-content: center;
     width: 100%;
+  }
+
+  .batch-pdf-flow-steps li {
+    gap: 7px;
+    padding: 9px;
+    font-size: 11px;
+  }
+
+  .batch-pdf-stage-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .batch-pdf-stage-actions > p {
+    margin: 0;
+  }
+
+  .batch-pdf-stage-actions .btn {
+    width: 100%;
+  }
+
+  .batch-pdf-page .modal-footer {
+    flex-direction: column-reverse;
   }
 
   .batch-pdf-design-row {
