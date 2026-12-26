@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
-import { Download } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { mergeColorLayers, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -148,6 +148,22 @@ export function BatchPdfExportView({
     }));
   };
 
+  const removeSheet = (designId: string) => {
+    if (exporting) return;
+
+    const removedIndex = items.findIndex((item) => item.design.id === designId);
+    if (removedIndex === -1) return;
+
+    const nextItems = items.filter((item) => item.design.id !== designId);
+    setItems(nextItems);
+    setSelectedLayerIds(({ [designId]: _removed, ...remaining }) => remaining);
+    setFocusedLayerIds(({ [designId]: _removed, ...remaining }) => remaining);
+
+    if (activeDesignId === designId) {
+      setActiveDesignId(nextItems[Math.min(removedIndex, nextItems.length - 1)]?.design.id ?? null);
+    }
+  };
+
   const mergeSelectedLayers = (designId: string) => {
     const selectedIds = selectedLayerIds[designId] ?? [];
     if (selectedIds.length < 2) return;
@@ -228,25 +244,45 @@ export function BatchPdfExportView({
                   {items.map((item, index) => {
                     const isActive = item.design.id === activeDesignId;
                     return (
-                      <button
-                        type="button"
-                        className={`batch-pdf-sheet-tab ${isActive ? 'is-active' : ''}`}
-                        id={`batch-pdf-sheet-tab-${index}`}
-                        role="tab"
-                        aria-selected={isActive}
-                        aria-controls="batch-pdf-sheet-panel"
-                        tabIndex={isActive ? 0 : -1}
-                        title={item.title}
+                      <div
+                        className="batch-pdf-sheet-tab-item"
                         key={item.design.id}
-                        onClick={() => setActiveDesignId(item.design.id)}
-                        onKeyDown={(event) => handleSheetKeyDown(event, index)}
+                        role="presentation"
                       >
-                        <span className="batch-pdf-sheet-number">{index + 1}</span>
-                        <span className="batch-pdf-sheet-title">{item.title}</span>
-                      </button>
+                        <button
+                          type="button"
+                          className={`batch-pdf-sheet-tab ${isActive ? 'is-active' : ''}`}
+                          id={`batch-pdf-sheet-tab-${index}`}
+                          role="tab"
+                          aria-selected={isActive}
+                          aria-controls="batch-pdf-sheet-panel"
+                          tabIndex={isActive ? 0 : -1}
+                          title={item.title}
+                          onClick={() => setActiveDesignId(item.design.id)}
+                          onKeyDown={(event) => handleSheetKeyDown(event, index)}
+                        >
+                          <span className="batch-pdf-sheet-number">{index + 1}</span>
+                          <span className="batch-pdf-sheet-title">{item.title}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="batch-pdf-sheet-remove"
+                          aria-label={`Hapus sheet ${item.title} dari PDF massal`}
+                          title={`Hapus ${item.title}`}
+                          onClick={() => removeSheet(item.design.id)}
+                          disabled={exporting}
+                        >
+                          <X size={12} aria-hidden="true" />
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
+                {items.length === 0 && (
+                  <div className="batch-pdf-empty" role="status">
+                    Semua sheet telah dihapus dari PDF massal.
+                  </div>
+                )}
                 {items.map((item, index) => {
                 if (item.design.id !== activeDesignId) return null;
                 const focusedLayerId = focusedLayerIds[item.design.id];
