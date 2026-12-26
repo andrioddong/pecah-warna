@@ -66,6 +66,7 @@ export function BatchPdfExportView({
           designs.map(async (catalogDesign): Promise<BatchDesignSetup> => {
             const design = await designStore.fetchDesignSvg(catalogDesign);
             const separated = svgProcessor.separateSvgColors(design.svgContent);
+            const baseBlockDisabled = svgProcessor.isBaseBlockDisabled(design.svgContent);
             const viewBox = svgProcessor.getSvgArtworkBounds(
               design.svgContent,
               separated.viewBox,
@@ -73,7 +74,7 @@ export function BatchPdfExportView({
             const aspectRatio = viewBox.width / viewBox.height;
             const defaultWidthCm = 20;
             const layers: ColorLayer[] =
-              separated.layers.length > 1
+              separated.layers.length > 1 && !baseBlockDisabled
                 ? [
                     await svgProcessor.buildBaseBlockLayer(
                       separated.layers,

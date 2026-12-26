@@ -307,11 +307,12 @@ export function App() {
       const loadedDesign = await fetchDesignSvg(design);
       const { viewBox: sourceViewBox, layers: extracted } = svgProcessor.separateSvgColors(loadedDesign.svgContent);
       const viewBox = svgProcessor.getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
+      const baseBlockDisabled = svgProcessor.isBaseBlockDisabled(loadedDesign.svgContent);
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
       const reviewLayers =
-        extracted.length > 1
+        extracted.length > 1 && !baseBlockDisabled
           ? [
               await svgProcessor.buildBaseBlockLayer(
                 extracted,
@@ -394,11 +395,9 @@ export function App() {
     if (auth.isAdmin) setHasUnsavedColorChanges(true);
   };
 
-  const handleDeleteLayer = (deletedLayer: ColorLayer, nextLayers: ColorLayer[]) => {
+  const handleDeleteLayer = (_deletedLayer: ColorLayer, nextLayers: ColorLayer[]) => {
     setLayers(nextLayers);
-    if (auth.isAdmin && deletedLayer.kind !== 'base-block') {
-      setHasUnsavedColorChanges(true);
-    }
+    if (auth.isAdmin) setHasUnsavedColorChanges(true);
   };
 
   const handleSaveColorChanges = async () => {

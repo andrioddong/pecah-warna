@@ -583,6 +583,12 @@ export function separateSvgColors(rawSvg: string): {
   return { viewBox: meta.viewBox, layers };
 }
 
+export function isBaseBlockDisabled(rawSvg: string): boolean {
+  const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+  const metadata = doc.querySelector('metadata#pecahwarna-base-block');
+  return metadata?.textContent?.trim() === 'disabled';
+}
+
 export async function buildBaseBlockLayer(
   sourceLayers: ColorLayer[],
   viewBox: { x: number; y: number; width: number; height: number },
@@ -846,7 +852,10 @@ export function serializeColorLayersToSvg(
     editableLayers.map((layer) => [layer.color.toUpperCase(), layer.name]),
   );
   const metadata = `<metadata id="pecahwarna-color-names">${escapeXmlAttr(JSON.stringify(savedNames))}</metadata>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}">${metadata}${artwork}</svg>`;
+  const baseBlockMetadata = layers.some((layer) => layer.kind === 'base-block')
+    ? ''
+    : '<metadata id="pecahwarna-base-block">disabled</metadata>';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}">${metadata}${baseBlockMetadata}${artwork}</svg>`;
 }
 
 export async function buildLayerContourPrimitives(
