@@ -378,10 +378,55 @@ export function App() {
   };
 
   const handleMergeSelected = async (ids: string[]) => {
-    const { mergeColorLayers } = await import('./lib/svgProcessor');
-    const next = mergeColorLayers(layers, ids);
-    handlePersistableLayerChange(next);
-    showToast(`${ids.length} warna berhasil digabung.`, 'success');
+    try {
+      const { mergeColorLayersWithKnockout } = await import('./lib/svgProcessor');
+      const next = await mergeColorLayersWithKnockout(
+        layers,
+        ids,
+        svgViewBox,
+        designWidthCm,
+        designHeightCm,
+      );
+      handlePersistableLayerChange(next);
+      showToast(`${ids.length} warna berhasil digabung.`, 'success');
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Gagal menggabungkan warna.',
+        'error',
+      );
+    }
+  };
+
+  const handleAutoMerge = async (threshold: number) => {
+    try {
+      const [{ autoMergeSimilarLayersWithKnockout }, { isPureWhiteColor }] = await Promise.all([
+        import('./lib/svgProcessor'),
+        import('./lib/colorNames'),
+      ]);
+      const mergeableLayers = layers.filter(
+        (layer) => !isPureWhiteColor(layer.color),
+      );
+      const hiddenWhiteLayers = layers.filter((layer) =>
+        isPureWhiteColor(layer.color),
+      );
+      const mergedLayers = await autoMergeSimilarLayersWithKnockout(
+        mergeableLayers,
+        threshold,
+        svgViewBox,
+        designWidthCm,
+        designHeightCm,
+      );
+      const nextLayers = [...mergedLayers, ...hiddenWhiteLayers];
+      if (nextLayers.length < layers.length) {
+        handlePersistableLayerChange(nextLayers);
+        showToast('Warna mirip berhasil digabung.', 'success');
+      }
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Gagal menggabungkan warna.',
+        'error',
+      );
+    }
   };
 
   const handleResetLayers = () => {
@@ -680,6 +725,7 @@ export function App() {
               onSaveColorChanges={() => void handleSaveColorChanges()}
               onToggleBaseBlockFillHoles={handleToggleBaseBlockFillHoles}
               onMergeSelected={handleMergeSelected}
+              onAutoMerge={(threshold) => void handleAutoMerge(threshold)}
               onResetLayers={handleResetLayers}
               onBackToConfigure={() => handleSelectStep('configure')}
               onOpenPdfModal={() => setShowPdfModal(true)}

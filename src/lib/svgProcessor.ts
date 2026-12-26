@@ -1,4 +1,4 @@
-import { colorDistance, getColorNameId, normalizeColor } from './colorNames';
+import { colorDistance, getColorNameId, isPureWhiteColor, normalizeColor } from './colorNames';
 import type { ColorLayer, ParsedSvgMeta, SvgPrimitive } from '../types';
 
 const SHAPE_TAGS = new Set([
@@ -783,6 +783,155 @@ export function mergeColorLayers(
   return next;
 }
 
+export async function mergeColorLayersWithKnockout(
+  layers: ColorLayer[],
+  layerIdsToMerge: string[],
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+): Promise<ColorLayer[]> {
+  const mergedLayers = mergeColorLayers(layers, layerIdsToMerge);
+  const selectedIds = new Set(layerIdsToMerge);
+  const knockoutLayers = layers.filter(
+    (layer) => selectedIds.has(layer.id) && layer.kind !== 'base-block',
+  );
+  if (knockoutLayers.length === 0) return mergedLayers;
+
+  const targetLayers = layers.filter(
+    (layer) =>
+      !selectedIds.has(layer.id) &&
+      layer.kind !== 'base-block' &&
+      !isPureWhiteColor(layer.color),
+  );
+  if (targetLayers.length === 0) return mergedLayers;
+
+  const { default: paper } = await import('paper');
+  const scope = new paper.PaperScope();
+  scope.setup(new scope.Size(1, 1));
+
+  try {
+    const scaleX = designWidthCm / viewBox.width;
+    const scaleY = designHeightCm / viewBox.height;
+    const paperUnitsPerCm = 96 / 2.54;
+    const importSilhouette = (layer: ColorLayer): paper.PathItem | null => {
+      const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" width="${designWidthCm}cm" height="${designHeightCm}cm" viewBox="0 0 ${designWidthCm} ${designHeightCm}">
+        <g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">
+          ${renderLayerPrimitivesMarkup(layer, 'color')}
+        </g>
+      </svg>`;
+      const doc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+      const imported = scope.project.importSVG(doc.documentElement as unknown as SVGElement, {
+        insert: false,
+        applyMatrix: true,
+        expandShapes: true,
+      });
+      const paths = imported
+        .getItems({ class: scope.PathItem })
+        .filter((item) => !(item.parent instanceof scope.PathItem)) as paper.PathItem[];
+
+      let silhouette: paper.PathItem | null = null;
+      for (const item of paths) {
+        let shape: paper.PathItem | null = null;
+        if (item.fillColor) {
+          shape = item.clone({ insert: false });
+          shape.fillColor = layer.color;
+          shape.strokeColor = null;
+        } else if (item.strokeColor) {
+          shape = item.outline({
+            width: item.strokeWidth,
+            join: item.strokeJoin,
+            cap: item.strokeCap,
+            miterLimit: item.miterLimit,
+            insert: false,
+          });
+          shape.fillColor = layer.color;
+          shape.strokeColor = null;
+        }
+        if (!shape) continue;
+        silhouette = silhouette
+          ? silhouette.unite(shape, { insert: false })
+          : shape;
+      }
+      return silhouette && !silhouette.isEmpty() ? silhouette : null;
+    };
+
+    let knockout: paper.PathItem | null = null;
+    for (const layer of knockoutLayers) {
+      const silhouette = importSilhouette(layer);
+      if (!silhouette) continue;
+      knockout = knockout
+        ? knockout.unite(silhouette, { insert: false })
+        : silhouette;
+    }
+    if (!knockout || knockout.isEmpty()) return mergedLayers;
+
+    const replacedLayers = await Promise.all(
+      targetLayers.map(async (layer) => {
+        const silhouette = importSilhouette(layer);
+        if (!silhouette) return layer;
+        const result = silhouette.subtract(knockout!, { insert: false });
+        if (result.isEmpty()) return { ...layer, primitives: [] };
+        result.transform(
+          new scope.Matrix(
+            1 / (scaleX * paperUnitsPerCm),
+            0,
+            0,
+            1 / (scaleY * paperUnitsPerCm),
+            viewBox.x,
+            viewBox.y,
+          ),
+        );
+        const attributes: Record<string, string> = {
+          d: result.pathData,
+          fill: layer.color,
+          stroke: 'none',
+        };
+        if (result.fillRule && result.fillRule !== 'nonzero') {
+          attributes['fill-rule'] = result.fillRule;
+        }
+        const originalPrimitive = layer.primitives[0];
+        const primitive: SvgPrimitive = {
+          id: originalPrimitive?.id ?? `knockout-${layer.id}`,
+          tagName: 'path',
+          attributes,
+          paintType: 'fill',
+          originalColor: layer.color,
+          order: Math.min(...layer.primitives.map((item) => item.order)),
+        };
+        return { ...layer, primitives: [primitive] };
+      }),
+    );
+    const replacements = new Map(
+      targetLayers.map((layer, index) => [layer.id, replacedLayers[index]]),
+    );
+    return mergedLayers.map((layer) => replacements.get(layer.id) ?? layer);
+  } finally {
+    scope.remove();
+  }
+}
+
+export async function autoMergeSimilarLayersWithKnockout(
+  layers: ColorLayer[],
+  threshold: number,
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+): Promise<ColorLayer[]> {
+  const groupedLayers = autoMergeSimilarLayers(layers, threshold);
+  const mergedGroups = groupedLayers.filter((layer) => layer.mergedSourceLayerIds);
+  let result = layers;
+  for (const mergedGroup of mergedGroups) {
+    result = await mergeColorLayersWithKnockout(
+      result,
+      mergedGroup.mergedSourceLayerIds ?? [],
+      viewBox,
+      designWidthCm,
+      designHeightCm,
+    );
+  }
+  return result;
+}
+
 /**
  * Auto-merges layers whose colors fall within the perceptual RGB distance threshold.
  */
@@ -820,6 +969,7 @@ export function autoMergeSimilarLayers(layers: ColorLayer[], threshold: number):
       color: dominant.color,
       contourMm: contourSource?.contourMm ?? dominant.contourMm ?? 0,
       ...(contourPrimitiveIds.length > 0 ? { contourPrimitiveIds } : {}),
+      mergedSourceLayerIds: grp.map((layer) => layer.id),
       originalColors: Array.from(new Set(grp.flatMap((g) => g.originalColors))),
       visible: grp.some((g) => g.visible),
       primitives: grp.flatMap((g) => g.primitives).sort((a, b) => a.order - b.order),

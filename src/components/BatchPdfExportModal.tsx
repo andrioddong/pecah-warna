@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowRight, X } from 'lucide-react';
-import { mergeColorLayers, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
+import { mergeColorLayersWithKnockout, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
 import { isPureWhiteColor } from '../lib/colorNames';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -248,18 +248,35 @@ export function BatchPdfExportView({
     }
   };
 
-  const mergeSelectedLayers = (designId: string) => {
+  const mergeSelectedLayers = async (designId: string) => {
     const selectedIds = selectedLayerIds[designId] ?? [];
     if (selectedIds.length < 2) return;
-    setItems((current) =>
-      current.map((item) =>
-        item.design.id === designId
-          ? { ...item, layers: mergeColorLayers(item.layers, selectedIds) }
-          : item,
-      ),
-    );
-    setFocusedLayerIds((current) => ({ ...current, [designId]: null }));
-    setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
+    const item = items.find((entry) => entry.design.id === designId);
+    if (!item) return;
+    try {
+      const mergedLayers = await mergeColorLayersWithKnockout(
+        item.layers,
+        selectedIds,
+        item.viewBox,
+        item.designWidthCm,
+        item.designHeightCm,
+      );
+      setItems((current) =>
+        current.map((entry) =>
+          entry.design.id === designId
+            ? { ...entry, layers: mergedLayers }
+            : entry,
+        ),
+      );
+      setFocusedLayerIds((current) => ({ ...current, [designId]: null }));
+      setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
+    } catch (mergeError) {
+      setError(
+        mergeError instanceof Error
+          ? mergeError.message
+          : 'Gagal menggabungkan warna.',
+      );
+    }
   };
 
   const handleSheetKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {

@@ -47,6 +47,7 @@ interface ReviewViewProps {
   onSaveColorChanges: () => void;
   onToggleBaseBlockFillHoles: (fillHoles: boolean) => Promise<void>;
   onMergeSelected: (ids: string[]) => void;
+  onAutoMerge: (threshold: number) => void;
   onResetLayers: () => void;
   onBackToConfigure: () => void;
   onOpenPdfModal: () => void;
@@ -77,6 +78,7 @@ export function ReviewView({
   onSaveColorChanges,
   onToggleBaseBlockFillHoles,
   onMergeSelected,
+  onAutoMerge,
   onResetLayers,
   onBackToConfigure,
   onOpenPdfModal,
@@ -223,19 +225,7 @@ export function ReviewView({
   };
 
   const handleAutoMerge = () => {
-    const mergeableLayers = layers.filter(
-      (layer) => !isPureWhiteColor(layer.color),
-    );
-    const hiddenWhiteLayers = layers.filter((layer) =>
-      isPureWhiteColor(layer.color),
-    );
-    const merged = autoMergeSimilarLayers(mergeableLayers, autoThreshold);
-    const nextLayers = [...merged, ...hiddenWhiteLayers];
-    if (merged.length < mergeableLayers.length) {
-      onPersistableLayerChange(nextLayers);
-    } else {
-      onChangeLayers(nextLayers);
-    }
+    onAutoMerge(autoThreshold);
     setSelectedIds([]);
   };
 
