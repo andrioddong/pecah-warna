@@ -1736,7 +1736,7 @@ button {
   margin-top: -20px;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: #e8edf5;
 }
 
 .batch-pdf-sheet-tab {
@@ -1822,6 +1822,7 @@ button {
 
 .batch-pdf-sheet-panel {
   padding-top: 14px;
+  background: var(--bg-surface);
 }
 
 .batch-pdf-design-row {
