@@ -28,8 +28,8 @@ export function BatchPdfExportView({
   onDownloadReady,
 }: BatchPdfExportViewProps) {
   const [items, setItems] = useState<BatchDesignSetup[]>([]);
-  const [gapCm, setGapCm] = useState(1);
-  const [includeFileNames, setIncludeFileNames] = useState(true);
+  const gapCm = 1;
+  const includeFileNames = false;
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -453,31 +453,6 @@ export function BatchPdfExportView({
                 </span>
               </div>
 
-              <label className="batch-pdf-option">
-                <input
-                  type="checkbox"
-                  checked={includeFileNames}
-                  onChange={(event) => setIncludeFileNames(event.target.checked)}
-                />
-                <span>Sertakan nama file di atas setiap baris gambar</span>
-              </label>
-
-              <div>
-                <div className="slider-head">
-                  <span>Jarak antar pecahan dan baris gambar</span>
-                  <span className="mono">{gapCm.toFixed(1)} cm</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.5"
-                  max="3"
-                  step="0.5"
-                  className="range-input"
-                  value={gapCm}
-                  onChange={(event) => setGapCm(Number(event.target.value))}
-                  aria-label="Jarak antar pecahan warna dan baris gambar"
-                />
-              </div>
             </>
           )}
         </div>
