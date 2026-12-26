@@ -2186,6 +2186,16 @@ button {
   font-size: 12px;
 }
 
+.batch-pdf-block-contour {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0;
+  color: var(--ink-secondary);
+  font-size: 12px;
+}
+
 .batch-pdf-layer-swatch {
   display: block;
   width: 14px;

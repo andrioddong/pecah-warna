@@ -42,7 +42,7 @@ interface ReviewViewProps {
   hasUnsavedColorChanges: boolean;
   isSavingColorChanges: boolean;
   onChangeLayers: (next: ColorLayer[]) => void;
-  onRenameLayer: (next: ColorLayer[]) => void;
+  onPersistableLayerChange: (next: ColorLayer[]) => void;
   onDeleteLayer: (layer: ColorLayer, nextLayers: ColorLayer[]) => void;
   onSaveColorChanges: () => void;
   onToggleBaseBlockFillHoles: (fillHoles: boolean) => Promise<void>;
@@ -72,7 +72,7 @@ export function ReviewView({
   hasUnsavedColorChanges,
   isSavingColorChanges,
   onChangeLayers,
-  onRenameLayer,
+  onPersistableLayerChange,
   onDeleteLayer,
   onSaveColorChanges,
   onToggleBaseBlockFillHoles,
@@ -238,8 +238,12 @@ export function ReviewView({
     const nextLayers = layers.map((layer) =>
       layer.id === id ? { ...layer, ...patch } : layer,
     );
-    if (patch.name !== undefined) {
-      onRenameLayer(nextLayers);
+    const changedLayer = layers.find((layer) => layer.id === id);
+    if (
+      patch.name !== undefined ||
+      (patch.color !== undefined && changedLayer?.kind !== 'base-block')
+    ) {
+      onPersistableLayerChange(nextLayers);
     } else {
       onChangeLayers(nextLayers);
     }

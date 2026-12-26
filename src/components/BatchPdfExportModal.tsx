@@ -144,6 +144,26 @@ export function BatchPdfExportView({
     );
   };
 
+  const updateLayerContour = (
+    designId: string,
+    layerId: string,
+    contourMm: number,
+  ) => {
+    if (!Number.isFinite(contourMm)) return;
+    setItems((current) =>
+      current.map((item) =>
+        item.design.id === designId
+          ? {
+              ...item,
+              layers: item.layers.map((layer) =>
+                layer.id === layerId ? { ...layer, contourMm } : layer,
+              ),
+            }
+          : item,
+      ),
+    );
+  };
+
   const toggleBaseBlockFillHoles = async (designId: string, fillHoles: boolean) => {
     const item = items.find((entry) => entry.design.id === designId);
     if (!item) return;
@@ -434,23 +454,48 @@ export function BatchPdfExportView({
                           </div>
                         </div>
                         {item.layers.find((layer) => layer.kind === 'base-block') && (
-                          <label className="batch-pdf-fill-holes">
-                            <input
-                              type="checkbox"
-                              checked={
-                                item.layers.find((layer) => layer.kind === 'base-block')
-                                  ?.fillHoles ?? false
-                              }
-                              disabled={exporting || updatingBlockIds.includes(item.design.id)}
-                              onChange={(event) =>
-                                void toggleBaseBlockFillHoles(
-                                  item.design.id,
-                                  event.target.checked,
-                                )
-                              }
-                            />
-                            <span>Tutup lubang di dalam bentuk BLOK</span>
-                          </label>
+                          <>
+                            <label className="batch-pdf-block-contour">
+                              <span>Kontur BLOK (mm)</span>
+                              <input
+                                type="number"
+                                step="0.1"
+                                className="input layer-contour-input"
+                                value={
+                                  item.layers.find((layer) => layer.kind === 'base-block')
+                                    ?.contourMm ?? 0
+                                }
+                                aria-label={`Kontur BLOK ${item.title} dalam milimeter`}
+                                disabled={exporting}
+                                onChange={(event) => {
+                                  const value = event.target.value;
+                                  if (value.trim() === '') return;
+                                  updateLayerContour(
+                                    item.design.id,
+                                    'base-block',
+                                    Number(value),
+                                  );
+                                }}
+                              />
+                            </label>
+                            <label className="batch-pdf-fill-holes">
+                              <input
+                                type="checkbox"
+                                checked={
+                                  item.layers.find((layer) => layer.kind === 'base-block')
+                                    ?.fillHoles ?? false
+                                }
+                                disabled={exporting || updatingBlockIds.includes(item.design.id)}
+                                onChange={(event) =>
+                                  void toggleBaseBlockFillHoles(
+                                    item.design.id,
+                                    event.target.checked,
+                                  )
+                                }
+                              />
+                              <span>Tutup lubang di dalam bentuk BLOK</span>
+                            </label>
+                          </>
                         )}
                         <div
                           className={`batch-pdf-layer-editor ${editorLayers.length >= 7 ? 'has-two-columns' : ''}`}

@@ -687,6 +687,7 @@ export async function buildBaseBlockLayer(
       id: 'base-block',
       kind: 'base-block',
       fillHoles,
+      contourMm: -0.3,
       name: 'BLOK',
       color,
       originalColors: Array.from(

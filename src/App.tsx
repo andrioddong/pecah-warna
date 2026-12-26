@@ -384,7 +384,7 @@ export function App() {
     showToast('Layer dikembalikan ke warna asli SVG.');
   };
 
-  const handleRenameLayer = (nextLayers: ColorLayer[]) => {
+  const handlePersistableLayerChange = (nextLayers: ColorLayer[]) => {
     setLayers(nextLayers);
     if (auth.isAdmin) setHasUnsavedColorChanges(true);
   };
@@ -671,7 +671,7 @@ export function App() {
               hasUnsavedColorChanges={hasUnsavedColorChanges}
               isSavingColorChanges={isSavingColorChanges}
               onChangeLayers={setLayers}
-              onRenameLayer={handleRenameLayer}
+              onPersistableLayerChange={handlePersistableLayerChange}
               onDeleteLayer={handleDeleteLayer}
               onSaveColorChanges={() => void handleSaveColorChanges()}
               onToggleBaseBlockFillHoles={handleToggleBaseBlockFillHoles}
