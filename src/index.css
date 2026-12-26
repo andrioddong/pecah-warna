@@ -2873,6 +2873,31 @@ body {
   height: 44px;
 }
 
+.header-batch-download {
+  border-color: #cbdcff;
+  background:
+    radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.86), transparent 30%),
+    radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.36), transparent 46%),
+    linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
+  color: #155eef;
+  box-shadow: 0 4px 12px rgba(21, 94, 239, 0.12);
+  transition:
+    filter 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.header-batch-download:not(:disabled):hover {
+  filter: brightness(0.97);
+  box-shadow: 0 6px 16px rgba(21, 94, 239, 0.2);
+  transform: translateY(-1px);
+}
+
+.header-batch-download:focus-visible {
+  outline: 3px solid rgba(21, 94, 239, 0.35);
+  outline-offset: 2px;
+}
+
 #header-admin-btn {
   min-height: 44px;
   padding: 8px 13px;
@@ -3879,7 +3904,8 @@ body {
     gap: 5px;
   }
 
-  #header-home-btn {
+  #header-home-btn,
+  #header-batch-download-btn {
     display: none;
   }
 }
@@ -3935,7 +3961,8 @@ body {
     height: 22px;
   }
 
-  #header-home-btn {
+  #header-home-btn,
+  #header-batch-download-btn {
     display: none;
   }
 

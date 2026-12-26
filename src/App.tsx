@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -180,6 +180,8 @@ export function App() {
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [batchPdfDesigns, setBatchPdfDesigns] = useState<DesignRecord[] | null>(null);
   const [batchSelectedDesigns, setBatchSelectedDesigns] = useState<DesignRecord[]>([]);
+  const [canDownloadBatchPdf, setCanDownloadBatchPdf] = useState(false);
+  const batchPdfDownloadRef = useRef<(() => void) | null>(null);
 
   // Selected design & configuration state
   const [selectedDesign, setSelectedDesign] = useState<DesignRecord | null>(null);
@@ -206,6 +208,11 @@ export function App() {
     window.setTimeout(() => {
       setToast((prev) => (prev?.message === message ? null : prev));
     }, 3200);
+  }, []);
+
+  const handleBatchPdfDownloadReady = useCallback((handler: (() => void) | null) => {
+    batchPdfDownloadRef.current = handler;
+    setCanDownloadBatchPdf(Boolean(handler));
   }, []);
 
   useEffect(() => {
@@ -443,8 +450,11 @@ export function App() {
         hasSelectedDesign={Boolean(selectedDesign)}
         hasProcessed={hasProcessed}
         auth={auth}
+        isBatchPdf={step === 'batch'}
+        canDownloadBatchPdf={canDownloadBatchPdf}
         onSelectStep={handleSelectStep}
         onOpenAdmin={() => setShowAdminModal(true)}
+        onDownloadBatchPdf={() => batchPdfDownloadRef.current?.()}
       />
 
       <div className={`app-workspace app-workspace--${step}`}>
@@ -581,6 +591,7 @@ export function App() {
             }>
               <BatchPdfExportView
                 designs={batchPdfDesigns}
+                onDownloadReady={handleBatchPdfDownloadReady}
                 onExported={(fileName, exportedDesigns) => {
                   showToast(`PDF hitam-putih massal "${fileName}" berhasil diunduh.`, 'success');
                   void import('./lib/designStore')

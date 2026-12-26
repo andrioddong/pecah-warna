@@ -1,4 +1,4 @@
-import { House, Lock, ShieldCheck } from 'lucide-react';
+import { Download, House, Lock, ShieldCheck } from 'lucide-react';
 import type { AppStep, AuthSessionState } from '../types';
 
 interface HeaderProps {
@@ -6,8 +6,11 @@ interface HeaderProps {
   hasSelectedDesign: boolean;
   hasProcessed: boolean;
   auth: AuthSessionState;
+  isBatchPdf: boolean;
+  canDownloadBatchPdf: boolean;
   onSelectStep: (step: AppStep) => void;
   onOpenAdmin: () => void;
+  onDownloadBatchPdf: () => void;
 }
 
 export function Header({
@@ -15,8 +18,11 @@ export function Header({
   hasSelectedDesign,
   hasProcessed,
   auth,
+  isBatchPdf,
+  canDownloadBatchPdf,
   onSelectStep,
   onOpenAdmin,
+  onDownloadBatchPdf,
 }: HeaderProps) {
   return (
     <header className="app-header">
@@ -77,6 +83,20 @@ export function Header({
         </nav>
 
         <div className="header-actions">
+          {isBatchPdf && (
+            <button
+              id="header-batch-download-btn"
+              type="button"
+              className="btn btn-icon header-batch-download"
+              aria-label="Unduh PDF massal satu halaman"
+              title={canDownloadBatchPdf ? 'Unduh PDF massal' : 'Menyiapkan PDF massal…'}
+              disabled={!canDownloadBatchPdf}
+              onClick={onDownloadBatchPdf}
+            >
+              <Download size={17} aria-hidden="true" />
+            </button>
+          )}
+
           <button
             id="header-home-btn"
             type="button"

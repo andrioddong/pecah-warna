@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Download, X } from 'lucide-react';
 import { mergeColorLayers, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
@@ -19,11 +19,13 @@ interface BatchDesignSetup extends BatchPdfDesign {
 interface BatchPdfExportViewProps {
   designs: DesignRecord[];
   onExported: (fileName: string, designs: DesignRecord[]) => void;
+  onDownloadReady: (handler: (() => void) | null) => void;
 }
 
 export function BatchPdfExportView({
   designs,
   onExported,
+  onDownloadReady,
 }: BatchPdfExportViewProps) {
   const [items, setItems] = useState<BatchDesignSetup[]>([]);
   const [gapCm, setGapCm] = useState(1);
@@ -34,6 +36,7 @@ export function BatchPdfExportView({
   const [activeDesignId, setActiveDesignId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
   const [focusedLayerIds, setFocusedLayerIds] = useState<Record<string, string | null>>({});
+  const downloadHandlerRef = useRef<() => void>(() => undefined);
   const exportDesigns = useMemo(
     () =>
       items.map(({ design: _design, aspectRatio: _aspectRatio, ...item }) => item),
@@ -221,6 +224,17 @@ export function BatchPdfExportView({
     !exporting &&
     items.length >= 2 &&
     items.every((item) => item.layers.length > 0);
+
+  useEffect(() => {
+    downloadHandlerRef.current = () => {
+      void handleDownload();
+    };
+  });
+
+  useEffect(() => {
+    onDownloadReady(canExport ? () => downloadHandlerRef.current() : null);
+    return () => onDownloadReady(null);
+  }, [canExport, onDownloadReady]);
 
   return (
     <section className="batch-pdf-page" aria-label="PDF Massal Hitam-Putih">
