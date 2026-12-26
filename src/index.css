@@ -1768,11 +1768,11 @@ button {
   border-color: #d6dfed;
   border-bottom-color: var(--bg-surface);
   background: var(--bg-surface);
-  color: #155eef;
-  font-weight: 700;
+  color: var(--ink-primary);
+  font-weight: 600;
 }
 
-.batch-pdf-sheet-tab:focus-visible {
+.batch-pdf-sheet-tab:focus-visible:not(.is-active) {
   outline: 2px solid #155eef;
   outline-offset: -2px;
 }
@@ -1792,9 +1792,9 @@ button {
 }
 
 .batch-pdf-sheet-tab.is-active .batch-pdf-sheet-number {
-  border-color: #155eef;
-  background: #155eef;
-  color: #fff;
+  border-color: #dbe4f1;
+  background: #f7f9fc;
+  color: #596981;
 }
 
 .batch-pdf-sheet-title {
@@ -1833,7 +1833,8 @@ button {
 .batch-pdf-design-preview {
   position: relative;
   display: grid;
-  min-height: 250px;
+  height: clamp(220px, 52vh, 460px);
+  min-height: 0;
   place-items: center;
   padding: 10px;
   background:
@@ -2118,7 +2119,7 @@ button {
   }
 
   .batch-pdf-design-preview {
-    min-height: 240px;
+    height: clamp(220px, 42vh, 360px);
     border-right: 0;
     border-bottom: 1px solid var(--border-light);
   }
