@@ -38,7 +38,12 @@ interface ReviewViewProps {
   crossConfig: CrossConfig;
   shirtBgColor: string;
   layers: ColorLayer[];
+  isAdmin: boolean;
+  hasUnsavedColorDeletes: boolean;
+  isSavingColorChanges: boolean;
   onChangeLayers: (next: ColorLayer[]) => void;
+  onDeleteLayer: (layer: ColorLayer, nextLayers: ColorLayer[]) => void;
+  onSaveColorChanges: () => void;
   onToggleBaseBlockFillHoles: (fillHoles: boolean) => Promise<void>;
   onMergeSelected: (ids: string[]) => void;
   onResetLayers: () => void;
@@ -62,7 +67,12 @@ export function ReviewView({
   crossConfig,
   shirtBgColor,
   layers,
+  isAdmin,
+  hasUnsavedColorDeletes,
+  isSavingColorChanges,
   onChangeLayers,
+  onDeleteLayer,
+  onSaveColorChanges,
   onToggleBaseBlockFillHoles,
   onMergeSelected,
   onResetLayers,
@@ -263,7 +273,7 @@ export function ReviewView({
 
   const deleteLayer = (layer: ColorLayer) => {
     if (!window.confirm(`Hapus warna "${layer.name}" dari preview dan PDF?`)) return;
-    onChangeLayers(layers.filter((item) => item.id !== layer.id));
+    onDeleteLayer(layer, layers.filter((item) => item.id !== layer.id));
     setSelectedIds((prev) => prev.filter((id) => id !== layer.id));
   };
 
@@ -448,18 +458,30 @@ export function ReviewView({
           <div className="panel-card">
             <div className="panel-card-header">
               <h2 className="panel-title">Daftar Warna ({layers.length})</h2>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  setSelectedIds([]);
-                  onResetLayers();
-                }}
-                title="Kembalikan warna asli SVG"
-              >
-                <RotateCcw size={12} />
-                Reset
-              </button>
+              <div className="layer-header-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setSelectedIds([]);
+                    onResetLayers();
+                  }}
+                  title="Kembalikan warna asli SVG"
+                >
+                  <RotateCcw size={12} />
+                  Reset
+                </button>
+                {isAdmin && hasUnsavedColorDeletes && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={onSaveColorChanges}
+                    disabled={isSavingColorChanges}
+                  >
+                    {isSavingColorChanges ? 'Menyimpan…' : 'Simpan ke galeri'}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="layer-list">
               {layers.map((layer) => {
@@ -559,6 +581,7 @@ export function ReviewView({
                           aria-label={`Hapus warna ${layer.name}`}
                           title={`Hapus warna ${layer.name}`}
                           onClick={() => deleteLayer(layer)}
+                          disabled={isSavingColorChanges}
                         >
                           <Trash2 size={14} />
                         </button>

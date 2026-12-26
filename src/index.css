@@ -686,6 +686,12 @@ button {
   margin-bottom: 12px;
 }
 
+.layer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .panel-title {
   margin: 0;
   font-size: 13px;

@@ -196,9 +196,11 @@ export function App() {
     createDefaultCrossConfig()
   );
 
-  // Separation review state (ephemeral — NOT stored in Supabase!)
+  // Review edits are temporary until an Admin saves deleted color sections.
   const [originalLayers, setOriginalLayers] = useState<ColorLayer[]>([]);
   const [layers, setLayers] = useState<ColorLayer[]>([]);
+  const [hasUnsavedColorDeletes, setHasUnsavedColorDeletes] = useState(false);
+  const [isSavingColorChanges, setIsSavingColorChanges] = useState(false);
   const [hasProcessed, setHasProcessed] = useState(false);
 
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -328,6 +330,7 @@ export function App() {
       setCrossConfig(createDefaultCrossConfig());
       setOriginalLayers(reviewLayers);
       setLayers(reviewLayers);
+      setHasUnsavedColorDeletes(false);
       setHasProcessed(false);
       handleSelectStep('configure');
       scrollToTop('instant');
@@ -377,7 +380,48 @@ export function App() {
 
   const handleResetLayers = () => {
     setLayers(originalLayers);
+    setHasUnsavedColorDeletes(false);
     showToast('Layer dikembalikan ke warna asli SVG.');
+  };
+
+  const handleDeleteLayer = (deletedLayer: ColorLayer, nextLayers: ColorLayer[]) => {
+    setLayers(nextLayers);
+    if (auth.isAdmin && deletedLayer.kind !== 'base-block') {
+      setHasUnsavedColorDeletes(true);
+    }
+  };
+
+  const handleSaveColorChanges = async () => {
+    if (!selectedDesign || !auth.isAdmin || !hasUnsavedColorDeletes) return;
+    setIsSavingColorChanges(true);
+    try {
+      const [{ saveDesignSvg }, { serializeColorLayersToSvg }] = await Promise.all([
+        import('./lib/designStore'),
+        import('./lib/svgProcessor'),
+      ]);
+      const svgContent = serializeColorLayersToSvg(layers, svgViewBox);
+      const result = await saveDesignSvg(selectedDesign, svgContent);
+      setSelectedDesign(result.record);
+      setDesigns((current) =>
+        current.map((design) =>
+          design.id === result.record.id ? result.record : design,
+        ),
+      );
+      setOriginalLayers(layers);
+      setHasUnsavedColorDeletes(false);
+      setGalleryRefreshKey((key) => key + 1);
+      showToast(
+        result.warning ?? 'Perubahan bagian warna tersimpan ke galeri.',
+        result.warning ? 'default' : 'success',
+      );
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Gagal menyimpan perubahan warna.',
+        'error',
+      );
+    } finally {
+      setIsSavingColorChanges(false);
+    }
   };
 
   const handleToggleBaseBlockFillHoles = async (fillHoles: boolean) => {
@@ -618,7 +662,12 @@ export function App() {
               crossConfig={crossConfig}
               shirtBgColor={shirtBgColor}
               layers={layers}
+              isAdmin={auth.isAdmin}
+              hasUnsavedColorDeletes={hasUnsavedColorDeletes}
+              isSavingColorChanges={isSavingColorChanges}
               onChangeLayers={setLayers}
+              onDeleteLayer={handleDeleteLayer}
+              onSaveColorChanges={() => void handleSaveColorChanges()}
               onToggleBaseBlockFillHoles={handleToggleBaseBlockFillHoles}
               onMergeSelected={handleMergeSelected}
               onResetLayers={handleResetLayers}

@@ -793,6 +793,17 @@ export function renderLayerPrimitivesMarkup(
   }).join('');
 }
 
+export function serializeColorLayersToSvg(
+  layers: ColorLayer[],
+  viewBox: { x: number; y: number; width: number; height: number },
+): string {
+  const artwork = layers
+    .filter((layer) => layer.kind !== 'base-block')
+    .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}">${artwork}</svg>`;
+}
+
 export async function buildLayerContourPrimitives(
   layer: ColorLayer,
   viewBox: { x: number; y: number; width: number; height: number },

@@ -347,6 +347,143 @@ export async function fetchDesignSvg(record: DesignRecord): Promise<DesignRecord
   return { ...record, svgContent: sanitizeSvg(await response.text()) };
 }
 
+export async function saveDesignSvg(
+  record: DesignRecord,
+  svgContent: string,
+): Promise<{ record: DesignRecord; warning?: string }> {
+  if (isSupabaseConfigured && supabase) {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      throw new Error(`Gagal memeriksa sesi Admin: ${sessionError.message}`);
+    }
+    const email = sessionData.session?.user.email?.toLowerCase();
+    if (!email || (adminEmailRestriction && email !== adminEmailRestriction)) {
+      throw new Error('Sesi Admin tidak valid. Silakan masuk kembali.');
+    }
+    if (!record.storagePath) {
+      throw new Error('Lokasi file desain di Supabase tidak tersedia.');
+    }
+
+    const sanitizedSvg = sanitizeSvg(svgContent);
+    const meta = analyzeSvgMetadata(sanitizedSvg);
+    if (meta.colors.length === 0) {
+      throw new Error('Tidak dapat menyimpan desain tanpa bagian warna.');
+    }
+
+    const client = supabase;
+    const revisionPath = record.storagePath.replace(
+      /\.svg$/i,
+      `-edit-${Date.now()}-${crypto.randomUUID()}.svg`,
+    );
+    const previewPath = getPreviewStoragePath(revisionPath);
+    const svgBlob = new Blob([sanitizedSvg], { type: 'image/svg+xml' });
+    const { error: svgUploadError } = await client.storage
+      .from(SUPABASE_BUCKET)
+      .upload(revisionPath, svgBlob, { contentType: 'image/svg+xml', upsert: false });
+    if (svgUploadError) {
+      throw new Error(`Gagal menyimpan SVG ke Storage: ${svgUploadError.message}`);
+    }
+
+    let previewUploaded = false;
+    let warning: string | undefined;
+    try {
+      const previewBlob = await createSvgPreview(sanitizedSvg, meta.aspectRatio);
+      const { error: previewUploadError } = await client.storage
+        .from(SUPABASE_BUCKET)
+        .upload(previewPath, previewBlob, {
+          contentType: previewBlob.type,
+          upsert: false,
+        });
+      if (previewUploadError) {
+        throw new Error(previewUploadError.message);
+      }
+      previewUploaded = true;
+    } catch (previewError) {
+      warning = `SVG tersimpan, tetapi pratinjau gagal diperbarui: ${
+        previewError instanceof Error ? previewError.message : 'Kesalahan tidak diketahui.'
+      }`;
+    }
+
+    const { data: updated, error: updateError } = await client
+      .from(SUPABASE_TABLE)
+      .update({
+        storage_path: revisionPath,
+        preview_path: previewUploaded ? previewPath : null,
+        color_count: meta.colors.length,
+        aspect_ratio: Number(meta.aspectRatio.toFixed(4)),
+        palette: meta.colors.slice(0, 12),
+      })
+      .eq('id', record.id)
+      .select('id')
+      .maybeSingle();
+
+    if (updateError || !updated) {
+      const paths = previewUploaded ? [revisionPath, previewPath] : [revisionPath];
+      const { error: cleanupError } = await client.storage.from(SUPABASE_BUCKET).remove(paths);
+      const cleanupMessage = cleanupError
+        ? ` File versi baru gagal dibersihkan: ${cleanupError.message}`
+        : '';
+      throw new Error(
+        `Gagal memperbarui desain di galeri: ${updateError?.message ?? 'desain tidak ditemukan'}.${cleanupMessage}`,
+      );
+    }
+
+    const oldPaths = [
+      record.storagePath,
+      getPreviewStoragePath(record.storagePath),
+    ];
+    const { error: oldFilesError } = await client.storage
+      .from(SUPABASE_BUCKET)
+      .remove(oldPaths);
+    if (oldFilesError) {
+      warning = [warning, `File versi lama belum terhapus: ${oldFilesError.message}`]
+        .filter(Boolean)
+        .join(' ');
+    }
+
+    return {
+      record: {
+        ...record,
+        svgContent: sanitizedSvg,
+        storagePath: revisionPath,
+        previewUrl: previewUploaded
+          ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl
+          : undefined,
+        previewFallbackUrl: client.storage.from(SUPABASE_BUCKET)
+          .getPublicUrl(revisionPath).data.publicUrl,
+        colorCount: meta.colors.length,
+        aspectRatio: meta.aspectRatio,
+        palette: meta.colors.slice(0, 12),
+      },
+      warning,
+    };
+  }
+
+  if (localStorage.getItem(DEMO_ADMIN_KEY) !== 'true') {
+    throw new Error('Sesi Admin tidak valid. Silakan masuk kembali.');
+  }
+  const sanitizedSvg = sanitizeSvg(svgContent);
+  const meta = analyzeSvgMetadata(sanitizedSvg);
+  if (meta.colors.length === 0) {
+    throw new Error('Tidak dapat menyimpan desain tanpa bagian warna.');
+  }
+  const updatedRecord: DesignRecord = {
+    ...record,
+    svgContent: sanitizedSvg,
+    colorCount: meta.colors.length,
+    aspectRatio: meta.aspectRatio,
+    palette: meta.colors.slice(0, 12),
+  };
+  const db = await openLocalDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(updatedRecord);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  return { record: updatedRecord };
+}
+
 export async function backfillDesignPreviews(
   onProgress: (progress: PreviewBackfillProgress) => void,
 ): Promise<PreviewBackfillResult> {
