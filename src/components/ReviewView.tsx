@@ -230,7 +230,12 @@ export function ReviewView({
       isPureWhiteColor(layer.color),
     );
     const merged = autoMergeSimilarLayers(mergeableLayers, autoThreshold);
-    onChangeLayers([...merged, ...hiddenWhiteLayers]);
+    const nextLayers = [...merged, ...hiddenWhiteLayers];
+    if (merged.length < mergeableLayers.length) {
+      onPersistableLayerChange(nextLayers);
+    } else {
+      onChangeLayers(nextLayers);
+    }
     setSelectedIds([]);
   };
 

@@ -380,7 +380,7 @@ export function App() {
   const handleMergeSelected = async (ids: string[]) => {
     const { mergeColorLayers } = await import('./lib/svgProcessor');
     const next = mergeColorLayers(layers, ids);
-    setLayers(next);
+    handlePersistableLayerChange(next);
     showToast(`${ids.length} warna berhasil digabung.`, 'success');
   };
 
