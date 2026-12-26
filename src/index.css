@@ -1723,51 +1723,44 @@ button {
   flex-wrap: wrap;
 }
 
-.batch-pdf-description {
-  margin: 6px 0 0;
-  color: var(--ink-secondary);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
 .batch-pdf-sheet-tabs {
-  display: flex;
+  display: grid;
   min-width: 0;
-  gap: 4px;
-  overflow-x: auto;
-  padding: 8px 8px 0;
-  border-bottom: 1px solid var(--border-light);
-  background: #f4f7fc;
-  scrollbar-width: thin;
+  gap: 3px;
+  margin: -20px -22px 0;
+  padding: 10px 22px 0;
+  border-bottom: 1px solid #d6dfed;
+  background: linear-gradient(180deg, #f1f5fb 0%, #e9eff8 100%);
 }
 
 .batch-pdf-sheet-tab {
   display: flex;
-  min-width: 120px;
-  max-width: 220px;
+  min-width: 0;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 9px 10px;
   border: 1px solid transparent;
-  border-bottom: 0;
+  border-bottom: 2px solid transparent;
   border-radius: 8px 8px 0 0;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.42);
   color: var(--ink-secondary);
   cursor: pointer;
   text-align: left;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 .batch-pdf-sheet-tab:hover {
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.82);
   color: var(--ink-primary);
 }
 
 .batch-pdf-sheet-tab.is-active {
   position: relative;
-  margin-bottom: -1px;
-  border-color: var(--border-light);
+  border-color: #d6dfed;
+  border-bottom-color: var(--bg-surface);
   background: var(--bg-surface);
-  color: var(--ink-primary);
+  color: #155eef;
   font-weight: 700;
 }
 
@@ -1778,27 +1771,39 @@ button {
 
 .batch-pdf-sheet-number {
   display: grid;
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 23px;
   place-items: center;
-  border-radius: 6px;
-  background: #e5efff;
-  color: #155eef;
+  border: 1px solid #dbe4f1;
+  border-radius: 6px 6px 3px 3px;
+  background: #f7f9fc;
+  color: #596981;
   font-size: 11px;
   font-weight: 800;
 }
 
 .batch-pdf-sheet-tab.is-active .batch-pdf-sheet-number {
+  border-color: #155eef;
   background: #155eef;
   color: #fff;
 }
 
 .batch-pdf-sheet-title {
   overflow: hidden;
+  min-width: 0;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.batch-pdf-sheet-tabs.is-compact .batch-pdf-sheet-tab {
+  justify-content: center;
+  padding-inline: 3px;
+}
+
+.batch-pdf-sheet-tabs.is-compact .batch-pdf-sheet-title {
+  display: none;
 }
 
 .batch-pdf-design-grid {
@@ -2070,10 +2075,30 @@ button {
 }
 
 @media (max-width: 640px) {
-  .batch-pdf-page .modal-header,
   .batch-pdf-page .modal-body,
   .batch-pdf-page .modal-footer {
     padding-inline: 14px;
+  }
+
+  .batch-pdf-sheet-tabs {
+    margin-inline: -14px;
+    padding-inline: 14px;
+  }
+
+  .batch-pdf-sheet-tabs:not(.is-compact) {
+    gap: 2px;
+  }
+
+  .batch-pdf-sheet-tabs:not(.is-compact) .batch-pdf-sheet-tab {
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+
+  .batch-pdf-sheet-tabs:not(.is-compact) .batch-pdf-sheet-number {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
   }
 
   .batch-pdf-design-grid {

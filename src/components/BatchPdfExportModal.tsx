@@ -217,20 +217,8 @@ export function BatchPdfExportView({
     items.every((item) => item.layers.length > 0);
 
   return (
-    <section className="batch-pdf-page" aria-labelledby="batch-pdf-title">
+    <section className="batch-pdf-page" aria-label="PDF Massal Hitam-Putih">
       <div className="batch-pdf-page-card">
-        <div className="modal-header">
-          <div>
-            <h2 className="modal-title" id="batch-pdf-title">
-              PDF Massal Hitam-Putih
-            </h2>
-            <p className="batch-pdf-description">
-              Pilih sheet di atas untuk mengatur satu desain secara penuh. Pecahan warna tersusun
-              ke samping, dan setiap desain mendapat baris baru pada satu halaman PDF.
-            </p>
-          </div>
-        </div>
-
         <div className="modal-body">
           {error && <div className="alert-box alert-error" role="alert">{error}</div>}
           {loading ? (
@@ -240,7 +228,12 @@ export function BatchPdfExportView({
             </div>
           ) : (
             <>
-              <div className="batch-pdf-sheet-tabs" role="tablist" aria-label="Pilih desain PDF">
+              <div
+                className={`batch-pdf-sheet-tabs ${items.length > 4 ? 'is-compact' : ''}`}
+                style={{ gridTemplateColumns: `repeat(${Math.min(items.length, 8)}, minmax(0, 1fr))` }}
+                role="tablist"
+                aria-label="Pilih desain PDF"
+              >
                 {items.map((item, index) => {
                   const isActive = item.design.id === activeDesignId;
                   return (
