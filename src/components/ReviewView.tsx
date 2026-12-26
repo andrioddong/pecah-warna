@@ -586,6 +586,8 @@ export function ReviewView({
                         className="layer-name-input"
                         value={layer.name}
                         aria-label={`Nama warna ${layer.name}`}
+                        onFocus={() => setFocusedContourLayerId(layer.id)}
+                        onBlur={() => setFocusedContourLayerId(null)}
                         onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
                       />
                       <div className="layer-row-actions">
