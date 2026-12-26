@@ -1734,6 +1734,7 @@ button {
 
 .batch-pdf-sheet-workspace {
   margin-top: -20px;
+  margin-left: 24px;
   overflow: hidden;
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
@@ -2096,6 +2097,10 @@ button {
   .batch-pdf-sheet-tabs {
     margin-inline: 0;
     padding-inline: 14px;
+  }
+
+  .batch-pdf-sheet-workspace {
+    margin-left: 12px;
   }
 
   .batch-pdf-sheet-tabs:not(.is-compact) {
