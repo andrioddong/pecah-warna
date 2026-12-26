@@ -32,7 +32,6 @@ export function BatchPdfExportView({
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeDesignId, setActiveDesignId] = useState<string | null>(null);
-  const [expandedDesignIds, setExpandedDesignIds] = useState<string[]>([]);
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
   const [focusedLayerIds, setFocusedLayerIds] = useState<Record<string, string | null>>({});
   const exportDesigns = useMemo(
@@ -160,15 +159,6 @@ export function BatchPdfExportView({
       ),
     );
     setFocusedLayerIds((current) => ({ ...current, [designId]: null }));
-    setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
-  };
-
-  const toggleDesignEditor = (designId: string) => {
-    setExpandedDesignIds((current) =>
-      current.includes(designId)
-        ? current.filter((id) => id !== designId)
-        : [...current, designId],
-    );
     setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
   };
 
@@ -319,18 +309,8 @@ export function BatchPdfExportView({
                           <div className="batch-pdf-height">
                             Tinggi otomatis <strong>{item.designHeightCm.toFixed(1)} cm</strong>
                           </div>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm batch-pdf-edit-button"
-                            aria-expanded={expandedDesignIds.includes(item.design.id)}
-                            onClick={() => toggleDesignEditor(item.design.id)}
-                            disabled={exporting}
-                          >
-                            {expandedDesignIds.includes(item.design.id) ? 'Tutup edit' : 'Edit warna'}
-                          </button>
                         </div>
-                        {expandedDesignIds.includes(item.design.id) && (
-                          <div className="batch-pdf-layer-editor">
+                        <div className="batch-pdf-layer-editor">
                             <div className="batch-pdf-layer-editor-heading">
                               <strong>Edit pecahan warna</strong>
                               <div className="batch-pdf-layer-editor-actions">
@@ -395,8 +375,7 @@ export function BatchPdfExportView({
                               Klik swatch untuk fokus preview. Centang minimal dua warna untuk
                               menggabungkannya di PDF ini.
                             </p>
-                          </div>
-                        )}
+                        </div>
                       </div>
                     </div>
                   </div>

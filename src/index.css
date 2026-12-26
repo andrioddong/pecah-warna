@@ -1972,13 +1972,9 @@ button {
   font-size: 12px;
 }
 
-.batch-pdf-edit-button {
-  white-space: nowrap;
-}
-
 .batch-pdf-design-controls {
   display: grid;
-  grid-template-columns: minmax(120px, 180px) auto auto;
+  grid-template-columns: minmax(120px, 180px) auto;
   align-items: end;
   gap: 10px;
 }
@@ -2147,10 +2143,6 @@ button {
     grid-template-columns: minmax(110px, 180px) auto;
   }
 
-  .batch-pdf-edit-button {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
 }
 
 @media (max-width: 420px) {
@@ -2192,11 +2184,6 @@ button {
   .batch-pdf-design-controls {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
-  }
-
-  .batch-pdf-edit-button {
-    grid-column: 1 / -1;
-    justify-self: start;
   }
 
   .batch-pdf-height {
