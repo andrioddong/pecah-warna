@@ -291,7 +291,7 @@ export function BatchPdfExportView({
                         </div>
                         <div className="batch-pdf-design-controls">
                           <label className="batch-pdf-width">
-                            <span>Lebar desain</span>
+                            <span>Lebar</span>
                             <span className="input-unit-wrap">
                               <input
                                 className="input"
@@ -300,14 +300,14 @@ export function BatchPdfExportView({
                                 max="120"
                                 step="0.1"
                                 value={item.designWidthCm}
-                                aria-label={`Lebar desain ${item.title} dalam sentimeter`}
+                                aria-label={`Lebar ${item.title} dalam sentimeter`}
                                 onChange={(event) => updateWidth(index, Number(event.target.value))}
                               />
                               <span className="input-unit">cm</span>
                             </span>
                           </label>
                           <div className="batch-pdf-height">
-                            Tinggi otomatis <strong>{item.designHeightCm.toFixed(1)} cm</strong>
+                            Tinggi <strong>{item.designHeightCm.toFixed(1)} cm</strong>
                           </div>
                         </div>
                         <div
