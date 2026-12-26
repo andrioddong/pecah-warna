@@ -72,13 +72,18 @@ export function BatchPdfExportView({
             );
             const aspectRatio = viewBox.width / viewBox.height;
             const defaultWidthCm = 20;
-            const blockLayer = await svgProcessor.buildBaseBlockLayer(
-              separated.layers,
-              viewBox,
-              defaultWidthCm,
-              Number((defaultWidthCm / aspectRatio).toFixed(2)),
-            );
-            const layers: ColorLayer[] = [blockLayer, ...separated.layers];
+            const layers: ColorLayer[] =
+              separated.layers.length > 1
+                ? [
+                    await svgProcessor.buildBaseBlockLayer(
+                      separated.layers,
+                      viewBox,
+                      defaultWidthCm,
+                      Number((defaultWidthCm / aspectRatio).toFixed(2)),
+                    ),
+                    ...separated.layers,
+                  ]
+                : separated.layers;
             return {
               design,
               previewSrc: svgStringToDataUrl(design.svgContent),

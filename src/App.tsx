@@ -310,13 +310,18 @@ export function App() {
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
-      const blockLayer = await svgProcessor.buildBaseBlockLayer(
-        extracted,
-        viewBox,
-        defaultW,
-        defaultH,
-      );
-      const reviewLayers = [blockLayer, ...extracted];
+      const reviewLayers =
+        extracted.length > 1
+          ? [
+              await svgProcessor.buildBaseBlockLayer(
+                extracted,
+                viewBox,
+                defaultW,
+                defaultH,
+              ),
+              ...extracted,
+            ]
+          : extracted;
 
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         setIsStageLeaving(true);
