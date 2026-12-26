@@ -307,7 +307,7 @@ export function GalleryView({
           ) : (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn gallery-batch-start"
               onClick={() => setBatchSelectionMode(true)}
             >
               Pilih beberapa

@@ -3234,8 +3234,8 @@ body {
 
 .gallery-filters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(168px, 1fr));
-  flex: 1 1 auto;
+  grid-template-columns: repeat(4, max-content);
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
   contain: layout;
@@ -3249,10 +3249,10 @@ body {
 }
 
 .filter-chip {
-  width: 100%;
+  width: auto;
   min-width: 0;
-  min-height: 44px;
-  padding: 8px 14px;
+  min-height: 40px;
+  padding: 7px 11px;
   border: 1px solid #e0e7f2;
   border-radius: var(--radius-full);
   background: #fff;
@@ -3290,6 +3290,28 @@ body {
 
 .gallery-toolbar-side.is-batch-selecting {
   flex-wrap: wrap;
+}
+
+.gallery-batch-start {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-color: #cbdcff;
+  background:
+    radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.86), transparent 30%),
+    radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.36), transparent 46%),
+    linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
+  color: #174bb1;
+  box-shadow: 0 4px 12px rgba(21, 94, 239, 0.1);
+}
+
+.gallery-batch-start:hover:not(:disabled) {
+  border-color: #a9c7fb;
+  background:
+    radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.94), transparent 30%),
+    radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.44), transparent 46%),
+    linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
+  color: #123d93;
+  transform: translateY(-1px);
 }
 
 .gallery-result-count {
