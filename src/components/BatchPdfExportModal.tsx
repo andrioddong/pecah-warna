@@ -310,7 +310,9 @@ export function BatchPdfExportView({
                             Tinggi otomatis <strong>{item.designHeightCm.toFixed(1)} cm</strong>
                           </div>
                         </div>
-                        <div className="batch-pdf-layer-editor">
+                        <div
+                          className={`batch-pdf-layer-editor ${item.layers.length >= 7 ? 'has-two-columns' : ''}`}
+                        >
                             <div className="batch-pdf-layer-editor-heading">
                               <strong>Edit pecahan warna</strong>
                               <div className="batch-pdf-layer-editor-actions">
@@ -339,38 +341,51 @@ export function BatchPdfExportView({
                                 )}
                               </div>
                             </div>
-                            {item.layers.map((layer, layerIndex) => (
-                              <div className="batch-pdf-layer-row" key={layer.id}>
-                                <label className="batch-pdf-layer-check">
-                                  <input
-                                    type="checkbox"
-                                    checked={(selectedLayerIds[item.design.id] ?? []).includes(layer.id)}
-                                    onChange={() => toggleLayerSelection(item.design.id, layer.id)}
-                                    aria-label={`Pilih warna ${layer.name} untuk digabung di ${item.title}`}
-                                    disabled={exporting}
-                                  />
-                                </label>
-                                <button
-                                  type="button"
-                                  className={`batch-pdf-layer-swatch ${focusedLayerId === layer.id ? 'is-focused' : ''}`}
-                                  style={{ background: layer.color }}
-                                  aria-label={`${focusedLayerId === layer.id ? 'Batalkan fokus' : 'Fokus'} preview warna ${layer.name} pada ${item.title}`}
-                                  aria-pressed={focusedLayerId === layer.id}
-                                  title={`Fokus preview: ${layer.name}`}
-                                  onClick={() => toggleLayerFocus(item.design.id, layer.id)}
-                                  disabled={exporting}
-                                />
-                                <input
-                                  className="input batch-pdf-layer-name"
-                                  value={layer.name}
-                                  aria-label={`Nama pecahan warna ${layerIndex + 1} pada ${item.title}`}
-                                  onChange={(event) =>
-                                    updateLayerName(item.design.id, layer.id, event.target.value)
-                                  }
-                                  disabled={exporting}
-                                />
-                              </div>
-                            ))}
+                            <div className="batch-pdf-layer-list">
+                              {(item.layers.length >= 7
+                                ? [item.layers.slice(0, 6), item.layers.slice(6)]
+                                : [item.layers]
+                              ).map((layers, columnIndex) => (
+                                <div className="batch-pdf-layer-column" key={columnIndex}>
+                                  {layers.map((layer, layerIndex) => {
+                                    const colorIndex = columnIndex === 0 ? layerIndex : layerIndex + 6;
+
+                                    return (
+                                      <div className="batch-pdf-layer-row" key={layer.id}>
+                                        <label className="batch-pdf-layer-check">
+                                          <input
+                                            type="checkbox"
+                                            checked={(selectedLayerIds[item.design.id] ?? []).includes(layer.id)}
+                                            onChange={() => toggleLayerSelection(item.design.id, layer.id)}
+                                            aria-label={`Pilih warna ${layer.name} untuk digabung di ${item.title}`}
+                                            disabled={exporting}
+                                          />
+                                        </label>
+                                        <button
+                                          type="button"
+                                          className={`batch-pdf-layer-swatch ${focusedLayerId === layer.id ? 'is-focused' : ''}`}
+                                          style={{ background: layer.color }}
+                                          aria-label={`${focusedLayerId === layer.id ? 'Batalkan fokus' : 'Fokus'} preview warna ${layer.name} pada ${item.title}`}
+                                          aria-pressed={focusedLayerId === layer.id}
+                                          title={`Fokus preview: ${layer.name}`}
+                                          onClick={() => toggleLayerFocus(item.design.id, layer.id)}
+                                          disabled={exporting}
+                                        />
+                                        <input
+                                          className="input batch-pdf-layer-name"
+                                          value={layer.name}
+                                          aria-label={`Nama pecahan warna ${colorIndex + 1} pada ${item.title}`}
+                                          onChange={(event) =>
+                                            updateLayerName(item.design.id, layer.id, event.target.value)
+                                          }
+                                          disabled={exporting}
+                                        />
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ))}
+                            </div>
                             <p className="batch-pdf-layer-help">
                               Klik swatch untuk fokus preview. Centang minimal dua warna untuk
                               menggabungkannya di PDF ini.

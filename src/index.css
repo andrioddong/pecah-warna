@@ -1899,6 +1899,7 @@ button {
   justify-content: center;
   gap: 10px;
   padding: 12px 14px;
+  container: batch-design-details / inline-size;
 }
 
 .batch-pdf-design-info {
@@ -1988,6 +1989,46 @@ button {
   border: 1px solid var(--border-light);
   border-radius: var(--radius-xs);
   background: #f8fafd;
+}
+
+.batch-pdf-layer-editor.has-two-columns .batch-pdf-layer-editor-heading,
+.batch-pdf-layer-editor.has-two-columns .batch-pdf-layer-help {
+  grid-column: 1 / -1;
+}
+
+.batch-pdf-layer-editor.has-two-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.batch-pdf-layer-list {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.batch-pdf-layer-editor.has-two-columns .batch-pdf-layer-list {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.batch-pdf-layer-column {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+}
+
+@container batch-design-details (max-width: 480px) {
+  .batch-pdf-layer-editor.has-two-columns {
+    display: flex;
+  }
+
+  .batch-pdf-design-details .batch-pdf-layer-editor.has-two-columns .batch-pdf-layer-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .batch-pdf-layer-editor-heading {
