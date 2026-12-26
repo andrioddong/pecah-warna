@@ -1806,12 +1806,12 @@ button {
 }
 
 .batch-pdf-sheet-tabs.is-compact .batch-pdf-sheet-tab {
-  justify-content: center;
-  padding-inline: 3px;
+  gap: 5px;
+  padding-inline: 6px;
 }
 
 .batch-pdf-sheet-tabs.is-compact .batch-pdf-sheet-title {
-  display: none;
+  font-size: 11px;
 }
 
 .batch-pdf-design-grid {
