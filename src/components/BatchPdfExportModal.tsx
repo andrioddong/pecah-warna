@@ -228,35 +228,36 @@ export function BatchPdfExportView({
             </div>
           ) : (
             <>
-              <div
-                className={`batch-pdf-sheet-tabs ${items.length > 4 ? 'is-compact' : ''}`}
-                style={{ gridTemplateColumns: `repeat(${Math.min(items.length, 8)}, minmax(0, 1fr))` }}
-                role="tablist"
-                aria-label="Pilih desain PDF"
-              >
+              <div className="batch-pdf-sheet-workspace">
+                <div
+                  className={`batch-pdf-sheet-tabs ${items.length > 4 ? 'is-compact' : ''}`}
+                  style={{ gridTemplateColumns: `repeat(${Math.min(items.length, 8)}, minmax(0, 1fr))` }}
+                  role="tablist"
+                  aria-label="Pilih desain PDF"
+                >
+                  {items.map((item, index) => {
+                    const isActive = item.design.id === activeDesignId;
+                    return (
+                      <button
+                        type="button"
+                        className={`batch-pdf-sheet-tab ${isActive ? 'is-active' : ''}`}
+                        id={`batch-pdf-sheet-tab-${index}`}
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-controls="batch-pdf-sheet-panel"
+                        tabIndex={isActive ? 0 : -1}
+                        title={item.title}
+                        key={item.design.id}
+                        onClick={() => setActiveDesignId(item.design.id)}
+                        onKeyDown={(event) => handleSheetKeyDown(event, index)}
+                      >
+                        <span className="batch-pdf-sheet-number">{index + 1}</span>
+                        <span className="batch-pdf-sheet-title">{item.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 {items.map((item, index) => {
-                  const isActive = item.design.id === activeDesignId;
-                  return (
-                    <button
-                      type="button"
-                      className={`batch-pdf-sheet-tab ${isActive ? 'is-active' : ''}`}
-                      id={`batch-pdf-sheet-tab-${index}`}
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-controls="batch-pdf-sheet-panel"
-                      tabIndex={isActive ? 0 : -1}
-                      title={item.title}
-                      key={item.design.id}
-                      onClick={() => setActiveDesignId(item.design.id)}
-                      onKeyDown={(event) => handleSheetKeyDown(event, index)}
-                    >
-                      <span className="batch-pdf-sheet-number">{index + 1}</span>
-                      <span className="batch-pdf-sheet-title">{item.title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {items.map((item, index) => {
                 if (item.design.id !== activeDesignId) return null;
                 const focusedLayerId = focusedLayerIds[item.design.id];
                 const focusedLayer = item.layers.find((layer) => layer.id === focusedLayerId);
@@ -401,7 +402,8 @@ export function BatchPdfExportView({
                     </div>
                   </div>
                 );
-              })}
+                })}
+              </div>
 
               <div className="batch-pdf-summary">
                 <strong>

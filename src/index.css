@@ -1727,10 +1727,16 @@ button {
   display: grid;
   min-width: 0;
   gap: 3px;
-  margin: -20px -22px 0;
+  margin-inline: -22px;
   padding: 10px 22px 0;
-  border-bottom: 1px solid #d6dfed;
-  background: linear-gradient(180deg, #f1f5fb 0%, #e9eff8 100%);
+  background: linear-gradient(180deg, #f1f5fb 0%, #eef2f8 100%);
+}
+
+.batch-pdf-sheet-workspace {
+  margin-top: -20px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
 }
 
 .batch-pdf-sheet-tab {
@@ -1757,6 +1763,8 @@ button {
 
 .batch-pdf-sheet-tab.is-active {
   position: relative;
+  z-index: 1;
+  margin-bottom: -1px;
   border-color: #d6dfed;
   border-bottom-color: var(--bg-surface);
   background: var(--bg-surface);
@@ -2081,7 +2089,7 @@ button {
   }
 
   .batch-pdf-sheet-tabs {
-    margin-inline: -14px;
+    margin-inline: 0;
     padding-inline: 14px;
   }
 
