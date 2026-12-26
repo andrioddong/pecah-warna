@@ -4,73 +4,6 @@ export interface RGB {
   b: number;
 }
 
-const INDONESIAN_PALETTE: Array<{ name: string; hex: string }> = [
-  { name: 'Hitam Pekat', hex: '#000000' },
-  { name: 'Hitam Arang', hex: '#1C1C1E' },
-  { name: 'Abu Gelap', hex: '#3A3A3C' },
-  { name: 'Abu Slate', hex: '#475569' },
-  { name: 'Abu-Abu', hex: '#6B7280' },
-  { name: 'Abu Perak', hex: '#9CA3AF' },
-  { name: 'Abu Muda', hex: '#D1D5DB' },
-  { name: 'Putih Tulang', hex: '#F5F1E6' },
-  { name: 'Putih', hex: '#FFFFFF' },
-
-  { name: 'Merah Maroon', hex: '#6D1A22' },
-  { name: 'Merah Tua', hex: '#991B1B' },
-  { name: 'Merah Bata', hex: '#B4432C' },
-  { name: 'Merah Cabai', hex: '#DC2626' },
-  { name: 'Merah Terang', hex: '#EF4444' },
-  { name: 'Merah Coral', hex: '#F06A5B' },
-  { name: 'Merah Jambu', hex: '#EC4899' },
-  { name: 'Pink Pastel', hex: '#FED6E8' },
-  { name: 'Pink Muda', hex: '#F9A8D4' },
-  { name: 'Magenta', hex: '#C026D3' },
-  { name: 'Fuchsia', hex: '#D946EF' },
-
-  { name: 'Oranye Tua', hex: '#C2410C' },
-  { name: 'Oranye', hex: '#EA580C' },
-  { name: 'Oranye Terang', hex: '#F97316' },
-  { name: 'Oranye Amber', hex: '#F59E0B' },
-  { name: 'Kuning Kunyit', hex: '#D99B16' },
-  { name: 'Kuning Emas', hex: '#EAB308' },
-  { name: 'Kuning Kenari', hex: '#FACC15' },
-  { name: 'Kuning Muda', hex: '#FEF08A' },
-  { name: 'Krem', hex: '#E9DFC9' },
-
-  { name: 'Coklat Tua', hex: '#4A2C1B' },
-  { name: 'Coklat Kopi', hex: '#6F4528' },
-  { name: 'Coklat Karamel', hex: '#A16236' },
-  { name: 'Coklat Tan', hex: '#C99663' },
-  { name: 'Emas Tua', hex: '#9C7A26' },
-
-  { name: 'Hijau Botol', hex: '#14532D' },
-  { name: 'Hijau Tua', hex: '#166534' },
-  { name: 'Hijau Army', hex: '#4B5E37' },
-  { name: 'Hijau Daun', hex: '#16A34A' },
-  { name: 'Hijau Emerald', hex: '#10B981' },
-  { name: 'Hijau Muda', hex: '#65A30D' },
-  { name: 'Hijau Lime', hex: '#84CC16' },
-  { name: 'Hijau Stabilo', hex: '#A3E635' },
-  { name: 'Hijau Pastel', hex: '#CCE29D' },
-  { name: 'Hijau Toska Tua', hex: '#0F766E' },
-  { name: 'Hijau Toska', hex: '#14B8A6' },
-  { name: 'Hijau Mint', hex: '#5EEAD4' },
-
-  { name: 'Biru Dongker', hex: '#0F172A' },
-  { name: 'Biru Navy', hex: '#1E3A5F' },
-  { name: 'Biru Tua', hex: '#1D4ED8' },
-  { name: 'Biru Royal', hex: '#2563EB' },
-  { name: 'Biru Cerah', hex: '#3B82F6' },
-  { name: 'Biru Langit', hex: '#0EA5E9' },
-  { name: 'Biru Cyan', hex: '#06B6D4' },
-  { name: 'Biru Muda', hex: '#7DD3FC' },
-
-  { name: 'Ungu Tua', hex: '#4C1D95' },
-  { name: 'Ungu', hex: '#7C3AED' },
-  { name: 'Ungu Muda', hex: '#A78BFA' },
-  { name: 'Lavender', hex: '#C4B5FD' },
-];
-
 const NAMED_COLORS_CACHE: Record<string, string> = {
   black: '#000000',
   white: '#FFFFFF',
@@ -289,18 +222,52 @@ export function colorDistance(hexA: string, hexB: string): number {
  */
 export function getColorNameId(hex: string): string {
   const normalized = normalizeColor(hex) ?? '#000000';
-  let bestName = 'Warna Custom';
-  let bestDist = Infinity;
+  const { r, g, b } = hexToRgb(normalized);
+  const red = r / 255;
+  const green = g / 255;
+  const blue = b / 255;
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const delta = max - min;
+  const lightness = (max + min) / 2;
+  const saturation =
+    delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
 
-  for (const item of INDONESIAN_PALETTE) {
-    const dist = colorDistance(normalized, item.hex);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestName = item.name;
-    }
+  if (saturation < 0.1) {
+    if (lightness < 0.08) return 'Hitam';
+    if (lightness < 0.28) return 'Abu-abu tua';
+    if (lightness < 0.62) return 'Abu-abu';
+    if (lightness < 0.88) return 'Abu-abu muda';
+    return 'Putih';
   }
 
-  return bestName;
+  let hue = 0;
+  if (delta !== 0) {
+    if (max === red) hue = 60 * (((green - blue) / delta) % 6);
+    else if (max === green) hue = 60 * ((blue - red) / delta + 2);
+    else hue = 60 * ((red - green) / delta + 4);
+  }
+  if (hue < 0) hue += 360;
+
+  let colorName: string;
+  if (hue < 15 || hue >= 345) colorName = 'Merah';
+  else if (hue < 45) {
+    colorName = lightness < 0.55 && saturation < 0.8 ? 'Cokelat' : 'Oranye';
+  } else if (hue < 70) colorName = 'Kuning';
+  else if (hue < 165) colorName = 'Hijau';
+  else if (hue < 200) colorName = 'Sian';
+  else if (hue < 255) colorName = 'Biru';
+  else if (hue < 290) colorName = 'Ungu';
+  else if (hue < 325) colorName = 'Magenta';
+  else if (hue < 345) colorName = 'Merah muda';
+  else colorName = 'Merah';
+
+  if (colorName === 'Merah muda') {
+    return lightness < 0.28 ? 'Merah tua' : colorName;
+  }
+  if (lightness < 0.28) return `${colorName} tua`;
+  if (lightness > 0.78) return `${colorName} muda`;
+  return colorName;
 }
 
 export function isLightColor(hex: string): boolean {

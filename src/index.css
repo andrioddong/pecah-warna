@@ -1986,7 +1986,7 @@ button {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
   padding: 12px 14px;
   container: batch-design-details / inline-size;
