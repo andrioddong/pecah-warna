@@ -3548,6 +3548,7 @@ body {
 
 .gallery-toolbar-side.is-batch-selecting {
   flex: 0 0 auto;
+  margin-right: 12px;
 }
 
 .filter-chip:disabled {
@@ -4300,6 +4301,10 @@ body {
     width: 100%;
     justify-content: space-between;
     padding: 0 2px;
+  }
+
+  .gallery-toolbar-side.is-batch-selecting {
+    margin-right: 0;
   }
 
   .gallery-grid {
