@@ -1,16 +1,14 @@
-import { House, Lock, ShieldCheck } from 'lucide-react';
-import type { AppStep, AuthSessionState } from '../types';
+import { House } from 'lucide-react';
+import type { AppStep } from '../types';
 
 interface HeaderProps {
   currentStep: AppStep;
   hasSelectedDesign: boolean;
   hasProcessed: boolean;
-  auth: AuthSessionState;
   isBatchPdf: boolean;
   canDownloadBatchPdf: boolean;
   navigationDisabled: boolean;
   onSelectStep: (step: AppStep) => void;
-  onOpenAdmin: () => void;
   onDownloadBatchPdf: () => void;
 }
 
@@ -18,12 +16,10 @@ export function Header({
   currentStep,
   hasSelectedDesign,
   hasProcessed,
-  auth,
   isBatchPdf,
   canDownloadBatchPdf,
   navigationDisabled,
   onSelectStep,
-  onOpenAdmin,
   onDownloadBatchPdf,
 }: HeaderProps) {
   return (
@@ -126,17 +122,6 @@ export function Header({
             <House size={17} />
           </button>
 
-          <button
-            id="header-admin-btn"
-            type="button"
-            className={`btn btn-sm ${auth.isAdmin ? 'btn-dark' : 'btn-secondary'}`}
-            aria-label={auth.isAdmin ? 'Buka pengaturan admin' : 'Masuk sebagai admin'}
-            disabled={navigationDisabled}
-            onClick={onOpenAdmin}
-          >
-            {auth.isAdmin ? <ShieldCheck size={14} /> : <Lock size={14} />}
-            {auth.isAdmin ? 'Admin Aktif' : 'Admin'}
-          </button>
         </div>
       </div>
     </header>

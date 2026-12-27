@@ -2479,11 +2479,6 @@ button {
     gap: 8px;
   }
 
-  .gallery-toolbar-side.is-batch-selecting .gallery-result-count {
-    flex: 1 0 100%;
-    order: 1;
-  }
-
   .gallery-toolbar-side.is-batch-selecting .btn {
     flex: 1 1 auto;
   }
@@ -2897,10 +2892,6 @@ button {
     gap: 12px;
   }
 
-  #header-admin-btn {
-    padding: 6px 8px;
-  }
-
   .canvas-viewport {
     padding: 16px;
     height: clamp(280px, 42vh, 380px);
@@ -3125,12 +3116,6 @@ body {
 .header-batch-download:focus-visible {
   outline: 3px solid rgba(21, 94, 239, 0.35);
   outline-offset: 2px;
-}
-
-#header-admin-btn {
-  min-height: 44px;
-  padding: 8px 13px;
-  border-radius: var(--radius-full);
 }
 
 .app-workspace {
@@ -3604,13 +3589,6 @@ body {
     linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
   color: #123d93;
   transform: translateY(-1px);
-}
-
-.gallery-result-count {
-  color: #66748b;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .gallery-view-toggle {
@@ -4247,12 +4225,6 @@ body {
 
   .header-actions {
     gap: 4px;
-  }
-
-  #header-admin-btn {
-    min-width: 44px;
-    padding: 7px 9px;
-    font-size: 11px;
   }
 
   .app-workspace {

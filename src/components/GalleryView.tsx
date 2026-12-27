@@ -406,11 +406,6 @@ export function GalleryView({
               Pilih beberapa
             </button>
           )}
-          {isBatchSelectionMode && (
-            <span className="gallery-result-count" aria-live="polite">
-              {selectedBatchDesigns.length} desain dipilih
-            </span>
-          )}
           {!isBatchSelectionMode && (
             <div className="gallery-view-toggle" role="group" aria-label="Tampilan galeri">
               <button

@@ -702,12 +702,10 @@ export function App() {
         currentStep={step === 'batch' ? 'gallery' : step}
         hasSelectedDesign={Boolean(selectedDesign)}
         hasProcessed={hasProcessed}
-        auth={auth}
         isBatchPdf={step === 'batch'}
         canDownloadBatchPdf={canDownloadBatchPdf}
         navigationDisabled={isBatchSelectionMode}
         onSelectStep={handleSelectStep}
-        onOpenAdmin={() => setShowAdminModal(true)}
         onDownloadBatchPdf={() => batchPdfDownloadRef.current?.()}
       />
 
