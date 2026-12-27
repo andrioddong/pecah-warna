@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { svgStringToDataUrl } from '../lib/svgUtils';
+import { LoadingAnimation } from './LoadingAnimation';
 import type { AuthSessionState, DesignCatalogFilter, DesignRecord } from '../types';
 
 interface GalleryViewProps {
@@ -549,11 +550,7 @@ export function GalleryView({
                   </button>
                   {isLoading && (
                     <div className="design-loading-indicator" role="status">
-                      <span className="svg-loading-art" aria-hidden="true">
-                        <span className="svg-loading-sheet svg-loading-sheet--back" />
-                        <span className="svg-loading-sheet svg-loading-sheet--middle" />
-                        <span className="svg-loading-sheet svg-loading-sheet--front" />
-                      </span>
+                      <LoadingAnimation small />
                       <span className="sr-only">Memuat SVG…</span>
                     </div>
                   )}

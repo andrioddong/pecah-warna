@@ -12,6 +12,7 @@ import {
 import { AdminModal } from './components/AdminModal';
 import { GalleryView } from './components/GalleryView';
 import { Header } from './components/Header';
+import { LoadingAnimation } from './components/LoadingAnimation';
 import {
   buildPresetPoints,
   createDefaultCrossConfig,
@@ -779,7 +780,7 @@ export function App() {
           {step === 'configure' && selectedDesign && (
             <Suspense fallback={
               <div className="workflow-loading" role="status">
-                <span className="workflow-loading-spinner" aria-hidden="true" />
+                <LoadingAnimation />
                 <span>Menyusun area pengaturan…</span>
               </div>
             }>
@@ -805,7 +806,7 @@ export function App() {
           {step === 'review' && selectedDesign && (
             <Suspense fallback={
               <div className="workflow-loading" role="status">
-                <span className="workflow-loading-spinner" aria-hidden="true" />
+                <LoadingAnimation />
                 <span>Menyiapkan pratinjau desain…</span>
               </div>
             }>
@@ -839,7 +840,7 @@ export function App() {
           {step === 'batch' && batchPdfDesigns && (
             <Suspense fallback={
               <div className="workflow-loading" role="status">
-                <span className="workflow-loading-spinner" aria-hidden="true" />
+                <LoadingAnimation />
                 <span>Menyiapkan PDF massal…</span>
               </div>
             }>
@@ -940,7 +941,7 @@ export function App() {
         <Suspense fallback={
           <div className="modal-backdrop">
             <div className="workflow-loading workflow-loading--modal" role="status">
-              <span className="workflow-loading-spinner" aria-hidden="true" />
+              <LoadingAnimation small />
               <span>Menyiapkan pengaturan PDF…</span>
             </div>
           </div>

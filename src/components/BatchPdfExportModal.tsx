@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowRight, X } from 'lucide-react';
+import { LoadingAnimation } from './LoadingAnimation';
 import { mergeColorLayersWithKnockout, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
 import { isPureWhiteColor } from '../lib/colorNames';
 import { svgStringToDataUrl } from '../lib/svgUtils';
@@ -375,7 +376,7 @@ export function BatchPdfExportView({
           {error && <div className="alert-box alert-error" role="alert">{error}</div>}
           {loading ? (
             <div className="workflow-loading" role="status">
-              <span className="workflow-loading-spinner" aria-hidden="true" />
+              <LoadingAnimation />
               <span>Memuat dan memecah warna desain…</span>
             </div>
           ) : (
