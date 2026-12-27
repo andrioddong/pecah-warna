@@ -278,12 +278,12 @@ export function App() {
   }, [resetBatchWorkflow, resetDirectWorkflow]);
 
   const handleSelectStep = (nextStep: AppStep) => {
+    setShowDownloadHistory(false);
+    if (nextStep === step) return;
     if (nextStep === 'gallery') {
       resetBatchWorkflow();
       resetDirectWorkflow();
     }
-    if (nextStep === step) return;
-    setShowDownloadHistory(false);
     window.history.pushState(
       { ...window.history.state, [APP_HISTORY_KEY]: nextStep },
       '',
