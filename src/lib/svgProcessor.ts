@@ -1034,7 +1034,9 @@ export function serializeColorLayersToSvg(
   layers: ColorLayer[],
   viewBox: { x: number; y: number; width: number; height: number },
 ): string {
-  const editableLayers = layers.filter((layer) => layer.kind !== 'base-block');
+  const editableLayers = layers.filter(
+    (layer) => layer.kind !== 'base-block' && layer.visible,
+  );
   const artwork = editableLayers
     .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
     .join('');
@@ -1042,7 +1044,9 @@ export function serializeColorLayersToSvg(
     editableLayers.map((layer) => [layer.color.toUpperCase(), layer.name]),
   );
   const metadata = `<metadata id="pecahwarna-color-names">${escapeXmlAttr(JSON.stringify(savedNames))}</metadata>`;
-  const baseBlockMetadata = layers.some((layer) => layer.kind === 'base-block')
+  const baseBlockMetadata = layers.some(
+    (layer) => layer.kind === 'base-block' && layer.visible,
+  )
     ? ''
     : '<metadata id="pecahwarna-base-block">disabled</metadata>';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}">${metadata}${baseBlockMetadata}${artwork}</svg>`;
