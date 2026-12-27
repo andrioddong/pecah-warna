@@ -7,6 +7,7 @@ import type {
 import { SAMPLE_DESIGNS } from './sampleDesigns';
 import { analyzeSvgMetadata, sanitizeSvg } from './svgProcessor';
 import { createSvgPreview, getPreviewStoragePath } from './svgPreview';
+import { getAnonymousVisitorId } from './visitorIdentity';
 import {
   adminEmailRestriction,
   isSupabaseConfigured,
@@ -44,6 +45,7 @@ export interface DownloadEvent {
   file_name: string;
   created_at: string;
   source: 'admin' | 'public' | null;
+  visitor_id: string | null;
   preview_url: string | null;
 }
 
@@ -639,8 +641,10 @@ export async function recordAnonymousDownload(record: DesignRecord): Promise<voi
     throw new Error('Pencatatan unduhan memerlukan desain yang tersimpan di Supabase.');
   }
 
+  const visitorId = getAnonymousVisitorId();
   const { error } = await supabase.rpc('record_anonymous_download', {
     p_design_id: record.id,
+    p_visitor_id: visitorId,
   });
   if (error) {
     throw new Error(`Gagal mencatat unduhan: ${error.message}`);
@@ -655,7 +659,7 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
 
   const { data, error, count } = await client
     .from(DOWNLOAD_EVENTS_TABLE)
-    .select('id, design_id, design_title, file_name, created_at, source', { count: 'exact' })
+    .select('id, design_id, design_title, file_name, created_at, source, visitor_id', { count: 'exact' })
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -706,6 +710,7 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
       file_name: row.file_name as string,
       created_at: row.created_at as string,
       source: row.source === 'admin' || row.source === 'public' ? row.source : null,
+      visitor_id: typeof row.visitor_id === 'string' ? row.visitor_id : null,
       preview_url: previewUrl ?? null,
     };
   });

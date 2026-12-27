@@ -2424,6 +2424,30 @@ button {
   font-size: 13px;
 }
 
+.download-privacy-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.modal-footer .download-privacy-note {
+  margin-right: auto;
+  max-width: 430px;
+}
+
+.pdf-export-footer {
+  flex-wrap: wrap;
+}
+
+.pdf-export-footer .download-privacy-note {
+  flex: 1 1 100%;
+}
+
+.batch-pdf-summary .download-privacy-note {
+  margin-top: 4px;
+}
+
 .batch-pdf-option {
   display: flex;
   align-items: center;

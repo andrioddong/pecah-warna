@@ -41,7 +41,7 @@ Untuk menghubungkan ke Supabase:
 
 1. Gunakan project Supabase Anda di [Dashboard](https://supabase.com/dashboard).
 2. Sebelum menjalankan [`supabase/schema.sql`](./supabase/schema.sql) lewat **SQL Editor**, ganti setiap `GANTI_DENGAN_EMAIL_ADMIN` dengan email akun admin Supabase Anda. Script membuat tabel dan bucket, serta membatasi operasi upload/hapus ke email tersebut.
-   Untuk project yang sudah memakai schema sebelumnya, jalankan [`supabase/download_source_migration.sql`](./supabase/download_source_migration.sql) juga. Riwayat lama ditampilkan sebagai “Sebelum pelacakan”; unduhan berikutnya dibedakan sebagai sesi Admin atau Pengunjung.
+   Untuk project yang sudah memakai schema sebelumnya, jalankan [`supabase/download_source_migration.sql`](./supabase/download_source_migration.sql) juga. Riwayat unduhan lama tidak memiliki ID browser; unduhan baru dibedakan berdasarkan sesi Admin/Pengunjung dan ID acak browser yang otomatis dihapus dari catatan setelah 90 hari. Pengunjung diberi tahu sebelum mengunduh; ID hanya mengenali browser yang sama, bukan identitas orang.
 3. Buka **Authentication → Users** dan undang atau buat akun admin dengan email yang sama. Email tersebut harus terverifikasi untuk login.
 4. Di pengaturan **Authentication → Sign In / Providers → Email**, matikan pendaftaran publik setelah akun admin dibuat. Aturan RLS tetap membatasi penulisan hanya ke email admin meskipun pengaturan ini berubah.
 5. Salin `.env.example` menjadi `.env.local` lalu isi:

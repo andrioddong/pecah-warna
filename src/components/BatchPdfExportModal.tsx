@@ -681,6 +681,10 @@ export function BatchPdfExportView({
                     ? 'Warna asli desain multiwarna disertakan di sebelah kiri, lengkap dengan cross.'
                     : 'PDF hanya berisi hasil pecah warna beserta cross.'}
                 </span>
+                <span className="download-privacy-note">
+                  ID acak browser dicatat di Supabase hingga 90 hari untuk membedakan browser
+                  yang sama. Nama, email, IP, alamat, dan GPS tidak dicatat.
+                </span>
               </div>
 
             </>
