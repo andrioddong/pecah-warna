@@ -5,9 +5,7 @@ import {
   Check,
   Clock3,
   Download,
-  Grid2X2,
   Layers3,
-  List,
   Palette,
   RotateCcw,
   Search,
@@ -49,8 +47,6 @@ interface GalleryViewProps {
   onResetSamples: () => Promise<void>;
 }
 
-type GalleryLayout = 'grid' | 'list';
-
 export function GalleryView({
   designs,
   totalDesigns,
@@ -78,7 +74,6 @@ export function GalleryView({
 }: GalleryViewProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<DesignCatalogFilter>('newest');
-  const [layout, setLayout] = useState<GalleryLayout>('grid');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<{ id: string; message: string } | null>(null);
@@ -406,35 +401,11 @@ export function GalleryView({
               Pilih beberapa
             </button>
           )}
-          {!isBatchSelectionMode && (
-            <div className="gallery-view-toggle" role="group" aria-label="Tampilan galeri">
-              <button
-                type="button"
-                className={`view-toggle-btn ${layout === 'grid' ? 'active' : ''}`}
-                aria-label="Tampilan kisi"
-                aria-pressed={layout === 'grid'}
-                onClick={() => setLayout('grid')}
-                disabled={isBatchSelectionMode}
-              >
-                <Grid2X2 size={18} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={`view-toggle-btn ${layout === 'list' ? 'active' : ''}`}
-                aria-label="Tampilan daftar"
-                aria-pressed={layout === 'list'}
-                onClick={() => setLayout('list')}
-                disabled={isBatchSelectionMode}
-              >
-                <List size={19} aria-hidden="true" />
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
       {loading ? (
-        <div className={`gallery-grid ${layout === 'list' ? 'list-view' : ''}`} aria-label="Memuat desain" aria-busy="true">
+        <div className="gallery-grid" aria-label="Memuat desain" aria-busy="true">
           {Array.from({ length: 5 }, (_, index) => (
             <div className="design-card skeleton-card" key={`skeleton-${index}`} aria-hidden="true">
               <div className="skeleton-thumb" />
@@ -499,7 +470,7 @@ export function GalleryView({
           </div>
         </div>
       ) : (
-        <div className={`gallery-grid ${layout === 'list' ? 'list-view' : ''}`}>
+        <div className="gallery-grid">
           {filtered.map((design) => {
             const isDeleting = deletingId === design.id;
             const isLoading = loadingDesignId === design.id;
