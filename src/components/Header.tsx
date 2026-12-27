@@ -8,6 +8,7 @@ interface HeaderProps {
   auth: AuthSessionState;
   isBatchPdf: boolean;
   canDownloadBatchPdf: boolean;
+  navigationDisabled: boolean;
   onSelectStep: (step: AppStep) => void;
   onOpenAdmin: () => void;
   onDownloadBatchPdf: () => void;
@@ -20,6 +21,7 @@ export function Header({
   auth,
   isBatchPdf,
   canDownloadBatchPdf,
+  navigationDisabled,
   onSelectStep,
   onOpenAdmin,
   onDownloadBatchPdf,
@@ -32,6 +34,7 @@ export function Header({
           type="button"
           className="brand-btn header-brand-btn"
           aria-label="PecahWarna — Galeri desain"
+          disabled={navigationDisabled}
           onClick={() => onSelectStep('gallery')}
         >
           <img
@@ -49,6 +52,7 @@ export function Header({
             className={`step-tab ${currentStep === 'gallery' ? 'active' : hasSelectedDesign ? 'completed' : ''}`}
             aria-label="Langkah 1: Galeri SVG"
             aria-current={currentStep === 'gallery' ? 'step' : undefined}
+            disabled={navigationDisabled}
             onClick={() => onSelectStep('gallery')}
           >
             <span className="step-num">1</span>
@@ -60,7 +64,7 @@ export function Header({
             type="button"
             className={`step-tab ${currentStep === 'configure' ? 'active' : hasProcessed ? 'completed' : ''}`}
             aria-label="Langkah 2: Ukuran dan tanda silang"
-            disabled={!hasSelectedDesign}
+            disabled={navigationDisabled || !hasSelectedDesign}
             aria-current={currentStep === 'configure' ? 'step' : undefined}
             onClick={() => onSelectStep('configure')}
           >
@@ -73,7 +77,7 @@ export function Header({
             type="button"
             className={`step-tab ${currentStep === 'review' ? 'active' : ''}`}
             aria-label="Langkah 3: Review dan PDF"
-            disabled={!hasProcessed}
+            disabled={navigationDisabled || !hasProcessed}
             aria-current={currentStep === 'review' ? 'step' : undefined}
             onClick={() => onSelectStep('review')}
           >
@@ -90,7 +94,7 @@ export function Header({
               className="btn btn-icon header-batch-download"
               aria-label="Unduh PDF massal satu halaman"
               title={canDownloadBatchPdf ? 'Unduh PDF massal' : 'Menyiapkan PDF massal…'}
-              disabled={!canDownloadBatchPdf}
+              disabled={navigationDisabled || !canDownloadBatchPdf}
               onClick={onDownloadBatchPdf}
             >
               <Download size={17} aria-hidden="true" />
@@ -103,6 +107,7 @@ export function Header({
             className="btn btn-icon btn-secondary"
             aria-label="Kembali ke galeri desain"
             title="Menu utama"
+            disabled={navigationDisabled}
             onClick={() => onSelectStep('gallery')}
           >
             <House size={17} />
@@ -113,6 +118,7 @@ export function Header({
             type="button"
             className={`btn btn-sm ${auth.isAdmin ? 'btn-dark' : 'btn-secondary'}`}
             aria-label={auth.isAdmin ? 'Buka pengaturan admin' : 'Masuk sebagai admin'}
+            disabled={navigationDisabled}
             onClick={onOpenAdmin}
           >
             {auth.isAdmin ? <ShieldCheck size={14} /> : <Lock size={14} />}

@@ -3521,6 +3521,27 @@ body {
   color: #174bb1;
 }
 
+.gallery-toolbar.is-batch-selecting .gallery-filters {
+  opacity: 0.48;
+}
+
+.filter-chip:disabled {
+  cursor: not-allowed;
+}
+
+.filter-chip.active:disabled {
+  border-color: var(--border-light);
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+  box-shadow: none;
+}
+
+.filter-chip:disabled:hover {
+  border-color: var(--border-light);
+  color: var(--ink-muted);
+  transform: none;
+}
+
 .filter-chip.active {
   border-color: var(--accent);
   background: var(--accent);

@@ -83,6 +83,7 @@ interface WorkflowNavigationProps {
   canReview: boolean;
   canExport: boolean;
   canOpenBatch: boolean;
+  navigationDisabled: boolean;
   onSelectStep: (step: AppStep) => void;
   onSelectBatch: () => void;
   onOpenAdmin: () => void;
@@ -96,6 +97,7 @@ function WorkflowNavigation({
   canReview,
   canExport,
   canOpenBatch,
+  navigationDisabled,
   onSelectStep,
   onSelectBatch,
   onOpenAdmin,
@@ -111,6 +113,7 @@ function WorkflowNavigation({
         type="button"
         className={`workflow-nav-item ${currentStep === 'gallery' ? 'active' : ''}`}
         aria-current={currentStep === 'gallery' ? 'page' : undefined}
+        disabled={navigationDisabled}
         onClick={() => onSelectStep('gallery')}
       >
         <Images size={19} aria-hidden="true" />
@@ -120,7 +123,7 @@ function WorkflowNavigation({
         type="button"
         className={`workflow-nav-item ${currentStep === 'batch' ? 'active' : ''}`}
         aria-current={currentStep === 'batch' ? 'page' : undefined}
-        disabled={!canOpenBatch}
+        disabled={navigationDisabled || !canOpenBatch}
         onClick={onSelectBatch}
       >
         <Layers3 size={19} aria-hidden="true" />
@@ -130,7 +133,7 @@ function WorkflowNavigation({
         type="button"
         className={`workflow-nav-item ${currentStep === 'configure' ? 'active' : ''}`}
         aria-current={currentStep === 'configure' ? 'page' : undefined}
-        disabled={!canConfigure}
+        disabled={navigationDisabled || !canConfigure}
         onClick={() => onSelectStep('configure')}
       >
         <Ruler size={19} aria-hidden="true" />
@@ -140,7 +143,7 @@ function WorkflowNavigation({
         type="button"
         className={`workflow-nav-item ${currentStep === 'review' ? 'active' : ''}`}
         aria-current={currentStep === 'review' ? 'page' : undefined}
-        disabled={!canReview}
+        disabled={navigationDisabled || !canReview}
         onClick={() => onSelectStep('review')}
       >
         <FileCheck2 size={19} aria-hidden="true" />
@@ -150,14 +153,19 @@ function WorkflowNavigation({
         <button
           type="button"
           className="workflow-nav-item"
-          disabled={!canExport}
+          disabled={navigationDisabled || !canExport}
           onClick={onOpenPdf}
         >
           <FileDown size={19} aria-hidden="true" />
           <span>Ekspor PDF</span>
         </button>
       )}
-      <button type="button" className="workflow-nav-item" onClick={onOpenAdmin}>
+      <button
+        type="button"
+        className="workflow-nav-item"
+        disabled={navigationDisabled}
+        onClick={onOpenAdmin}
+      >
         <Settings size={19} aria-hidden="true" />
         <span>Akun admin</span>
       </button>
@@ -188,6 +196,7 @@ export function App() {
   const [isDirectUpload, setIsDirectUpload] = useState(false);
   const [batchPdfDesigns, setBatchPdfDesigns] = useState<DesignRecord[] | null>(null);
   const [batchSelectedDesigns, setBatchSelectedDesigns] = useState<DesignRecord[]>([]);
+  const [isBatchSelectionMode, setIsBatchSelectionMode] = useState(false);
   const [canDownloadBatchPdf, setCanDownloadBatchPdf] = useState(false);
   const batchPdfDownloadRef = useRef<(() => void) | null>(null);
 
@@ -228,6 +237,7 @@ export function App() {
   const resetBatchWorkflow = useCallback(() => {
     setBatchPdfDesigns(null);
     setBatchSelectedDesigns([]);
+    setIsBatchSelectionMode(false);
     setCanDownloadBatchPdf(false);
     batchPdfDownloadRef.current = null;
   }, []);
@@ -695,6 +705,7 @@ export function App() {
         auth={auth}
         isBatchPdf={step === 'batch'}
         canDownloadBatchPdf={canDownloadBatchPdf}
+        navigationDisabled={isBatchSelectionMode}
         onSelectStep={handleSelectStep}
         onOpenAdmin={() => setShowAdminModal(true)}
         onDownloadBatchPdf={() => batchPdfDownloadRef.current?.()}
@@ -706,6 +717,7 @@ export function App() {
             type="button"
             className="sidebar-brand"
             aria-label="PecahWarna — Galeri desain"
+            disabled={isBatchSelectionMode}
             onClick={() => handleSelectStep('gallery')}
           >
             <img
@@ -722,6 +734,7 @@ export function App() {
             canReview={hasProcessed}
             canExport={Boolean(selectedDesign && hasProcessed)}
             canOpenBatch={Boolean(batchPdfDesigns)}
+            navigationDisabled={isBatchSelectionMode}
             onSelectStep={handleSelectStep}
             onSelectBatch={handleOpenBatchPage}
             onOpenAdmin={() => setShowAdminModal(true)}
@@ -762,9 +775,12 @@ export function App() {
               onSelectDesign={handleSelectDesign}
               onOpenDirectProcessing={() => setShowDirectSvgUploadModal(true)}
               isDirectProcessing={loadingDesignId === 'direct-upload'}
+              isBatchSelectionMode={isBatchSelectionMode}
+              onBatchSelectionModeChange={setIsBatchSelectionMode}
               selectedBatchDesigns={batchSelectedDesigns}
               onBatchSelectionChange={setBatchSelectedDesigns}
               onOpenBatchPdf={(selected) => {
+                setIsBatchSelectionMode(false);
                 setBatchSelectedDesigns(selected);
                 setBatchPdfDesigns(selected);
                 handleSelectStep('batch');
@@ -879,6 +895,7 @@ export function App() {
         canReview={hasProcessed}
         canExport={Boolean(selectedDesign && hasProcessed)}
         canOpenBatch={Boolean(batchPdfDesigns)}
+        navigationDisabled={isBatchSelectionMode}
         onSelectStep={handleSelectStep}
         onSelectBatch={handleOpenBatchPage}
         onOpenAdmin={() => setShowAdminModal(true)}

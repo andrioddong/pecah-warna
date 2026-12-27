@@ -39,6 +39,8 @@ interface GalleryViewProps {
   onOpenDirectProcessing: () => void;
   isDirectProcessing: boolean;
   onOpenBatchPdf: (designs: DesignRecord[]) => void;
+  isBatchSelectionMode: boolean;
+  onBatchSelectionModeChange: (enabled: boolean) => void;
   selectedBatchDesigns: DesignRecord[];
   onBatchSelectionChange: (designs: DesignRecord[]) => void;
   onPrefetchDesign: () => void;
@@ -65,6 +67,8 @@ export function GalleryView({
   onOpenDirectProcessing,
   isDirectProcessing,
   onOpenBatchPdf,
+  isBatchSelectionMode,
+  onBatchSelectionModeChange,
   selectedBatchDesigns,
   onBatchSelectionChange,
   onPrefetchDesign,
@@ -75,7 +79,6 @@ export function GalleryView({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<DesignCatalogFilter>('newest');
   const [layout, setLayout] = useState<GalleryLayout>('grid');
-  const [batchSelectionMode, setBatchSelectionMode] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<{ id: string; message: string } | null>(null);
@@ -83,7 +86,6 @@ export function GalleryView({
   const [pageError, setPageError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const requestId = useRef(0);
-  const isBatchSelectionMode = batchSelectionMode;
 
   useEffect(() => {
     const request = ++requestId.current;
@@ -261,6 +263,7 @@ export function GalleryView({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Cari desain atau file SVG..."
                 autoComplete="off"
+                disabled={isBatchSelectionMode}
               />
               {query && (
                 <button
@@ -268,6 +271,7 @@ export function GalleryView({
                   className="search-clear"
                   aria-label="Hapus pencarian"
                   onClick={() => setQuery('')}
+                  disabled={isBatchSelectionMode}
                 >
                   <X size={17} aria-hidden="true" />
                 </button>
@@ -277,7 +281,7 @@ export function GalleryView({
               id="gallery-direct-process-btn"
               type="button"
               className="btn btn-primary gallery-upload-btn"
-              disabled={isDirectProcessing}
+              disabled={isDirectProcessing || isBatchSelectionMode}
               onClick={onOpenDirectProcessing}
             >
               <Upload size={17} aria-hidden="true" />
@@ -289,6 +293,7 @@ export function GalleryView({
                 type="button"
                 className="btn btn-primary gallery-upload-btn"
                 onClick={onOpenUpload}
+                disabled={isBatchSelectionMode}
               >
                 <Upload size={17} aria-hidden="true" />
                 <span>Tambah SVG</span>
@@ -321,6 +326,7 @@ export function GalleryView({
             type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => void onResetSamples()}
+            disabled={isBatchSelectionMode}
           >
             <RotateCcw size={15} aria-hidden="true" />
             Pulihkan Contoh Bawaan
@@ -328,13 +334,14 @@ export function GalleryView({
         </div>
       )}
 
-      <div className="gallery-toolbar">
+      <div className={`gallery-toolbar ${isBatchSelectionMode ? 'is-batch-selecting' : ''}`}>
         <div className="gallery-filters" role="group" aria-label="Filter galeri">
           <button
             type="button"
             className={`filter-chip ${filter === 'all' ? 'active' : ''}`}
             aria-pressed={filter === 'all'}
             onClick={() => setFilter('all')}
+            disabled={isBatchSelectionMode}
           >
             <Layers3 size={17} aria-hidden="true" /> Gambar Semua
           </button>
@@ -343,6 +350,7 @@ export function GalleryView({
             className={`filter-chip ${filter === 'newest' ? 'active' : ''}`}
             aria-pressed={filter === 'newest'}
             onClick={() => setFilter('newest')}
+            disabled={isBatchSelectionMode}
           >
             <Clock3 size={17} aria-hidden="true" /> Gambar Terbaru
           </button>
@@ -351,6 +359,7 @@ export function GalleryView({
             className={`filter-chip ${filter === 'black-and-white' ? 'active' : ''}`}
             aria-pressed={filter === 'black-and-white'}
             onClick={() => setFilter('black-and-white')}
+            disabled={isBatchSelectionMode}
           >
             <Circle size={17} aria-hidden="true" /> Gambar Hitam Putih
           </button>
@@ -359,6 +368,7 @@ export function GalleryView({
             className={`filter-chip ${filter === 'color' ? 'active' : ''}`}
             aria-pressed={filter === 'color'}
             onClick={() => setFilter('color')}
+            disabled={isBatchSelectionMode}
           >
             <Palette size={17} aria-hidden="true" /> Gambar Berwarna
           </button>
@@ -369,9 +379,9 @@ export function GalleryView({
             <>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className={`btn ${selectedBatchDesigns.length < 2 ? 'btn-primary' : 'btn-secondary'} btn-sm`}
                 onClick={() => {
-                  setBatchSelectionMode(false);
+                  onBatchSelectionModeChange(false);
                   onBatchSelectionChange([]);
                 }}
               >
@@ -391,7 +401,7 @@ export function GalleryView({
             <button
               type="button"
               className="btn gallery-batch-start"
-              onClick={() => setBatchSelectionMode(true)}
+              onClick={() => onBatchSelectionModeChange(true)}
             >
               Pilih beberapa
             </button>
@@ -409,6 +419,7 @@ export function GalleryView({
                 aria-label="Tampilan kisi"
                 aria-pressed={layout === 'grid'}
                 onClick={() => setLayout('grid')}
+                disabled={isBatchSelectionMode}
               >
                 <Grid2X2 size={18} aria-hidden="true" />
               </button>
@@ -418,6 +429,7 @@ export function GalleryView({
                 aria-label="Tampilan daftar"
                 aria-pressed={layout === 'list'}
                 onClick={() => setLayout('list')}
+                disabled={isBatchSelectionMode}
               >
                 <List size={19} aria-hidden="true" />
               </button>
@@ -448,6 +460,7 @@ export function GalleryView({
             type="button"
             className="btn btn-primary"
             onClick={() => setRetryKey((current) => current + 1)}
+            disabled={isBatchSelectionMode}
           >
             Coba lagi
           </button>
@@ -471,19 +484,19 @@ export function GalleryView({
             <button
               type="button"
               className="btn btn-primary"
-              disabled={isDirectProcessing}
+              disabled={isDirectProcessing || isBatchSelectionMode}
               onClick={onOpenDirectProcessing}
             >
               <Upload size={16} aria-hidden="true" />
               {isDirectProcessing ? 'Memproses SVG…' : 'Pecah SVG langsung'}
             </button>
             {(query || filter !== 'all') && (
-              <button type="button" className="btn btn-secondary" onClick={clearFilters}>
+              <button type="button" className="btn btn-secondary" onClick={clearFilters} disabled={isBatchSelectionMode}>
                 Tampilkan semua desain
               </button>
             )}
             {auth.isAdmin && (
-              <button type="button" className="btn btn-primary" onClick={onOpenUpload}>
+              <button type="button" className="btn btn-primary" onClick={onOpenUpload} disabled={isBatchSelectionMode}>
                 <Upload size={16} aria-hidden="true" />
                 Upload SVG
               </button>
@@ -523,7 +536,7 @@ export function GalleryView({
                     }
                     onPointerEnter={onPrefetchDesign}
                     onFocus={onPrefetchDesign}
-                    disabled={loadingDesignId !== null}
+                    disabled={loadingDesignId !== null && !isBatchSelectionMode}
                     aria-label={`Pilih desain ${design.title}`}
                   >
                     {design.isSample && <span className="design-sample-tag">Contoh</span>}
@@ -560,7 +573,7 @@ export function GalleryView({
                       className="design-card-delete"
                       aria-label={`Hapus ${design.title}`}
                       title="Hapus desain"
-                      disabled={isDeleting}
+                      disabled={isDeleting || isBatchSelectionMode}
                       onClick={() => void handleDelete(design)}
                     >
                       <Trash2 size={16} aria-hidden="true" />
@@ -604,7 +617,10 @@ export function GalleryView({
                         }
                         onPointerEnter={onPrefetchDesign}
                         onFocus={onPrefetchDesign}
-                        disabled={loadingDesignId !== null || downloadingId !== null}
+                        disabled={
+                          !isBatchSelectionMode &&
+                          (loadingDesignId !== null || downloadingId !== null)
+                        }
                       >
                         {isBatchSelectionMode
                           ? isBatchSelected
@@ -622,7 +638,7 @@ export function GalleryView({
                         className="btn btn-secondary btn-sm design-card-download"
                         title="Unduh SVG master, lebar 6 cm"
                         aria-label={`Unduh SVG master ${design.title}, lebar 6 cm`}
-                        disabled={downloadingId !== null}
+                        disabled={downloadingId !== null || isBatchSelectionMode}
                         onClick={() => void handleDownloadMasterSvg(design)}
                       >
                         <Download size={15} aria-hidden="true" />
@@ -646,7 +662,7 @@ export function GalleryView({
             type="button"
             className="btn btn-secondary"
             onClick={() => void handleLoadMore()}
-            disabled={loadingMore}
+            disabled={loadingMore || isBatchSelectionMode}
           >
             {loadingMore ? 'Memuat desain…' : `Muat ${Math.min(25, totalDesigns - designs.length)} desain lagi`}
           </button>
