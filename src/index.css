@@ -3537,13 +3537,17 @@ body {
 }
 
 .gallery-toolbar.is-batch-selecting {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .gallery-toolbar.is-batch-selecting .gallery-filters {
-  flex: 1 0 100%;
-  width: 100%;
+  flex: 1 1 0;
+  width: auto;
   opacity: 0.48;
+}
+
+.gallery-toolbar-side.is-batch-selecting {
+  flex: 0 0 auto;
 }
 
 .filter-chip:disabled {
