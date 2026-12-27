@@ -63,11 +63,15 @@ export function BatchPdfExportView({
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
   const [focusedLayerIds, setFocusedLayerIds] = useState<Record<string, string | null>>({});
   const downloadHandlerRef = useRef<() => void>(() => undefined);
+  const hasMultiColorDesigns = items.some((item) => item.sourceLayers.length > 1);
   const exportDesigns = useMemo(
     () =>
       items.map(({ design: _design, aspectRatio: _aspectRatio, ...item }) => ({
         ...item,
-        sourceLayers: includeSourceArtwork ? item.sourceLayers : [],
+        sourceLayers:
+          includeSourceArtwork && item.sourceLayers.length > 1
+            ? item.sourceLayers
+            : [],
         layers: item.layers.filter(
           (layer) => layer.visible && !isPureWhiteColor(layer.color),
         ),
@@ -77,6 +81,9 @@ export function BatchPdfExportView({
   const layoutSummary = useMemo(
     () => calculateBatchPdfLayout(exportDesigns, gapCm, includeFileNames),
     [exportDesigns, gapCm, includeFileNames],
+  );
+  const hasIncludedSourceArtwork = exportDesigns.some(
+    (design) => design.sourceLayers.length > 0,
   );
 
   useEffect(() => {
@@ -655,7 +662,7 @@ export function BatchPdfExportView({
                 <input
                   type="checkbox"
                   checked={includeSourceArtwork}
-                  disabled={exporting}
+                  disabled={exporting || !hasMultiColorDesigns}
                   onChange={(event) => setIncludeSourceArtwork(event.target.checked)}
                 />
                 <span>Sertakan Gambar asli beserta cross di sebelah kiri hasil pecah warna</span>
@@ -670,8 +677,8 @@ export function BatchPdfExportView({
                   {layoutSummary.pageHeightCm.toFixed(1)} cm
                 </span>
                 <span>
-                  {includeSourceArtwork
-                    ? 'Warna asli disertakan di sebelah kiri, lengkap dengan cross.'
+                  {hasIncludedSourceArtwork
+                    ? 'Warna asli desain multiwarna disertakan di sebelah kiri, lengkap dengan cross.'
                     : 'PDF hanya berisi hasil pecah warna beserta cross.'}
                 </span>
               </div>

@@ -41,6 +41,7 @@ export function PdfExportModal({
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canIncludeShirtBackground = shirtBgColor !== TRANSPARENT_BACKGROUND;
+  const colorReferenceLayers = sourceLayers.length > 1 ? sourceLayers : [];
 
   const options = useMemo(
     () => ({
@@ -64,9 +65,9 @@ export function PdfExportModal({
         crossConfig,
         options,
         Math.max(0, ...layers.map((layer) => layer.contourMm ?? 0)),
-        sourceLayers.length > 0,
+        colorReferenceLayers.length > 0,
       ),
-    [crossConfig, layers, options, sourceLayers]
+    [colorReferenceLayers.length, crossConfig, layers, options]
   );
 
   const handleDownload = async () => {
@@ -78,7 +79,7 @@ export function PdfExportModal({
         viewBox,
         crossConfig,
         options,
-        sourceLayers,
+        colorReferenceLayers,
       );
       triggerBlobDownload(result.blob, result.fileName);
       onExported(result.fileName);
@@ -113,7 +114,11 @@ export function PdfExportModal({
                 onClick={() => setMode('color')}
               >
                 <strong>Berwarna</strong>
-                <span>Warna asli + semua layer hasil pecah + cross</span>
+                <span>
+                  {colorReferenceLayers.length > 0
+                    ? 'Warna asli + semua layer hasil pecah + cross'
+                    : 'Semua layer hasil pecah + cross'}
+                </span>
               </button>
 
               <button
@@ -123,7 +128,11 @@ export function PdfExportModal({
                 onClick={() => setMode('bw')}
               >
                 <strong>Hitam-Putih</strong>
-                <span>Warna asli + semua film afdruk K=100% + cross</span>
+                <span>
+                  {colorReferenceLayers.length > 0
+                    ? 'Warna asli + semua film afdruk K=100% + cross'
+                    : 'Semua film afdruk K=100% + cross'}
+                </span>
               </button>
 
               <button
@@ -133,7 +142,11 @@ export function PdfExportModal({
                 onClick={() => setMode('both')}
               >
                 <strong>Keduanya</strong>
-                <span>Warna asli di kiri pada setiap baris hasil</span>
+                <span>
+                  {colorReferenceLayers.length > 0
+                    ? 'Warna asli di kiri pada setiap baris hasil'
+                    : 'Semua hasil pecah warna dalam baris berwarna dan hitam-putih'}
+                </span>
               </button>
             </div>
           </div>
@@ -155,7 +168,7 @@ export function PdfExportModal({
               <label>Jarak Antar Gambar</label>
               <strong>{gapCm.toFixed(1)} cm</strong>
             </div>
-            {sourceLayers.length > 0 && (
+            {colorReferenceLayers.length > 0 && (
               <div className="spec-cell">
                 <label>Warna Asli ke Hasil Pertama</label>
                 <strong>{COLOR_REFERENCE_GAP_CM.toFixed(1)} cm</strong>

@@ -510,6 +510,9 @@ export async function saveDesignSvg(
   const updatedRecord: DesignRecord = {
     ...record,
     svgContent: sanitizedSvg,
+    previewUrl: undefined,
+    previewFallbackUrl: undefined,
+    previewError: undefined,
     colorCount: meta.colors.length,
     aspectRatio: meta.aspectRatio,
     palette: meta.colors.slice(0, 12),

@@ -128,6 +128,7 @@ export function ReviewView({
 
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
+  const colorReferenceLayers = sourceLayers.length > 1 ? sourceLayers : [];
   const layersWithContours = useMemo(
     () =>
       layers.map((layer) => {
@@ -245,8 +246,8 @@ export function ReviewView({
       calculatePdfLayout(finalLayers.length, crossConfig, {
         ...previewLayoutOptions,
         mode: 'color',
-      }, Math.max(0, ...finalLayers.map((layer) => layer.contourMm ?? 0))),
-    [crossConfig, finalLayers, previewLayoutOptions]
+      }, Math.max(0, ...finalLayers.map((layer) => layer.contourMm ?? 0)), colorReferenceLayers.length > 0),
+    [colorReferenceLayers.length, crossConfig, finalLayers, previewLayoutOptions]
   );
 
   const autoMergePreviewCount = useMemo(
@@ -471,7 +472,7 @@ export function ReviewView({
   };
 
   const renderColorReferenceSvg = () =>
-    `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderColorLayersMarkup(sourceLayers)}</g><g>${crossColorSvg}</g>`;
+    `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderColorLayersMarkup(colorReferenceLayers)}</g><g>${crossColorSvg}</g>`;
 
   const handlePrimitiveKeyDown = (
     event: KeyboardEvent<SVGElement>,
@@ -605,7 +606,10 @@ export function ReviewView({
             </span>
             <span>·</span>
             <span>
-              1 baris PDF (jarak referensi {COLOR_REFERENCE_GAP_CM} cm):{' '}
+              1 baris PDF
+              {colorReferenceLayers.length > 0
+                ? ` (jarak referensi ${COLOR_REFERENCE_GAP_CM} cm): `
+                : ': '}
               <strong className="mono">
                 {pdfSingleRowLayout.pageWidthCm.toFixed(1)} × {pdfSingleRowLayout.pageHeightCm.toFixed(1)} cm
               </strong>
@@ -797,32 +801,34 @@ export function ReviewView({
           </div>
 
           <div className="strip-scroll" ref={stripScrollRef}>
-            <div className="strip-column" key="strip-source-color">
-              <div className="strip-item">
-                <div
-                  className="strip-item-canvas"
-                  style={{
-                    background:
-                      shirtBgColor === TRANSPARENT_BACKGROUND
-                        ? 'transparent'
-                        : shirtBgColor,
-                  }}
-                >
-                  <svg
-                    viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
-                    style={{ width: '100%', height: 'auto', display: 'block' }}
-                    dangerouslySetInnerHTML={{ __html: renderColorReferenceSvg() }}
-                  />
+            {colorReferenceLayers.length > 0 && (
+              <div className="strip-column" key="strip-source-color">
+                <div className="strip-item">
+                  <div
+                    className="strip-item-canvas"
+                    style={{
+                      background:
+                        shirtBgColor === TRANSPARENT_BACKGROUND
+                          ? 'transparent'
+                          : shirtBgColor,
+                    }}
+                  >
+                    <svg
+                      viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
+                      style={{ width: '100%', height: 'auto', display: 'block' }}
+                      dangerouslySetInnerHTML={{ __html: renderColorReferenceSvg() }}
+                    />
+                  </div>
+                  <div className="strip-item-label">
+                    <span className="palette-dot" style={{ background: '#8b5cf6', width: 10, height: 10 }} />
+                    <span>Warna Asli</span>
+                  </div>
                 </div>
-                <div className="strip-item-label">
-                  <span className="palette-dot" style={{ background: '#8b5cf6', width: 10, height: 10 }} />
-                  <span>Warna Asli</span>
-                </div>
+                {finalLayers.length > 0 && (
+                  <span className="strip-gap-indicator">{COLOR_REFERENCE_GAP_CM} cm</span>
+                )}
               </div>
-              {finalLayers.length > 0 && (
-                <span className="strip-gap-indicator">{COLOR_REFERENCE_GAP_CM} cm</span>
-              )}
-            </div>
+            )}
             {finalLayers.map((layer, idx) => (
               <div
                 key={`strip-${layer.id}`}
