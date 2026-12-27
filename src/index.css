@@ -4670,6 +4670,25 @@ body {
   .app-workspace--review .review-detail-rail {
     min-height: 0;
   }
+
+  .app-workspace--review .main-container--object-editor {
+    display: block;
+    height: auto;
+    min-height: calc(100dvh - var(--header-h));
+    overflow: visible;
+  }
+
+  .app-workspace--review .main-container--object-editor > section {
+    display: block;
+    min-height: 0;
+  }
+
+  .app-workspace--review .main-container--object-editor .review-right-rail,
+  .app-workspace--review .main-container--object-editor .review-layer-rail {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 .app-header {

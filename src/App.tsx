@@ -736,7 +736,7 @@ export function App() {
 
         <main
           id="main-content"
-          className={`main-container ${isStageLeaving ? 'is-stage-leaving' : ''}`}
+          className={`main-container ${step === 'review' && isDirectUpload ? 'main-container--object-editor' : ''} ${isStageLeaving ? 'is-stage-leaving' : ''}`}
           tabIndex={-1}
         >
           {showDownloadHistory ? (
