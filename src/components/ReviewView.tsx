@@ -575,9 +575,6 @@ export function ReviewView({
                 Pilih beberapa
               </button>
             </div>
-            <span className="object-selection-mode-status" aria-live="polite">
-              Mode aktif: {objectSelectionMode === 'single' ? 'pilih satu objek' : 'pilih beberapa objek'}
-            </span>
             <label className="object-target-control">
               Pindahkan ke warna
               <select

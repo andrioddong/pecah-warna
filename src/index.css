@@ -1304,12 +1304,6 @@ button {
   color: #fff;
 }
 
-.object-selection-mode-status {
-  color: var(--accent-hover);
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .object-target-control {
   display: flex;
   align-items: center;
