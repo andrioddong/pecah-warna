@@ -75,7 +75,7 @@ export function GalleryView({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<DesignCatalogFilter>('newest');
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadingIds, setDownloadingIds] = useState<Set<string>>(() => new Set());
   const [downloadError, setDownloadError] = useState<{ id: string; message: string } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -150,7 +150,7 @@ export function GalleryView({
   };
 
   const handleDownloadMasterSvg = async (design: DesignRecord) => {
-    setDownloadingId(design.id);
+    setDownloadingIds((current) => new Set(current).add(design.id));
     setDownloadError(null);
     let objectUrl: string | null = null;
     try {
@@ -205,7 +205,11 @@ export function GalleryView({
         const downloadUrl = objectUrl;
         window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
       }
-      setDownloadingId(null);
+      setDownloadingIds((current) => {
+        const next = new Set(current);
+        next.delete(design.id);
+        return next;
+      });
     }
   };
 
@@ -474,7 +478,7 @@ export function GalleryView({
           {filtered.map((design) => {
             const isDeleting = deletingId === design.id;
             const isLoading = loadingDesignId === design.id;
-            const isDownloading = downloadingId === design.id;
+            const isDownloading = downloadingIds.has(design.id);
             const isBatchSelected = selectedBatchDesigns.some((selected) => selected.id === design.id);
             return (
               <article
@@ -585,7 +589,7 @@ export function GalleryView({
                         onFocus={onPrefetchDesign}
                         disabled={
                           !isBatchSelectionMode &&
-                          (loadingDesignId !== null || downloadingId !== null)
+                          loadingDesignId !== null
                         }
                       >
                         {isBatchSelectionMode
@@ -604,7 +608,7 @@ export function GalleryView({
                         className="btn btn-secondary btn-sm design-card-download"
                         title="Unduh SVG master, lebar 6 cm"
                         aria-label={`Unduh SVG master ${design.title}, lebar 6 cm`}
-                        disabled={downloadingId !== null || isBatchSelectionMode}
+                        disabled={isDownloading || isBatchSelectionMode}
                         onClick={() => void handleDownloadMasterSvg(design)}
                       >
                         <Download size={15} aria-hidden="true" />
