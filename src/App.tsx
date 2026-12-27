@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -51,6 +51,11 @@ const BatchPdfExportView = lazy(() =>
 );
 const UploadModal = lazy(() =>
   import('./components/UploadModal').then((module) => ({ default: module.UploadModal })),
+);
+const DirectSvgUploadModal = lazy(() =>
+  import('./components/DirectSvgUploadModal').then((module) => ({
+    default: module.DirectSvgUploadModal,
+  })),
 );
 
 const APP_HISTORY_KEY = 'pecahWarnaStep';
@@ -177,9 +182,9 @@ export function App() {
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showDownloadHistory, setShowDownloadHistory] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showDirectSvgUploadModal, setShowDirectSvgUploadModal] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [isDirectUpload, setIsDirectUpload] = useState(false);
-  const directUploadInputRef = useRef<HTMLInputElement | null>(null);
   const [batchPdfDesigns, setBatchPdfDesigns] = useState<DesignRecord[] | null>(null);
   const [batchSelectedDesigns, setBatchSelectedDesigns] = useState<DesignRecord[]>([]);
   const [canDownloadBatchPdf, setCanDownloadBatchPdf] = useState(false);
@@ -408,25 +413,14 @@ export function App() {
         );
       }
     } catch (err) {
+      if (directUpload) throw err;
       showToast(err instanceof Error ? err.message : 'Gagal membaca SVG.', 'error');
     } finally {
       setLoadingDesignId(null);
     }
   };
 
-  const handleDirectFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
-      showToast('Pilih file SVG untuk diproses langsung.', 'error');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Ukuran file SVG maksimal 5 MB.', 'error');
-      return;
-    }
-
+  const handleDirectFile = async (file: File) => {
     setLoadingDesignId('direct-upload');
     try {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
@@ -449,7 +443,7 @@ export function App() {
       await handleSelectDesign(design, true, processed);
     } catch (error) {
       setLoadingDesignId(null);
-      showToast(error instanceof Error ? error.message : 'Gagal membaca file SVG.', 'error');
+      throw error;
     }
   };
 
@@ -693,14 +687,6 @@ export function App() {
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
-      <input
-        ref={directUploadInputRef}
-        type="file"
-        accept=".svg,image/svg+xml"
-        aria-label="Pilih file SVG untuk diproses langsung"
-        hidden
-        onChange={(event) => void handleDirectFileChange(event)}
-      />
       <Header
         currentStep={step === 'batch' ? 'gallery' : step}
         hasSelectedDesign={Boolean(selectedDesign)}
@@ -773,7 +759,7 @@ export function App() {
               onTotalChange={setFilteredDesignCount}
               onLoadingChange={setLoadingDesigns}
               onSelectDesign={handleSelectDesign}
-              onOpenDirectProcessing={() => directUploadInputRef.current?.click()}
+              onOpenDirectProcessing={() => setShowDirectSvgUploadModal(true)}
               isDirectProcessing={loadingDesignId === 'direct-upload'}
               selectedBatchDesigns={batchSelectedDesigns}
               onBatchSelectionChange={setBatchSelectedDesigns}
@@ -931,6 +917,19 @@ export function App() {
               setGalleryRefreshKey((key) => key + 1);
             }}
             onUpload={handleUpload}
+          />
+        </Suspense>
+      )}
+
+      {showDirectSvgUploadModal && (
+        <Suspense fallback={
+          <div className="modal-backdrop">
+            <div className="admin-downloads-state" role="status">Memuat upload SVG langsung…</div>
+          </div>
+        }>
+          <DirectSvgUploadModal
+            onClose={() => setShowDirectSvgUploadModal(false)}
+            onSelectFile={handleDirectFile}
           />
         </Suspense>
       )}
