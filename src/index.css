@@ -3087,24 +3087,39 @@ body {
   height: 44px;
 }
 
+/* From Uiverse.io by adamgiebl - https://uiverse.io/adamgiebl/hot-mule-4
+   MIT License, Copyright (c) adamgiebl (Adam Giebl), adamgiebl (Adam Giebl) */
 .header-batch-download {
-  border-color: #cbdcff;
-  background:
-    radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.86), transparent 30%),
-    radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.36), transparent 46%),
-    linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
-  color: #155eef;
-  box-shadow: 0 4px 12px rgba(21, 94, 239, 0.12);
-  transition:
-    filter 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.8em 1.5em 0.8em 1.2em;
+  border: 2px solid #ff7d00;
+  border-radius: 20em;
+  background: linear-gradient(0deg, rgba(255, 125, 0, 1) 0%, rgba(255, 95, 109, 1) 100%);
+  color: #fff;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.header-batch-download svg {
+  flex: 0 0 auto;
+  margin-right: 8px;
 }
 
 .header-batch-download:not(:disabled):hover {
-  filter: brightness(0.97);
-  box-shadow: 0 6px 16px rgba(21, 94, 239, 0.2);
-  transform: translateY(-1px);
+  border-color: #fff;
+  box-shadow: 0 0.5em 1.5em -0.5em #bf5800;
+}
+
+.header-batch-download:not(:disabled):active {
+  box-shadow: 0 0.3em 1em -0.5em #bf5800;
+}
+
+.header-batch-download:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .header-batch-download:focus-visible {
@@ -3521,7 +3536,13 @@ body {
   color: #174bb1;
 }
 
+.gallery-toolbar.is-batch-selecting {
+  flex-wrap: wrap;
+}
+
 .gallery-toolbar.is-batch-selecting .gallery-filters {
+  flex: 1 0 100%;
+  width: 100%;
   opacity: 0.48;
 }
 
