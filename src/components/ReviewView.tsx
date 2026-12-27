@@ -7,6 +7,7 @@ import {
   useState,
   type DragEvent,
   type KeyboardEvent,
+  type PointerEvent,
 } from 'react';
 import {
   ArrowLeft,
@@ -107,10 +108,20 @@ export function ReviewView({
   const [objectSelectionMode, setObjectSelectionMode] = useState<'single' | 'multiple'>('single');
   const [selectedPrimitiveIds, setSelectedPrimitiveIds] = useState<string[]>([]);
   const [targetLayerId, setTargetLayerId] = useState('');
+  const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [updatingBaseBlock, setUpdatingBaseBlock] = useState(false);
   const [baseBlockError, setBaseBlockError] = useState<string | null>(null);
   const contourRequestRef = useRef(0);
   const stripScrollRef = useRef<HTMLDivElement | null>(null);
+  const selectionDragRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    startSvgX: number;
+    startSvgY: number;
+    dragged: boolean;
+    clickedPrimitiveId: string | null;
+  } | null>(null);
 
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
@@ -465,6 +476,101 @@ export function ReviewView({
     selectPrimitive(primitiveId);
   };
 
+  const getSvgPoint = (svg: SVGSVGElement, clientX: number, clientY: number) => {
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return null;
+    const point = svg.createSVGPoint();
+    point.x = clientX;
+    point.y = clientY;
+    return point.matrixTransform(matrix.inverse());
+  };
+
+  const handleSelectionPointerDown = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.button !== 0 || !event.isPrimary || event.pointerType !== 'mouse') return;
+    const svg = event.currentTarget;
+    const point = getSvgPoint(svg, event.clientX, event.clientY);
+    if (!point) return;
+    const target = event.target;
+    const shape = target instanceof Element
+      ? target.closest<SVGElement>('[data-primitive-id]')
+      : null;
+
+    selectionDragRef.current = {
+      pointerId: event.pointerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startSvgX: point.x,
+      startSvgY: point.y,
+      dragged: false,
+      clickedPrimitiveId: shape?.dataset.primitiveId ?? null,
+    };
+    svg.setPointerCapture(event.pointerId);
+  };
+
+  const handleSelectionPointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    const drag = selectionDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const point = getSvgPoint(event.currentTarget, event.clientX, event.clientY);
+    if (!point) return;
+
+    if (!drag.dragged) {
+      const distance = Math.hypot(
+        event.clientX - drag.startClientX,
+        event.clientY - drag.startClientY,
+      );
+      if (distance < 4) return;
+      drag.dragged = true;
+      setSelectedPrimitiveIds([]);
+    }
+
+    setSelectionBox({
+      x: Math.min(drag.startSvgX, point.x),
+      y: Math.min(drag.startSvgY, point.y),
+      width: Math.abs(point.x - drag.startSvgX),
+      height: Math.abs(point.y - drag.startSvgY),
+    });
+  };
+
+  const handleSelectionPointerUp = (event: PointerEvent<SVGSVGElement>) => {
+    const drag = selectionDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    selectionDragRef.current = null;
+    setSelectionBox(null);
+
+    if (!drag.dragged) {
+      if (drag.clickedPrimitiveId) selectPrimitive(drag.clickedPrimitiveId);
+      else setSelectedPrimitiveIds([]);
+      return;
+    }
+
+    const startX = Math.min(drag.startClientX, event.clientX);
+    const startY = Math.min(drag.startClientY, event.clientY);
+    const endX = Math.max(drag.startClientX, event.clientX);
+    const endY = Math.max(drag.startClientY, event.clientY);
+    const intersectedIds = Array.from(
+      event.currentTarget.querySelectorAll<SVGElement>('[data-primitive-id]'),
+    )
+      .filter((shape) => {
+        const bounds = shape.getBoundingClientRect();
+        return (
+          bounds.right >= startX &&
+          bounds.left <= endX &&
+          bounds.bottom >= startY &&
+          bounds.top <= endY
+        );
+      })
+      .map((shape) => shape.dataset.primitiveId)
+      .filter((id): id is string => Boolean(id));
+    setSelectedPrimitiveIds(
+      objectSelectionMode === 'single' ? intersectedIds.slice(0, 1) : intersectedIds,
+    );
+  };
+
+  const handleSelectionPointerCancel = () => {
+    selectionDragRef.current = null;
+    setSelectionBox(null);
+  };
+
   return (
     <section>
       <div className="review-topbar">
@@ -613,15 +719,19 @@ export function ReviewView({
               viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
               role="group"
               aria-label="Pratinjau SVG, klik objek untuk memilih"
+              onPointerDown={handleSelectionPointerDown}
+              onPointerMove={handleSelectionPointerMove}
+              onPointerUp={handleSelectionPointerUp}
+              onPointerCancel={handleSelectionPointerCancel}
             >
               {orderedPrimitives.map(({ layer, primitive }) => {
                 const isSelected = selectedPrimitiveIds.includes(primitive.id);
                 const primitiveProps = {
                   ...primitive.attributes,
                   key: primitive.id,
+                  'data-primitive-id': primitive.id,
                   fill: primitive.paintType === 'fill' ? layer.color : 'none',
                   stroke: primitive.paintType === 'stroke' ? layer.color : 'none',
-                  onClick: () => selectPrimitive(primitive.id),
                   onKeyDown: (event: KeyboardEvent<SVGElement>) =>
                     handlePrimitiveKeyDown(event, primitive.id),
                   role: 'button',
@@ -645,11 +755,22 @@ export function ReviewView({
                   </g>
                 );
               })}
+              {selectionBox && (
+                <rect
+                  x={selectionBox.x}
+                  y={selectionBox.y}
+                  width={selectionBox.width}
+                  height={selectionBox.height}
+                  className="object-selection-marquee"
+                  pointerEvents="none"
+                />
+              )}
             </svg>
           </div>
           <p className="object-editor-note">
             Setiap bentuk atau path dapat dipilih sebagai satu objek. Bagian di dalam satu path
-            gabungan belum dapat dipilih terpisah. Tekan Delete atau Backspace untuk menghapus pilihan.
+            gabungan belum dapat dipilih terpisah. Tahan klik kiri lalu seret untuk memilih area.
+            Tekan Delete atau Backspace untuk menghapus pilihan.
             {selectedPrimitiveIds.length > 0 && layers.some((layer) => layer.kind === 'base-block') &&
               ' Jika objek dihapus, layer BLOK otomatis ikut dihapus agar bentuknya tidak tertinggal.'}
           </p>
