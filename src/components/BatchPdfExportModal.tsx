@@ -23,6 +23,27 @@ interface BatchPdfExportViewProps {
   onDownloadReady: (handler: (() => void) | null) => void;
 }
 
+async function mapWithConcurrency<T, R>(
+  values: T[],
+  concurrency: number,
+  mapper: (value: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(values.length);
+  let nextIndex = 0;
+
+  const worker = async () => {
+    while (nextIndex < values.length) {
+      const index = nextIndex++;
+      results[index] = await mapper(values[index], index);
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(Math.max(concurrency, 1), values.length) }, () => worker()),
+  );
+  return results;
+}
+
 export function BatchPdfExportView({
   designs,
   onExported,
@@ -62,8 +83,10 @@ export function BatchPdfExportView({
       import('../lib/svgProcessor'),
     ])
       .then(async ([designStore, svgProcessor]) => {
-        const prepared = await Promise.all(
-          designs.map(async (catalogDesign): Promise<BatchDesignSetup> => {
+        const prepared = await mapWithConcurrency(
+          designs,
+          3,
+          async (catalogDesign): Promise<BatchDesignSetup> => {
             const design = await designStore.fetchDesignSvg(catalogDesign);
             const separated = svgProcessor.separateSvgColors(design.svgContent);
             const baseBlockDisabled = svgProcessor.isBaseBlockDisabled(design.svgContent);
@@ -96,7 +119,7 @@ export function BatchPdfExportView({
               designHeightCm: Number((defaultWidthCm / aspectRatio).toFixed(2)),
               aspectRatio,
             };
-          }),
+          },
         );
         if (active) {
           setItems(prepared);

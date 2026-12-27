@@ -48,11 +48,20 @@ export interface DownloadEvent {
 
 function openLocalDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains(DB_STORE)) {
-        db.createObjectStore(DB_STORE, { keyPath: 'id' });
+      const store = db.objectStoreNames.contains(DB_STORE)
+        ? req.transaction?.objectStore(DB_STORE)
+        : db.createObjectStore(DB_STORE, { keyPath: 'id' });
+      if (store && !store.indexNames.contains('title')) {
+        store.createIndex('title', 'title', { unique: false });
+      }
+      if (store && !store.indexNames.contains('createdAt')) {
+        store.createIndex('createdAt', 'createdAt', { unique: false });
+      }
+      if (store && !store.indexNames.contains('colorCount')) {
+        store.createIndex('colorCount', 'colorCount', { unique: false });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -225,6 +234,62 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
   return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
+async function fetchLocalDesignPage(
+  offset: number,
+  search: string,
+  filter: DesignCatalogFilter,
+): Promise<DesignPage> {
+  await seedLocalSamplesIfNeeded();
+  const db = await openLocalDb();
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+
+  const records = await new Promise<DesignRecord[]>((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const store = tx.objectStore(DB_STORE);
+    const request = normalizedSearch
+      ? store.openCursor()
+      : filter === 'black-and-white'
+        ? store.index('colorCount').openCursor(IDBKeyRange.only(1))
+        : filter === 'color'
+          ? store.index('colorCount').openCursor(IDBKeyRange.lowerBound(2))
+          : store.openCursor();
+    const matches: DesignRecord[] = [];
+
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        resolve(matches);
+        return;
+      }
+      const design = cursor.value as DesignRecord;
+      const matchesSearch =
+        !normalizedSearch ||
+        design.title.toLocaleLowerCase().includes(normalizedSearch) ||
+        design.fileName.toLocaleLowerCase().includes(normalizedSearch);
+      const matchesColor =
+        filter === 'black-and-white'
+          ? design.colorCount === 1
+          : filter === 'color'
+            ? design.colorCount > 1
+            : true;
+      if (matchesSearch && matchesColor) matches.push(design);
+      cursor.continue();
+    };
+    request.onerror = () => reject(request.error);
+  });
+
+  if (filter === 'newest') {
+    records.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  } else {
+    records.sort((a, b) => a.title.localeCompare(b.title, 'id', { numeric: true }));
+  }
+
+  return {
+    total: records.length,
+    designs: records.slice(offset, offset + DESIGN_PAGE_SIZE),
+  };
+}
+
 export async function fetchDesignPage(
   offset: number,
   search: string,
@@ -302,32 +367,7 @@ export async function fetchDesignPage(
     };
   }
 
-  const allDesigns = await fetchAllDesigns();
-  const normalizedSearch = search.trim().toLocaleLowerCase();
-  const matches = allDesigns.filter((design) => {
-    const matchesSearch =
-      !normalizedSearch ||
-      design.title.toLocaleLowerCase().includes(normalizedSearch) ||
-      design.fileName.toLocaleLowerCase().includes(normalizedSearch);
-    const matchesColor =
-      filter === 'black-and-white'
-        ? design.colorCount === 1
-        : filter === 'color'
-          ? design.colorCount > 1
-          : true;
-    return matchesSearch && matchesColor;
-  });
-
-  if (filter === 'newest') {
-    matches.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  } else {
-    matches.sort((a, b) => a.title.localeCompare(b.title, 'id', { numeric: true }));
-  }
-
-  return {
-    total: matches.length,
-    designs: matches.slice(offset, offset + DESIGN_PAGE_SIZE),
-  };
+  return fetchLocalDesignPage(offset, search, filter);
 }
 
 export async function fetchDesignSvg(record: DesignRecord): Promise<DesignRecord> {
@@ -535,47 +575,53 @@ export async function backfillDesignPreviews(
   let completed = 0;
   onProgress({ completed, total: missing.length, failed: failed.length });
 
-  for (const design of missing) {
-    const previewPath = getPreviewStoragePath(design.storage_path);
-    try {
-      const sourceUrl = client.storage.from(SUPABASE_BUCKET).getPublicUrl(design.storage_path).data.publicUrl;
-      const response = await fetch(sourceUrl);
-      if (!response.ok) {
-        throw new Error(`Gagal mengunduh SVG sumber (HTTP ${response.status}).`);
+  let nextIndex = 0;
+  const workerCount = Math.min(4, missing.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIndex < missing.length) {
+      const design = missing[nextIndex++];
+      const previewPath = getPreviewStoragePath(design.storage_path);
+      try {
+        const sourceUrl = client.storage.from(SUPABASE_BUCKET).getPublicUrl(design.storage_path).data.publicUrl;
+        const response = await fetch(sourceUrl);
+        if (!response.ok) {
+          throw new Error(`Gagal mengunduh SVG sumber (HTTP ${response.status}).`);
+        }
+
+        const sanitizedSvg = sanitizeSvg(await response.text());
+        const previewBlob = await createSvgPreview(sanitizedSvg, design.aspect_ratio);
+        const { error: uploadError } = await client.storage
+          .from(SUPABASE_BUCKET)
+          .upload(previewPath, previewBlob, {
+            contentType: previewBlob.type,
+            upsert: true,
+          });
+        if (uploadError) {
+          throw new Error(`Upload pratinjau gagal: ${uploadError.message}`);
+        }
+
+        const { data: updatedDesign, error: updateError } = await client
+          .from(SUPABASE_TABLE)
+          .update({ preview_path: previewPath })
+          .eq('id', design.id)
+          .is('preview_path', null)
+          .select('id')
+          .maybeSingle();
+
+        if (updateError) {
+          throw new Error(`Gagal memperbarui metadata: ${updateError.message}`);
+        }
+
+        if (updatedDesign) generated += 1;
+      } catch (err) {
+        failed.push(`${design.file_name}: ${err instanceof Error ? err.message : 'Kesalahan tidak diketahui.'}`);
       }
 
-      const sanitizedSvg = sanitizeSvg(await response.text());
-      const previewBlob = await createSvgPreview(sanitizedSvg, design.aspect_ratio);
-      const { error: uploadError } = await client.storage
-        .from(SUPABASE_BUCKET)
-        .upload(previewPath, previewBlob, {
-          contentType: previewBlob.type,
-          upsert: true,
-        });
-      if (uploadError) {
-        throw new Error(`Upload pratinjau gagal: ${uploadError.message}`);
-      }
-
-      const { data: updatedDesign, error: updateError } = await client
-        .from(SUPABASE_TABLE)
-        .update({ preview_path: previewPath })
-        .eq('id', design.id)
-        .is('preview_path', null)
-        .select('id')
-        .maybeSingle();
-
-      if (updateError) {
-        throw new Error(`Gagal memperbarui metadata: ${updateError.message}`);
-      }
-
-      if (updatedDesign) generated += 1;
-    } catch (err) {
-      failed.push(`${design.file_name}: ${err instanceof Error ? err.message : 'Kesalahan tidak diketahui.'}`);
+      completed += 1;
+      onProgress({ completed, total: missing.length, failed: failed.length });
     }
-
-    completed += 1;
-    onProgress({ completed, total: missing.length, failed: failed.length });
-  }
+  });
+  await Promise.all(workers);
 
   return {
     generated,

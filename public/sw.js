@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'pecah-warna-';
-const CACHE_NAME = `${CACHE_PREFIX}v7`;
+const CACHE_NAME = `${CACHE_PREFIX}v8`;
 const APP_ROOT = new URL('./', self.location).href;
 const PRECACHE_URLS = [
   APP_ROOT,
@@ -51,7 +51,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.pathname.includes('/assets/')) {
     event.respondWith(
-      caches.match(request).then((cached) => cached ?? fetch(request)),
+      caches.match(request).then(async (cached) => {
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response.ok) {
+          const copy = response.clone();
+          void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      }),
     );
     return;
   }

@@ -110,3 +110,15 @@ create index if not exists designs_title_trgm_idx
 
 create index if not exists designs_file_name_trgm_idx
   on public.designs using gin (lower(file_name) extensions.gin_trgm_ops);
+
+create index if not exists designs_created_at_id_idx
+  on public.designs (created_at desc, id desc);
+
+create index if not exists designs_title_sort_idx
+  on public.designs (lower(title) collate "C", id);
+
+create index if not exists designs_color_count_created_at_idx
+  on public.designs (color_count, created_at desc, id desc);
+
+create index if not exists designs_color_count_title_idx
+  on public.designs (color_count, lower(title) collate "C", id);
