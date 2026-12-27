@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import {
+  createElement,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react';
 import {
   ArrowLeft,
   Download,
@@ -6,6 +14,7 @@ import {
   EyeOff,
   GripVertical,
   Merge,
+  MousePointer2,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -38,6 +47,7 @@ interface ReviewViewProps {
   crossConfig: CrossConfig;
   shirtBgColor: string;
   layers: ColorLayer[];
+  enableObjectEditing: boolean;
   isAdmin: boolean;
   hasUnsavedColorChanges: boolean;
   isSavingColorChanges: boolean;
@@ -69,6 +79,7 @@ export function ReviewView({
   crossConfig,
   shirtBgColor,
   layers,
+  enableObjectEditing,
   isAdmin,
   hasUnsavedColorChanges,
   isSavingColorChanges,
@@ -92,6 +103,9 @@ export function ReviewView({
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
   const [focusedContourLayerId, setFocusedContourLayerId] = useState<string | null>(null);
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
+  const [objectSelectionMode, setObjectSelectionMode] = useState<'single' | 'multiple'>('single');
+  const [selectedPrimitiveIds, setSelectedPrimitiveIds] = useState<string[]>([]);
+  const [targetLayerId, setTargetLayerId] = useState('');
   const [updatingBaseBlock, setUpdatingBaseBlock] = useState(false);
   const [baseBlockError, setBaseBlockError] = useState<string | null>(null);
   const contourRequestRef = useRef(0);
@@ -112,6 +126,21 @@ export function ReviewView({
   const listedLayers = layersWithContours.filter(
     (layer) => !isPureWhiteColor(layer.color),
   );
+  const objectTargetLayers = layers.filter((layer) => layer.kind !== 'base-block');
+  const effectiveTargetLayerId = objectTargetLayers.some((layer) => layer.id === targetLayerId)
+    ? targetLayerId
+    : objectTargetLayers[0]?.id ?? '';
+  const selectedPrimitives = layers.flatMap((layer) =>
+    layer.primitives
+      .filter((primitive) => selectedPrimitiveIds.includes(primitive.id))
+      .map((primitive) => ({ layer, primitive })),
+  );
+  const orderedPrimitives = layers
+    .filter((layer) => layer.kind !== 'base-block')
+    .flatMap((layer) =>
+      layer.primitives.map((primitive) => ({ layer, primitive })),
+    )
+    .sort((a, b) => a.primitive.order - b.primitive.order);
   const finalLayers = useMemo(
     () => layersWithContours.filter(
       (layer) => layer.visible && !isPureWhiteColor(layer.color),
@@ -213,6 +242,79 @@ export function ReviewView({
       ).length,
     [autoThreshold, layers]
   );
+
+  const selectPrimitive = (primitiveId: string) => {
+    setSelectedPrimitiveIds((current) => {
+      if (objectSelectionMode === 'single') return [primitiveId];
+      return current.includes(primitiveId)
+        ? current.filter((id) => id !== primitiveId)
+        : [...current, primitiveId];
+    });
+  };
+
+  const moveSelectedPrimitives = () => {
+    if (!selectedPrimitiveIds.length || !effectiveTargetLayerId) return;
+    const target = layers.find((layer) => layer.id === effectiveTargetLayerId);
+    if (!target) return;
+
+    const moving = layers.flatMap((layer) =>
+      layer.id === effectiveTargetLayerId
+        ? []
+        : layer.primitives
+            .filter((primitive) => selectedPrimitiveIds.includes(primitive.id))
+            .map((primitive) => primitive),
+    );
+    if (moving.length === 0) return;
+
+    const nextLayers = layers.map((layer) => {
+      if (layer.kind === 'base-block') return layer;
+      if (layer.id === effectiveTargetLayerId) {
+        return {
+          ...layer,
+          primitives: [
+            ...layer.primitives,
+            ...moving,
+          ].sort((a, b) => a.order - b.order),
+          originalColors: Array.from(new Set([
+            ...layer.primitives.map((primitive) => primitive.originalColor),
+            ...moving.map((primitive) => primitive.originalColor),
+          ])),
+        };
+      }
+      const primitives = layer.primitives.filter(
+        (primitive) => !selectedPrimitiveIds.includes(primitive.id),
+      );
+      return {
+        ...layer,
+        primitives,
+        originalColors: Array.from(new Set(
+          primitives.map((primitive) => primitive.originalColor),
+        )),
+      };
+    }).filter((layer) => layer.kind === 'base-block' || layer.primitives.length > 0);
+    onChangeLayers(nextLayers);
+    setSelectedPrimitiveIds([]);
+  };
+
+  const deleteSelectedPrimitives = () => {
+    if (!selectedPrimitiveIds.length) return;
+    const remaining = layers
+      .filter((layer) => layer.kind !== 'base-block')
+      .map((layer) => ({
+        ...layer,
+        primitives: layer.primitives.filter(
+          (primitive) => !selectedPrimitiveIds.includes(primitive.id),
+        ),
+        originalColors: Array.from(new Set(
+          layer.primitives
+            .filter((primitive) => !selectedPrimitiveIds.includes(primitive.id))
+            .map((primitive) => primitive.originalColor),
+        )),
+      }))
+      .filter((layer) => layer.primitives.length > 0);
+    onChangeLayers(remaining);
+    setSelectedPrimitiveIds([]);
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -332,6 +434,15 @@ export function ReviewView({
     return `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${layerMarkup}</g><g>${crosses}</g>`;
   };
 
+  const handlePrimitiveKeyDown = (
+    event: KeyboardEvent<SVGElement>,
+    primitiveId: string,
+  ) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    selectPrimitive(primitiveId);
+  };
+
   return (
     <section>
       <div className="review-topbar">
@@ -407,6 +518,116 @@ export function ReviewView({
           </button>
         </div>
       </div>
+
+      {enableObjectEditing && (
+        <section className="object-editor-card" aria-labelledby="object-editor-title">
+          <div className="object-editor-heading">
+            <div>
+              <h2 id="object-editor-title">Edit objek SVG</h2>
+              <p>Klik bagian gambar, lalu pindahkan ke warna lain atau hapus.</p>
+            </div>
+            <span className="object-selection-count">
+              {selectedPrimitiveIds.length} objek dipilih
+            </span>
+          </div>
+          <div className="object-editor-toolbar">
+            <div className="segmented" role="group" aria-label="Mode pilihan objek">
+              <button
+                type="button"
+                className={`seg-btn ${objectSelectionMode === 'single' ? 'active' : ''}`}
+                onClick={() => setObjectSelectionMode('single')}
+              >
+                <MousePointer2 size={13} />
+                Pilih satu
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${objectSelectionMode === 'multiple' ? 'active' : ''}`}
+                onClick={() => setObjectSelectionMode('multiple')}
+              >
+                Pilih beberapa
+              </button>
+            </div>
+            <label className="object-target-control">
+              Pindahkan ke warna
+              <select
+                value={effectiveTargetLayerId}
+                onChange={(event) => setTargetLayerId(event.target.value)}
+                disabled={objectTargetLayers.length < 2}
+              >
+                {objectTargetLayers.map((layer) => (
+                  <option key={layer.id} value={layer.id}>{layer.name}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={moveSelectedPrimitives}
+              disabled={
+                selectedPrimitives.length === 0 ||
+                !selectedPrimitives.some(({ layer }) => layer.id !== effectiveTargetLayerId)
+              }
+            >
+              Pindahkan objek
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger-ghost btn-sm"
+              onClick={deleteSelectedPrimitives}
+              disabled={selectedPrimitiveIds.length === 0}
+            >
+              <Trash2 size={13} />
+              Hapus objek
+            </button>
+          </div>
+          <div className="object-editor-preview">
+            <svg
+              viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
+              role="group"
+              aria-label="Pratinjau SVG, klik objek untuk memilih"
+            >
+              {orderedPrimitives.map(({ layer, primitive }) => {
+                const isSelected = selectedPrimitiveIds.includes(primitive.id);
+                const primitiveProps = {
+                  ...primitive.attributes,
+                  key: primitive.id,
+                  fill: primitive.paintType === 'fill' ? layer.color : 'none',
+                  stroke: primitive.paintType === 'stroke' ? layer.color : 'none',
+                  onClick: () => selectPrimitive(primitive.id),
+                  onKeyDown: (event: KeyboardEvent<SVGElement>) =>
+                    handlePrimitiveKeyDown(event, primitive.id),
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': `Objek ${primitive.order + 1}, warna ${layer.name}`,
+                  className: 'object-editor-shape',
+                };
+                return (
+                  <g key={primitive.id}>
+                    {createElement(primitive.tagName, primitiveProps)}
+                    {isSelected && createElement(primitive.tagName, {
+                      ...primitive.attributes,
+                      key: `selected-${primitive.id}`,
+                      fill: 'none',
+                      stroke: '#ff8a00',
+                      strokeWidth: '2.5',
+                      vectorEffect: 'non-scaling-stroke',
+                      pointerEvents: 'none',
+                      'aria-hidden': true,
+                    })}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+          <p className="object-editor-note">
+            Setiap bentuk atau path dapat dipilih sebagai satu objek. Bagian di dalam satu path
+            gabungan belum dapat dipilih terpisah.
+            {selectedPrimitiveIds.length > 0 && layers.some((layer) => layer.kind === 'base-block') &&
+              ' Jika objek dihapus, layer BLOK otomatis ikut dihapus agar bentuknya tidak tertinggal.'}
+          </p>
+        </section>
+      )}
 
       <div className="workbench review-workbench">
         <div className="review-right-rail">

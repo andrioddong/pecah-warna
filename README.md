@@ -11,7 +11,9 @@ Aplikasi web pecah warna solid (*spot color*) khusus desain **vektor SVG hasil t
 2. **Pecah SVG Langsung (tanpa menyimpan)**
    - User dapat memilih satu file SVG dari galeri untuk langsung masuk ke pengaturan ukuran dan cross, review pecah warna, lalu ekspor PDF.
    - File sumber dan hasil proses hanya berada sementara di memori browser; alur ini tidak mengunggah file ke Supabase atau menyimpannya ke galeri maupun IndexedDB.
-   - Pemrosesan langsung memakai area `viewBox` SVG dan tidak membuat siluet BLOK otomatis agar browser tetap responsif.
+   - Pengguna dapat memilih satu atau beberapa objek SVG di pratinjau untuk memindahkannya ke warna lain atau menghapusnya.
+   - Pemrosesan langsung memakai area `viewBox` SVG; bentuk/path yang sudah tergabung di satu path hanya dapat diedit sebagai satu objek.
+   - Siluet BLOK otomatis dilewati pada SVG kompleks agar browser tetap responsif. Jika objek dihapus, BLOK otomatis yang ada ikut dilepas agar tidak menyisakan bentuk yang sudah tidak sesuai.
 3. **Atur Ukuran & Cross / Tanda Panah Registrasi**
    - Input ukuran cetak dalam **cm** dengan kunci rasio aspek dan preset ukuran cepat.
    - Pilihan bentuk cross: **Crosshair**, **Plus (+)**, **Panah**, **T-Mark**, dan **Target**.

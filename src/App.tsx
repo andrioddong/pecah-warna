@@ -817,6 +817,7 @@ export function App() {
               crossConfig={crossConfig}
               shirtBgColor={shirtBgColor}
               layers={layers}
+              enableObjectEditing={isDirectUpload}
               isAdmin={auth.isAdmin && !isDirectUpload}
               hasUnsavedColorChanges={hasUnsavedColorChanges}
               isSavingColorChanges={isSavingColorChanges}
