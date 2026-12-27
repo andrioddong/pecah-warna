@@ -242,8 +242,7 @@ export function App() {
     batchPdfDownloadRef.current = null;
   }, []);
 
-  const resetDirectWorkflow = useCallback(() => {
-    if (!isDirectUpload) return;
+  const resetDesignWorkflow = useCallback(() => {
     setIsDirectUpload(false);
     setSelectedDesign(null);
     setOriginalLayers([]);
@@ -251,7 +250,7 @@ export function App() {
     setHasUnsavedColorChanges(false);
     setIsSavingColorChanges(false);
     setHasProcessed(false);
-  }, [isDirectUpload]);
+  }, []);
 
   useEffect(() => {
     const currentState =
@@ -267,7 +266,7 @@ export function App() {
       setShowDownloadHistory(false);
       if (nextStep === 'gallery') {
         resetBatchWorkflow();
-        resetDirectWorkflow();
+        resetDesignWorkflow();
       }
       setStep(nextStep);
       scrollToTop('instant');
@@ -275,15 +274,15 @@ export function App() {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [resetBatchWorkflow, resetDirectWorkflow]);
+  }, [resetBatchWorkflow, resetDesignWorkflow]);
 
   const handleSelectStep = (nextStep: AppStep) => {
     setShowDownloadHistory(false);
-    if (nextStep === step) return;
     if (nextStep === 'gallery') {
       resetBatchWorkflow();
-      resetDirectWorkflow();
+      resetDesignWorkflow();
     }
+    if (nextStep === step) return;
     window.history.pushState(
       { ...window.history.state, [APP_HISTORY_KEY]: nextStep },
       '',
