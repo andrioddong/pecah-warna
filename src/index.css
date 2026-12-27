@@ -630,6 +630,30 @@ button {
   white-space: nowrap;
 }
 
+.design-card-download:active:not(:disabled) {
+  background: #e5edfc;
+  border-color: #8eabe0;
+  transform: scale(0.94);
+}
+
+.design-card-download.is-downloading {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  cursor: progress;
+  opacity: 1;
+}
+
+.design-card-download.is-downloading svg {
+  animation: catalog-download-spin 0.8s linear infinite;
+}
+
+@keyframes catalog-download-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .design-download-error {
   margin: 6px 0 0;
   color: var(--danger, #b42318);

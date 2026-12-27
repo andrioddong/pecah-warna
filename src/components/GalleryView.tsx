@@ -6,6 +6,7 @@ import {
   Clock3,
   Download,
   Layers3,
+  LoaderCircle,
   Palette,
   RotateCcw,
   Search,
@@ -605,13 +606,18 @@ export function GalleryView({
                       </button>
                       <button
                         type="button"
-                        className="btn btn-secondary btn-sm design-card-download"
-                        title="Unduh SVG master, lebar 6 cm"
-                        aria-label={`Unduh SVG master ${design.title}, lebar 6 cm`}
+                        className={`btn btn-secondary btn-sm design-card-download${isDownloading ? ' is-downloading' : ''}`}
+                        title={isDownloading ? 'Menyiapkan unduhan SVG…' : 'Unduh SVG master, lebar 6 cm'}
+                        aria-label={isDownloading
+                          ? `Menyiapkan unduhan SVG master ${design.title}`
+                          : `Unduh SVG master ${design.title}, lebar 6 cm`}
+                        aria-busy={isDownloading}
                         disabled={isDownloading || isBatchSelectionMode}
                         onClick={() => void handleDownloadMasterSvg(design)}
                       >
-                        <Download size={15} aria-hidden="true" />
+                        {isDownloading
+                          ? <LoaderCircle size={15} aria-hidden="true" />
+                          : <Download size={15} aria-hidden="true" />}
                       </button>
                     </div>
                     {downloadError?.id === design.id && (
