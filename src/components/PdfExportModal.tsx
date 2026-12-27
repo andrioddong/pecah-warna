@@ -7,7 +7,6 @@ import {
   triggerBlobDownload,
 } from '../lib/pdfExporter';
 import type { ColorLayer, CrossConfig, PdfExportMode } from '../types';
-import { TRANSPARENT_BACKGROUND } from '../types';
 
 interface PdfExportModalProps {
   sourceLayers: ColorLayer[];
@@ -37,10 +36,8 @@ export function PdfExportModal({
   const [mode, setMode] = useState<PdfExportMode>('both');
   const [gapCm, setGapCm] = useState(1.0);
   const [includeLabels, setIncludeLabels] = useState(true);
-  const [includeShirtBgOnColor, setIncludeShirtBgOnColor] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canIncludeShirtBackground = shirtBgColor !== TRANSPARENT_BACKGROUND;
   const colorReferenceLayers = sourceLayers.length > 1 ? sourceLayers : [];
 
   const options = useMemo(
@@ -49,13 +46,13 @@ export function PdfExportModal({
       gapCm,
       marginCm: 0.6,
       includeLabels,
-      includeShirtBgOnColor,
+      includeShirtBgOnColor: false,
       shirtBgColor,
       designWidthCm,
       designHeightCm,
       fileName,
     }),
-    [designHeightCm, designWidthCm, fileName, gapCm, includeLabels, includeShirtBgOnColor, mode, shirtBgColor]
+    [designHeightCm, designWidthCm, fileName, gapCm, includeLabels, mode, shirtBgColor]
   );
 
   const summary = useMemo(
@@ -203,19 +200,6 @@ export function PdfExportModal({
               <span>Sertakan nama warna di samping cross bagian atas</span>
             </label>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
-              <input
-                type="checkbox"
-                checked={canIncludeShirtBackground && includeShirtBgOnColor}
-                disabled={!canIncludeShirtBackground}
-                onChange={(e) => setIncludeShirtBgOnColor(e.target.checked)}
-              />
-              <span>
-                {canIncludeShirtBackground
-                  ? `Sertakan kotak warna kain (${shirtBgColor}) di belakang warna asli dan baris berwarna`
-                  : 'Latar transparan dipilih; kotak warna kain tidak disertakan '}
-              </span>
-            </label>
           </div>
 
         </div>
