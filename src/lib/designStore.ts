@@ -43,6 +43,7 @@ export interface DownloadEvent {
   design_title: string;
   file_name: string;
   created_at: string;
+  source: 'admin' | 'public' | null;
   preview_url: string | null;
 }
 
@@ -654,7 +655,7 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
 
   const { data, error, count } = await client
     .from(DOWNLOAD_EVENTS_TABLE)
-    .select('id, design_id, design_title, file_name, created_at', { count: 'exact' })
+    .select('id, design_id, design_title, file_name, created_at, source', { count: 'exact' })
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -704,6 +705,7 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
       design_title: row.design_title as string,
       file_name: row.file_name as string,
       created_at: row.created_at as string,
+      source: row.source === 'admin' || row.source === 'public' ? row.source : null,
       preview_url: previewUrl ?? null,
     };
   });

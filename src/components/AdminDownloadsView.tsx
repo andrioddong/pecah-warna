@@ -66,6 +66,7 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
               <tr>
                 <th scope="col">Desain</th>
                 <th scope="col">Nama file</th>
+                <th scope="col">Sumber unduhan</th>
                 <th scope="col">Waktu unduh</th>
               </tr>
             </thead>
@@ -90,6 +91,13 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
                     </div>
                   </td>
                   <td className="mono">{event.file_name}</td>
+                  <td>
+                    {event.source === 'admin'
+                      ? 'Sesi Admin'
+                      : event.source === 'public'
+                        ? 'Pengunjung'
+                        : 'Sebelum pelacakan'}
+                  </td>
                   <td>
                     <time dateTime={event.created_at}>
                       {new Intl.DateTimeFormat('id-ID', {

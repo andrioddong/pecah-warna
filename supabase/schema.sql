@@ -194,6 +194,7 @@ create table if not exists public.download_events (
   design_id uuid references public.designs(id) on delete set null,
   design_title text not null,
   file_name text not null,
+  source text check (source in ('admin', 'public')),
   created_at timestamptz not null default now()
 );
 
@@ -218,8 +219,12 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  insert into public.download_events (design_id, design_title, file_name)
-  select id, title, file_name
+  insert into public.download_events (design_id, design_title, file_name, source)
+  select
+    id,
+    title,
+    file_name,
+    case when auth.uid() is not null then 'admin' else 'public' end
   from public.designs
   where id = p_design_id;
 
