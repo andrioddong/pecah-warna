@@ -1285,6 +1285,31 @@ button {
   margin: 14px 0;
 }
 
+.object-editor-toolbar .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  font-weight: 600;
+}
+
+.object-editor-toolbar .seg-btn.active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(21, 94, 239, 0.28);
+}
+
+.object-editor-toolbar .seg-btn.active:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+
+.object-selection-mode-status {
+  color: var(--accent-hover);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .object-target-control {
   display: flex;
   align-items: center;

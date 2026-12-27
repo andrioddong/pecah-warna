@@ -557,7 +557,11 @@ export function ReviewView({
               <button
                 type="button"
                 className={`seg-btn ${objectSelectionMode === 'single' ? 'active' : ''}`}
-                onClick={() => setObjectSelectionMode('single')}
+                aria-pressed={objectSelectionMode === 'single'}
+                onClick={() => {
+                  setObjectSelectionMode('single');
+                  setSelectedPrimitiveIds((current) => current.slice(-1));
+                }}
               >
                 <MousePointer2 size={13} />
                 Pilih satu
@@ -565,11 +569,15 @@ export function ReviewView({
               <button
                 type="button"
                 className={`seg-btn ${objectSelectionMode === 'multiple' ? 'active' : ''}`}
+                aria-pressed={objectSelectionMode === 'multiple'}
                 onClick={() => setObjectSelectionMode('multiple')}
               >
                 Pilih beberapa
               </button>
             </div>
+            <span className="object-selection-mode-status" aria-live="polite">
+              Mode aktif: {objectSelectionMode === 'single' ? 'pilih satu objek' : 'pilih beberapa objek'}
+            </span>
             <label className="object-target-control">
               Pindahkan ke warna
               <select
