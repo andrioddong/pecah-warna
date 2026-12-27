@@ -34,6 +34,8 @@ interface GalleryViewProps {
   onTotalChange: (total: number) => void;
   onLoadingChange: (loading: boolean) => void;
   onSelectDesign: (design: DesignRecord) => void;
+  onOpenDirectProcessing: () => void;
+  isDirectProcessing: boolean;
   onOpenBatchPdf: (designs: DesignRecord[]) => void;
   selectedBatchDesigns: DesignRecord[];
   onBatchSelectionChange: (designs: DesignRecord[]) => void;
@@ -58,6 +60,8 @@ export function GalleryView({
   onTotalChange,
   onLoadingChange,
   onSelectDesign,
+  onOpenDirectProcessing,
+  isDirectProcessing,
   onOpenBatchPdf,
   selectedBatchDesigns,
   onBatchSelectionChange,
@@ -205,6 +209,16 @@ export function GalleryView({
                 </button>
               )}
             </div>
+            <button
+              id="gallery-direct-process-btn"
+              type="button"
+              className="btn btn-primary gallery-upload-btn"
+              disabled={isDirectProcessing}
+              onClick={onOpenDirectProcessing}
+            >
+              <Upload size={17} aria-hidden="true" />
+              <span>{isDirectProcessing ? 'Memproses SVG…' : 'Pecah SVG langsung'}</span>
+            </button>
             {auth.isAdmin && (
               <button
                 id="gallery-upload-btn"
@@ -390,6 +404,15 @@ export function GalleryView({
                 : 'Desain SVG akan ditambahkan oleh admin.'}
           </p>
           <div className="gallery-empty-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={isDirectProcessing}
+              onClick={onOpenDirectProcessing}
+            >
+              <Upload size={16} aria-hidden="true" />
+              {isDirectProcessing ? 'Memproses SVG…' : 'Pecah SVG langsung'}
+            </button>
             {(query || filter !== 'all') && (
               <button type="button" className="btn btn-secondary" onClick={clearFilters}>
                 Tampilkan semua desain

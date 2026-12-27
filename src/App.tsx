@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -178,6 +178,8 @@ export function App() {
   const [showDownloadHistory, setShowDownloadHistory] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
+  const [isDirectUpload, setIsDirectUpload] = useState(false);
+  const directUploadInputRef = useRef<HTMLInputElement | null>(null);
   const [batchPdfDesigns, setBatchPdfDesigns] = useState<DesignRecord[] | null>(null);
   const [batchSelectedDesigns, setBatchSelectedDesigns] = useState<DesignRecord[]>([]);
   const [canDownloadBatchPdf, setCanDownloadBatchPdf] = useState(false);
@@ -224,6 +226,17 @@ export function App() {
     batchPdfDownloadRef.current = null;
   }, []);
 
+  const resetDirectWorkflow = useCallback(() => {
+    if (!isDirectUpload) return;
+    setIsDirectUpload(false);
+    setSelectedDesign(null);
+    setOriginalLayers([]);
+    setLayers([]);
+    setHasUnsavedColorChanges(false);
+    setIsSavingColorChanges(false);
+    setHasProcessed(false);
+  }, [isDirectUpload]);
+
   useEffect(() => {
     const currentState =
       window.history.state && typeof window.history.state === 'object'
@@ -236,17 +249,23 @@ export function App() {
         ? event.state[APP_HISTORY_KEY]
         : 'gallery';
       setShowDownloadHistory(false);
-      if (nextStep === 'gallery') resetBatchWorkflow();
+      if (nextStep === 'gallery') {
+        resetBatchWorkflow();
+        resetDirectWorkflow();
+      }
       setStep(nextStep);
       scrollToTop('instant');
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [resetBatchWorkflow]);
+  }, [resetBatchWorkflow, resetDirectWorkflow]);
 
   const handleSelectStep = (nextStep: AppStep) => {
-    if (nextStep === 'gallery') resetBatchWorkflow();
+    if (nextStep === 'gallery') {
+      resetBatchWorkflow();
+      resetDirectWorkflow();
+    }
     if (nextStep === step) return;
     setShowDownloadHistory(false);
     window.history.pushState(
@@ -305,15 +324,16 @@ export function App() {
     };
   }, [showToast]);
 
-  const handleSelectDesign = async (design: DesignRecord) => {
-    setLoadingDesignId(design.id);
+  const handleSelectDesign = async (design: DesignRecord, directUpload = false) => {
+    setLoadingDesignId(directUpload ? 'direct-upload' : design.id);
     try {
-      const [{ fetchDesignSvg }, svgProcessor] = await Promise.all([
-        import('./lib/designStore'),
+      const [svgProcessor] = await Promise.all([
         import('./lib/svgProcessor'),
         import('./components/ConfigureView'),
       ]);
-      const loadedDesign = await fetchDesignSvg(design);
+      const loadedDesign = directUpload
+        ? design
+        : await import('./lib/designStore').then(({ fetchDesignSvg }) => fetchDesignSvg(design));
       const { viewBox: sourceViewBox, layers: extracted } = svgProcessor.separateSvgColors(loadedDesign.svgContent);
       const viewBox = svgProcessor.getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
       const baseBlockDisabled = svgProcessor.isBaseBlockDisabled(loadedDesign.svgContent);
@@ -338,6 +358,7 @@ export function App() {
         await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
       }
       setSelectedDesign(loadedDesign);
+      setIsDirectUpload(directUpload);
       setSvgViewBox(viewBox);
       setDesignWidthCm(defaultW);
       setDesignHeightCm(defaultH);
@@ -354,6 +375,44 @@ export function App() {
       showToast(err instanceof Error ? err.message : 'Gagal membaca SVG.', 'error');
     } finally {
       setLoadingDesignId(null);
+    }
+  };
+
+  const handleDirectFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
+      showToast('Pilih file SVG untuk diproses langsung.', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Ukuran file SVG maksimal 5 MB.', 'error');
+      return;
+    }
+
+    setLoadingDesignId('direct-upload');
+    try {
+      const { analyzeSvgMetadata, sanitizeSvg } = await import('./lib/svgProcessor');
+      const svgContent = sanitizeSvg(await file.text());
+      const metadata = analyzeSvgMetadata(svgContent);
+      if (metadata.colors.length === 0) {
+        throw new Error('Tidak ditemukan warna solid (fill/stroke) pada SVG.');
+      }
+      const design: DesignRecord = {
+        id: `direct-${crypto.randomUUID()}`,
+        title: file.name.replace(/\.svg$/i, ''),
+        fileName: file.name,
+        svgContent,
+        colorCount: metadata.colors.length,
+        aspectRatio: metadata.aspectRatio,
+        palette: metadata.colors.slice(0, 12),
+        createdAt: new Date().toISOString(),
+      };
+      await handleSelectDesign(design, true);
+    } catch (error) {
+      setLoadingDesignId(null);
+      showToast(error instanceof Error ? error.message : 'Gagal membaca file SVG.', 'error');
     }
   };
 
@@ -446,16 +505,16 @@ export function App() {
 
   const handlePersistableLayerChange = (nextLayers: ColorLayer[]) => {
     setLayers(nextLayers);
-    if (auth.isAdmin) setHasUnsavedColorChanges(true);
+    if (auth.isAdmin && !isDirectUpload) setHasUnsavedColorChanges(true);
   };
 
   const handleDeleteLayer = (_deletedLayer: ColorLayer, nextLayers: ColorLayer[]) => {
     setLayers(nextLayers);
-    if (auth.isAdmin) setHasUnsavedColorChanges(true);
+    if (auth.isAdmin && !isDirectUpload) setHasUnsavedColorChanges(true);
   };
 
   const handleSaveColorChanges = async () => {
-    if (!selectedDesign || !auth.isAdmin || !hasUnsavedColorChanges) return;
+    if (!selectedDesign || isDirectUpload || !auth.isAdmin || !hasUnsavedColorChanges) return;
     setIsSavingColorChanges(true);
     try {
       const [{ saveDesignSvg }, { serializeColorLayersToSvg }] = await Promise.all([
@@ -597,6 +656,14 @@ export function App() {
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
+      <input
+        ref={directUploadInputRef}
+        type="file"
+        accept=".svg,image/svg+xml"
+        aria-label="Pilih file SVG untuk diproses langsung"
+        hidden
+        onChange={(event) => void handleDirectFileChange(event)}
+      />
       <Header
         currentStep={step === 'batch' ? 'gallery' : step}
         hasSelectedDesign={Boolean(selectedDesign)}
@@ -669,6 +736,8 @@ export function App() {
               onTotalChange={setFilteredDesignCount}
               onLoadingChange={setLoadingDesigns}
               onSelectDesign={handleSelectDesign}
+              onOpenDirectProcessing={() => directUploadInputRef.current?.click()}
+              isDirectProcessing={loadingDesignId === 'direct-upload'}
               selectedBatchDesigns={batchSelectedDesigns}
               onBatchSelectionChange={setBatchSelectedDesigns}
               onOpenBatchPdf={(selected) => {
@@ -725,7 +794,7 @@ export function App() {
               crossConfig={crossConfig}
               shirtBgColor={shirtBgColor}
               layers={layers}
-              isAdmin={auth.isAdmin}
+              isAdmin={auth.isAdmin && !isDirectUpload}
               hasUnsavedColorChanges={hasUnsavedColorChanges}
               isSavingColorChanges={isSavingColorChanges}
               onChangeLayers={setLayers}
@@ -849,16 +918,18 @@ export function App() {
             onClose={() => setShowPdfModal(false)}
             onExported={(name) => {
               showToast(`PDF vektor "${name}" berhasil diunduh.`, 'success');
-              void import('./lib/designStore')
-                .then(({ recordAnonymousDownload }) => recordAnonymousDownload(selectedDesign))
-                .catch((err: unknown) => {
-                  showToast(
-                    err instanceof Error
-                      ? `PDF berhasil diunduh, tetapi gagal mencatatnya: ${err.message}`
-                      : 'PDF berhasil diunduh, tetapi gagal mencatatnya.',
-                    'error',
-                  );
-                });
+              if (!isDirectUpload && selectedDesign.storagePath) {
+                void import('./lib/designStore')
+                  .then(({ recordAnonymousDownload }) => recordAnonymousDownload(selectedDesign))
+                  .catch((err: unknown) => {
+                    showToast(
+                      err instanceof Error
+                        ? `PDF berhasil diunduh, tetapi gagal mencatatnya: ${err.message}`
+                        : 'PDF berhasil diunduh, tetapi gagal mencatatnya.',
+                      'error',
+                    );
+                  });
+              }
               handleSelectStep('gallery');
             }}
           />
