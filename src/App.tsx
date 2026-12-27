@@ -324,7 +324,14 @@ export function App() {
     };
   }, [showToast]);
 
-  const handleSelectDesign = async (design: DesignRecord, directUpload = false) => {
+  const handleSelectDesign = async (
+    design: DesignRecord,
+    directUpload = false,
+    directProcessing?: {
+      viewBox: { x: number; y: number; width: number; height: number };
+      layers: ColorLayer[];
+    },
+  ) => {
     setLoadingDesignId(directUpload ? 'direct-upload' : design.id);
     try {
       const [svgProcessor] = await Promise.all([
@@ -334,14 +341,38 @@ export function App() {
       const loadedDesign = directUpload
         ? design
         : await import('./lib/designStore').then(({ fetchDesignSvg }) => fetchDesignSvg(design));
-      const { viewBox: sourceViewBox, layers: extracted } = svgProcessor.separateSvgColors(loadedDesign.svgContent);
-      const viewBox = svgProcessor.getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
-      const baseBlockDisabled = svgProcessor.isBaseBlockDisabled(loadedDesign.svgContent);
+      const { viewBox: sourceViewBox, layers: extracted } =
+        directProcessing ?? svgProcessor.separateSvgColors(loadedDesign.svgContent);
+      const primitiveCount = extracted.reduce(
+        (total, layer) => total + layer.primitives.length,
+        0,
+      );
+      const geometryLength = extracted.reduce(
+        (total, layer) =>
+          total +
+          layer.primitives.reduce(
+            (layerTotal, primitive) =>
+              layerTotal +
+              (primitive.attributes.d?.length ?? 0) +
+              (primitive.attributes.points?.length ?? 0),
+            0,
+          ),
+        0,
+      );
+      const viewBox = directUpload
+        ? sourceViewBox
+        : svgProcessor.getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
+      const skipAutomaticBaseBlock =
+        directUpload && (primitiveCount > 40 || geometryLength > 100_000);
+      const baseBlockDisabled = directUpload
+        ? skipAutomaticBaseBlock
+        : svgProcessor.isBaseBlockDisabled(loadedDesign.svgContent);
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
       const reviewLayers =
-        extracted.length > 1 && !baseBlockDisabled
+        extracted.length > 1 &&
+        !baseBlockDisabled
           ? [
               await svgProcessor.buildBaseBlockLayer(
                 extracted,
@@ -371,6 +402,11 @@ export function App() {
       handleSelectStep('configure');
       scrollToTop('instant');
       setIsStageLeaving(false);
+      if (skipAutomaticBaseBlock) {
+        showToast(
+          'Mode langsung memprioritaskan responsivitas; siluet BLOK tidak dibuat otomatis.',
+        );
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal membaca SVG.', 'error');
     } finally {
@@ -393,10 +429,11 @@ export function App() {
 
     setLoadingDesignId('direct-upload');
     try {
-      const { analyzeSvgMetadata, sanitizeSvg } = await import('./lib/svgProcessor');
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      const { sanitizeSvg, separateSvgColors } = await import('./lib/svgProcessor');
       const svgContent = sanitizeSvg(await file.text());
-      const metadata = analyzeSvgMetadata(svgContent);
-      if (metadata.colors.length === 0) {
+      const processed = separateSvgColors(svgContent);
+      if (processed.layers.length === 0) {
         throw new Error('Tidak ditemukan warna solid (fill/stroke) pada SVG.');
       }
       const design: DesignRecord = {
@@ -404,12 +441,12 @@ export function App() {
         title: file.name.replace(/\.svg$/i, ''),
         fileName: file.name,
         svgContent,
-        colorCount: metadata.colors.length,
-        aspectRatio: metadata.aspectRatio,
-        palette: metadata.colors.slice(0, 12),
+        colorCount: processed.layers.length,
+        aspectRatio: processed.viewBox.width / processed.viewBox.height,
+        palette: processed.layers.map((layer) => layer.color).slice(0, 12),
         createdAt: new Date().toISOString(),
       };
-      await handleSelectDesign(design, true);
+      await handleSelectDesign(design, true, processed);
     } catch (error) {
       setLoadingDesignId(null);
       showToast(error instanceof Error ? error.message : 'Gagal membaca file SVG.', 'error');
