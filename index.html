@@ -18,12 +18,91 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      />
+    </noscript>
+    <style>
+      .startup-loader {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #f4f7ff;
+      }
+
+      .startup-loader__grid {
+        display: grid;
+        grid-template-columns: repeat(3, 14px);
+        grid-template-rows: repeat(3, 14px);
+        gap: 4px;
+      }
+
+      .startup-loader__box {
+        border-radius: 4px;
+        background: #155eef;
+        animation: startup-loader-pulse 1.2s ease-in-out infinite;
+      }
+
+      .startup-loader__box:nth-child(3n + 2) {
+        animation-delay: 100ms;
+      }
+
+      .startup-loader__box:nth-child(3n) {
+        animation-delay: 200ms;
+      }
+
+      .startup-loader__box:nth-child(n + 4):nth-child(-n + 6) {
+        animation-delay: 300ms;
+      }
+
+      .startup-loader__box:nth-child(n + 7) {
+        animation-delay: 400ms;
+      }
+
+      @keyframes startup-loader-pulse {
+        0%,
+        100% {
+          opacity: 0.5;
+          transform: scale(0.76);
+        }
+
+        50% {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .startup-loader__box {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="startup-loader" role="status" aria-label="Memuat aplikasi">
+        <div class="startup-loader__grid" aria-hidden="true">
+          <span class="startup-loader__box"></span>
+          <span class="startup-loader__box"></span>
+          <span class="startup-loader__box"></span>
+          <span class="startup-loader__box"></span>
+          <span class="startup-loader__box"></span>
+          <span class="startup-loader__box"></span>
+          <span class="startup-loader__box"></span>
+          <span class="startup-loader__box"></span>
+          <span class="startup-loader__box"></span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
