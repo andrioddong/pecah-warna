@@ -1,5 +1,6 @@
 import {
   createElement,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -296,7 +297,7 @@ export function ReviewView({
     setSelectedPrimitiveIds([]);
   };
 
-  const deleteSelectedPrimitives = () => {
+  const deleteSelectedPrimitives = useCallback(() => {
     if (!selectedPrimitiveIds.length) return;
     const remaining = layers
       .filter((layer) => layer.kind !== 'base-block')
@@ -314,7 +315,28 @@ export function ReviewView({
       .filter((layer) => layer.primitives.length > 0);
     onChangeLayers(remaining);
     setSelectedPrimitiveIds([]);
-  };
+  }, [layers, onChangeLayers, selectedPrimitiveIds]);
+
+  useEffect(() => {
+    if (!enableObjectEditing || selectedPrimitiveIds.length === 0) return;
+
+    const handleDeleteKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      deleteSelectedPrimitives();
+    };
+
+    window.addEventListener('keydown', handleDeleteKey);
+    return () => window.removeEventListener('keydown', handleDeleteKey);
+  }, [deleteSelectedPrimitives, enableObjectEditing, selectedPrimitiveIds.length]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -622,7 +644,7 @@ export function ReviewView({
           </div>
           <p className="object-editor-note">
             Setiap bentuk atau path dapat dipilih sebagai satu objek. Bagian di dalam satu path
-            gabungan belum dapat dipilih terpisah.
+            gabungan belum dapat dipilih terpisah. Tekan Delete atau Backspace untuk menghapus pilihan.
             {selectedPrimitiveIds.length > 0 && layers.some((layer) => layer.kind === 'base-block') &&
               ' Jika objek dihapus, layer BLOK otomatis ikut dihapus agar bentuknya tidak tertinggal.'}
           </p>
