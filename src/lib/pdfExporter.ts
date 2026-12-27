@@ -6,7 +6,13 @@ import {
   getCrossStrokeForBg,
   renderCrossMarkSvgAsObjects,
 } from './crossMarks';
-import { buildLayerContourPrimitives, renderLayerPrimitivesMarkup } from './svgProcessor';
+import {
+  buildLayerContourPrimitives,
+  renderColorLayersMarkup,
+  renderLayerPrimitivesMarkup,
+} from './svgProcessor';
+
+export const COLOR_REFERENCE_GAP_CM = 2;
 
 export interface PdfLayoutSummary {
   itemWidthCm: number;
@@ -22,6 +28,7 @@ export interface PdfLayoutSummary {
 export interface BatchPdfDesign {
   title: string;
   fileName: string;
+  sourceLayers: ColorLayer[];
   layers: ColorLayer[];
   viewBox: { x: number; y: number; width: number; height: number };
   designWidthCm: number;
@@ -34,16 +41,8 @@ export interface BatchPdfLayoutSummary {
   totalLayers: number;
 }
 
-function createBatchCrossConfig(
-  designWidthCm: number,
-  includeRegistrationMarks: boolean,
-): CrossConfig {
+function createBatchCrossConfig(designWidthCm: number): CrossConfig {
   const crossConfig = createDefaultCrossConfig();
-  if (!includeRegistrationMarks) {
-    crossConfig.points = [];
-    return crossConfig;
-  }
-
   const halfMark = crossConfig.sizeCm / 2 + crossConfig.strokeMm / 20;
   crossConfig.points = [
     {
@@ -81,16 +80,16 @@ export function calculateBatchPdfLayout(
     const bounds = computeArtboardBounds(
       design.designWidthCm,
       design.designHeightCm,
-      createBatchCrossConfig(
-        design.designWidthCm,
-        design.layers.length > 1,
-      ),
+      createBatchCrossConfig(design.designWidthCm),
       0.25 + maxPositiveContourMm / 10,
     );
     return {
       widthCm:
         design.layers.length * bounds.widthCm +
-        Math.max(0, design.layers.length - 1) * gapCm,
+        Math.max(0, design.layers.length - 1) * gapCm +
+        (design.sourceLayers.length > 0
+          ? bounds.widthCm + COLOR_REFERENCE_GAP_CM
+          : 0),
       heightCm: titleHeightCm + bounds.heightCm,
       layerCount: design.layers.length,
     };
@@ -110,6 +109,7 @@ export function calculatePdfLayout(
   crossConfig: CrossConfig,
   options: PdfExportOptions,
   maxPositiveContourMm = 0,
+  includeColorReference = true,
 ): PdfLayoutSummary {
   const bounds = computeArtboardBounds(
     options.designWidthCm,
@@ -117,7 +117,7 @@ export function calculatePdfLayout(
     crossConfig,
     0.25 + Math.max(0, maxPositiveContourMm) / 10,
   );
-  const columns = Math.max(1, layerCount);
+  const columns = Math.max(1, layerCount) + Number(includeColorReference);
   const rows = options.mode === 'both' ? 2 : 1;
   const labelHeightCm = 0;
   const itemWidthCm = bounds.widthCm;
@@ -125,8 +125,9 @@ export function calculatePdfLayout(
 
   const pageWidthCm =
     options.marginCm * 2 +
-    columns * itemWidthCm +
-    Math.max(0, columns - 1) * options.gapCm;
+    Math.max(1, layerCount) * itemWidthCm +
+    Math.max(0, layerCount - 1) * options.gapCm +
+    (includeColorReference ? itemWidthCm + COLOR_REFERENCE_GAP_CM : 0);
   const pageHeightCm =
     options.marginCm * 2 +
     rows * itemHeightCm +
@@ -144,13 +145,12 @@ export function calculatePdfLayout(
   };
 }
 
-function buildStandaloneLayerSvgElement(
-  layer: ColorLayer,
+function buildStandaloneSvgElement(
+  artworkMarkup: string,
   viewBox: { x: number; y: number; width: number; height: number },
   designWidthCm: number,
   designHeightCm: number,
   crossConfig: CrossConfig,
-  mode: 'color' | 'bw',
   crossStrokeColor: string,
   contourPadCm: number,
 ): SVGSVGElement {
@@ -162,8 +162,6 @@ function buildStandaloneLayerSvgElement(
   );
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
-
-  const layerMarkup = renderLayerPrimitivesMarkup(layer, mode);
 
   const crossesMarkup = crossConfig.points
     .map((pt) =>
@@ -180,7 +178,7 @@ function buildStandaloneLayerSvgElement(
   // Keep native SVG units inside nested transform so svg2pdf.js renders true crisp vectors at exact cm scale
   const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${bounds.widthCm}cm" height="${bounds.heightCm}cm" viewBox="${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}">
   <g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">
-    ${layerMarkup}
+    ${artworkMarkup}
   </g>
   <g>
     ${crossesMarkup}
@@ -192,16 +190,59 @@ function buildStandaloneLayerSvgElement(
   return el;
 }
 
+function buildStandaloneLayerSvgElement(
+  layer: ColorLayer,
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+  crossConfig: CrossConfig,
+  mode: 'color' | 'bw',
+  crossStrokeColor: string,
+  contourPadCm: number,
+): SVGSVGElement {
+  return buildStandaloneSvgElement(
+    renderLayerPrimitivesMarkup(layer, mode),
+    viewBox,
+    designWidthCm,
+    designHeightCm,
+    crossConfig,
+    crossStrokeColor,
+    contourPadCm,
+  );
+}
+
+function buildStandaloneColorReferenceSvgElement(
+  sourceLayers: ColorLayer[],
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+  crossConfig: CrossConfig,
+  crossStrokeColor: string,
+  contourPadCm: number,
+): SVGSVGElement {
+  const artworkMarkup = renderColorLayersMarkup(sourceLayers);
+  return buildStandaloneSvgElement(
+    artworkMarkup,
+    viewBox,
+    designWidthCm,
+    designHeightCm,
+    crossConfig,
+    crossStrokeColor,
+    contourPadCm,
+  );
+}
+
 /**
- * Generates a single-page TRUE VECTOR PDF where every separated layer is arranged
- * horizontally side-by-side with an exact gap (default 1 cm).
+ * Generates a single-page TRUE VECTOR PDF with the original-color reference first,
+ * followed by separated layers with a 2 cm reference gap and configurable plate gaps.
  * Opening the PDF in CorelDRAW / Illustrator preserves editable vector fills & strokes.
  */
 export async function exportVectorPdf(
   layers: ColorLayer[],
   viewBox: { x: number; y: number; width: number; height: number },
   crossConfig: CrossConfig,
-  options: PdfExportOptions
+  options: PdfExportOptions,
+  sourceLayers: ColorLayer[],
 ): Promise<{ blob: Blob; summary: PdfLayoutSummary; fileName: string }> {
   if (layers.length === 0) {
     throw new Error('Tidak ada layer warna aktif untuk diekspor.');
@@ -226,6 +267,7 @@ export async function exportVectorPdf(
     crossConfig,
     options,
     maxPositiveContourMm,
+    sourceLayers.length > 0,
   );
   const exportLayers = await Promise.all(
     layers.map(async (layer) => {
@@ -267,10 +309,23 @@ export async function exportVectorPdf(
     for (let rIdx = 0; rIdx < rowsToRender.length; rIdx++) {
       const rowMode = rowsToRender[rIdx];
       const yOffsetCm = options.marginCm + rIdx * (summary.itemHeightCm + options.gapCm);
+      const referenceXOffsetCm = options.marginCm;
+      const drawReferenceBg =
+        sourceLayers.length > 0 &&
+        options.includeShirtBgOnColor &&
+        options.shirtBgColor !== TRANSPARENT_BACKGROUND;
+      const referenceCrossStroke = drawReferenceBg
+        ? getCrossStrokeForBg(options.shirtBgColor)
+        : '#000000';
 
       for (let cIdx = 0; cIdx < exportLayers.length; cIdx++) {
         const layer = exportLayers[cIdx];
-        const xOffsetCm = options.marginCm + cIdx * (summary.itemWidthCm + options.gapCm);
+        const xOffsetCm =
+          options.marginCm +
+          (sourceLayers.length > 0
+            ? bounds.widthCm + COLOR_REFERENCE_GAP_CM
+            : 0) +
+          cIdx * (bounds.widthCm + options.gapCm);
 
         const drawShirtBg =
           rowMode === 'color' &&
@@ -279,6 +334,60 @@ export async function exportVectorPdf(
         const crossStroke = drawShirtBg
           ? getCrossStrokeForBg(options.shirtBgColor)
           : '#000000';
+
+        if (cIdx === 0 && sourceLayers.length > 0) {
+          if (drawReferenceBg) {
+            doc.setFillColor(options.shirtBgColor);
+            doc.rect(
+              referenceXOffsetCm,
+              yOffsetCm,
+              bounds.widthCm,
+              bounds.heightCm,
+              'F',
+            );
+          }
+
+          const referenceSvg = buildStandaloneColorReferenceSvgElement(
+            sourceLayers,
+            viewBox,
+            options.designWidthCm,
+            options.designHeightCm,
+            crossConfig,
+            referenceCrossStroke,
+            contourPadCm,
+          );
+          host.innerHTML = '';
+          host.appendChild(referenceSvg);
+          await doc.svg(referenceSvg, {
+            x: referenceXOffsetCm,
+            y: yOffsetCm,
+            width: bounds.widthCm,
+            height: bounds.heightCm,
+          });
+
+          if (options.includeLabels) {
+            const topY = Math.min(...crossConfig.points.map((point) => point.yCm));
+            const topPoints = crossConfig.points.filter((point) => point.yCm <= topY + 0.2);
+            const labelAnchor = topPoints.length > 0
+              ? topPoints.reduce(
+                  (leftmost, point) => point.xCm < leftmost.xCm ? point : leftmost,
+                )
+              : undefined;
+            const labelX = labelAnchor
+              ? referenceXOffsetCm + labelAnchor.xCm - bounds.minX +
+                crossConfig.sizeCm / 2 + crossConfig.strokeMm / 20 + 0.18
+              : referenceXOffsetCm + 0.1;
+            const labelY = labelAnchor
+              ? yOffsetCm + labelAnchor.yCm - bounds.minY - 0.42
+              : yOffsetCm + 0.4;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(12);
+            doc.setTextColor(22, 22, 20);
+            doc.text('Warna Asli', labelX, labelY, {
+              maxWidth: Math.max(0.1, referenceXOffsetCm + bounds.widthCm - labelX - 0.1),
+            });
+          }
+        }
 
         // Optional shirt background rectangle on colored row (off by default for clean Corel/AI vector art)
         if (drawShirtBg) {
@@ -369,7 +478,6 @@ export async function exportBatchMonochromePdf(
     designs.map(async (design) => {
       const crossConfig = createBatchCrossConfig(
         design.designWidthCm,
-        design.layers.length > 1,
       );
       const maxPositiveContourMm = Math.max(
         0,
@@ -441,10 +549,61 @@ export async function exportBatchMonochromePdf(
       }
 
       const artY = rowY + titleHeightCm;
+      if (design.sourceLayers.length > 0) {
+        const referenceSvg = buildStandaloneColorReferenceSvgElement(
+          design.sourceLayers,
+          design.viewBox,
+          design.designWidthCm,
+          design.designHeightCm,
+          design.crossConfig,
+          '#000000',
+          design.contourPadCm,
+        );
+        host.innerHTML = '';
+        host.appendChild(referenceSvg);
+        await doc.svg(referenceSvg, {
+          x: marginCm,
+          y: artY,
+          width: design.bounds.widthCm,
+          height: design.bounds.heightCm,
+        });
+
+        const topY = Math.min(...design.crossConfig.points.map((point) => point.yCm));
+        const topPoints = design.crossConfig.points.filter(
+          (point) => point.yCm <= topY + 0.2,
+        );
+        const labelAnchor = topPoints.length > 0
+          ? topPoints.reduce(
+              (leftmost, point) => point.xCm < leftmost.xCm ? point : leftmost,
+            )
+          : undefined;
+        const labelX = labelAnchor
+          ? marginCm +
+            labelAnchor.xCm -
+            design.bounds.minX +
+            design.crossConfig.sizeCm / 2 +
+            design.crossConfig.strokeMm / 20 +
+            0.18
+          : marginCm + 0.1;
+        const labelY = labelAnchor
+          ? artY + labelAnchor.yCm - design.bounds.minY - 0.42
+          : artY + 0.4;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(22, 22, 20);
+        doc.text('Warna Asli', labelX, labelY, {
+          maxWidth: Math.max(0.1, marginCm + design.bounds.widthCm - labelX - 0.1),
+        });
+      }
+
       for (let index = 0; index < design.layers.length; index += 1) {
         const layer = design.layers[index];
         const xOffsetCm =
-          marginCm + index * (design.bounds.widthCm + gapCm);
+          marginCm +
+          (design.sourceLayers.length > 0
+            ? design.bounds.widthCm + COLOR_REFERENCE_GAP_CM
+            : 0) +
+          index * (design.bounds.widthCm + gapCm);
         const svgEl = buildStandaloneLayerSvgElement(
           layer,
           design.viewBox,

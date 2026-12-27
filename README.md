@@ -7,6 +7,7 @@ Aplikasi web pecah warna solid (*spot color*) khusus desain **vektor SVG hasil t
 1. **Galeri Desain SVG (Supabase)**
    - Admin mengupload file SVG hasil *trace* (ditampilkan otomatis sebagai thumbnail lengkap dengan jumlah warna & palet).
    - **Hanya Admin** yang dapat mengupload dan menghapus file SVG (via Supabase Auth & RLS).
+   - Setiap desain dapat diunduh sebagai SVG master berukuran lebar **6 cm** dengan rasio aspek tetap.
    - Hasil pecah warna **tidak disimpan** ke database — semua pemrosesan berjalan cepat langsung di browser.
 2. **Pecah SVG Langsung (tanpa menyimpan)**
    - User dapat memilih satu file SVG dari galeri untuk langsung masuk ke pengaturan ukuran dan cross, review pecah warna, lalu ekspor PDF.
@@ -23,8 +24,9 @@ Aplikasi web pecah warna solid (*spot color*) khusus desain **vektor SVG hasil t
    - **Gabung Warna** (pilih manual beberapa warna, atau **Gabung Otomatis Warna Mirip** dengan slider toleransi).
    - **Blok Dasar (Underbase)** siluet solid penuh untuk dasar tinta putih sablon, lengkap dengan pengaturan posisi urutan (#1 atau terakhir) dan choke vektor.
 5. **Download PDF Vektor 1 Halaman**
-   - Semua hasil pecah warna disusun **berderet ke kanan dalam 1 halaman** dengan jarak tepat **1 cm** antar gambar (bisa disesuaikan).
-   - User dapat memilih isi PDF: **Berwarna**, **Hitam-Putih (Film)**, atau **Keduanya**.
+   - Desain **warna asli** disertakan di kolom kiri, lengkap dengan cross tanpa bingkai putus-putus; hasil pecah warna disusun di sebelah kanannya.
+   - Jarak default antara warna asli dan hasil pecah pertama adalah **2 cm**. Jarak antarhasil pecah default **1 cm** dan bisa disesuaikan.
+   - User dapat memilih isi PDF: **Berwarna**, **Hitam-Putih (Film)**, atau **Keduanya**. Warna asli tetap disertakan pada setiap mode.
    - Format **vektor murni** (bukan raster/PNG) sehingga warna tiap objek masih bisa diubah di **CorelDRAW / Adobe Illustrator**.
 
 ## Progressive Web App (PWA)

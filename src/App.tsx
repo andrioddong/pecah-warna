@@ -816,6 +816,7 @@ export function App() {
               designHeightCm={designHeightCm}
               crossConfig={crossConfig}
               shirtBgColor={shirtBgColor}
+              sourceLayers={originalLayers.filter((layer) => layer.kind !== 'base-block')}
               layers={layers}
               enableObjectEditing={isDirectUpload}
               isAdmin={auth.isAdmin && !isDirectUpload}
@@ -945,6 +946,7 @@ export function App() {
           </div>
         }>
           <PdfExportModal
+            sourceLayers={originalLayers.filter((layer) => layer.kind !== 'base-block')}
             layers={layers.filter((layer) => layer.visible)}
             viewBox={svgViewBox}
             designWidthCm={designWidthCm}

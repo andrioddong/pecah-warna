@@ -27,10 +27,11 @@ import {
   getCrossStrokeForBg,
   renderCrossMarkSvg,
 } from '../lib/crossMarks';
-import { calculatePdfLayout } from '../lib/pdfExporter';
+import { calculatePdfLayout, COLOR_REFERENCE_GAP_CM } from '../lib/pdfExporter';
 import {
   autoMergeSimilarLayers,
   buildLayerContourPrimitives,
+  renderColorLayersMarkup,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
 import type {
@@ -48,6 +49,7 @@ interface ReviewViewProps {
   designHeightCm: number;
   crossConfig: CrossConfig;
   shirtBgColor: string;
+  sourceLayers: ColorLayer[];
   layers: ColorLayer[];
   enableObjectEditing: boolean;
   isAdmin: boolean;
@@ -80,6 +82,7 @@ export function ReviewView({
   designHeightCm,
   crossConfig,
   shirtBgColor,
+  sourceLayers,
   layers,
   enableObjectEditing,
   isAdmin,
@@ -467,6 +470,9 @@ export function ReviewView({
     return `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${layerMarkup}</g><g>${crosses}</g>`;
   };
 
+  const renderColorReferenceSvg = () =>
+    `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderColorLayersMarkup(sourceLayers)}</g><g>${crossColorSvg}</g>`;
+
   const handlePrimitiveKeyDown = (
     event: KeyboardEvent<SVGElement>,
     primitiveId: string,
@@ -599,7 +605,7 @@ export function ReviewView({
             </span>
             <span>·</span>
             <span>
-              1 baris PDF (jarak 1 cm):{' '}
+              1 baris PDF (jarak referensi {COLOR_REFERENCE_GAP_CM} cm):{' '}
               <strong className="mono">
                 {pdfSingleRowLayout.pageWidthCm.toFixed(1)} × {pdfSingleRowLayout.pageHeightCm.toFixed(1)} cm
               </strong>
@@ -786,11 +792,37 @@ export function ReviewView({
               Skema Susunan PDF
             </strong>
             <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
-              {finalLayers.length} kolom × {pdfSingleRowLayout.itemWidthCm.toFixed(1)} cm
+              {pdfSingleRowLayout.columns} kolom × {pdfSingleRowLayout.itemWidthCm.toFixed(1)} cm
             </span>
           </div>
 
           <div className="strip-scroll" ref={stripScrollRef}>
+            <div className="strip-column" key="strip-source-color">
+              <div className="strip-item">
+                <div
+                  className="strip-item-canvas"
+                  style={{
+                    background:
+                      shirtBgColor === TRANSPARENT_BACKGROUND
+                        ? 'transparent'
+                        : shirtBgColor,
+                  }}
+                >
+                  <svg
+                    viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
+                    style={{ width: '100%', height: 'auto', display: 'block' }}
+                    dangerouslySetInnerHTML={{ __html: renderColorReferenceSvg() }}
+                  />
+                </div>
+                <div className="strip-item-label">
+                  <span className="palette-dot" style={{ background: '#8b5cf6', width: 10, height: 10 }} />
+                  <span>Warna Asli</span>
+                </div>
+              </div>
+              {finalLayers.length > 0 && (
+                <span className="strip-gap-indicator">{COLOR_REFERENCE_GAP_CM} cm</span>
+              )}
+            </div>
             {finalLayers.map((layer, idx) => (
               <div
                 key={`strip-${layer.id}`}
@@ -830,7 +862,7 @@ export function ReviewView({
                       type="text"
                       className="strip-item-name-input"
                       value={layer.name}
-                      aria-label={`Nama warna kolom ${idx + 1}`}
+                      aria-label={`Nama warna pecahan ${idx + 1}`}
                       title="Klik untuk mengubah nama warna"
                       onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
                     />

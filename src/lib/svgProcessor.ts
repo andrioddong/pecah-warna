@@ -928,6 +928,18 @@ export function renderLayerPrimitivesMarkup(
   }).join('');
 }
 
+export function renderColorLayersMarkup(layers: ColorLayer[]): string {
+  return layers
+    .flatMap((layer) =>
+      layer.primitives.map((primitive) => ({ layer, primitive })),
+    )
+    .sort((a, b) => a.primitive.order - b.primitive.order)
+    .map(({ layer, primitive }) =>
+      renderLayerPrimitivesMarkup({ ...layer, primitives: [primitive] }, 'color'),
+    )
+    .join('');
+}
+
 async function uniteLayerPrimitives(
   layer: ColorLayer,
   primitives: SvgPrimitive[],

@@ -54,6 +54,7 @@ export function BatchPdfExportView({
   const includeFileNames = false;
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [includeSourceArtwork, setIncludeSourceArtwork] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [blockErrors, setBlockErrors] = useState<Record<string, string>>({});
   const [updatingBlockIds, setUpdatingBlockIds] = useState<string[]>([]);
@@ -65,11 +66,12 @@ export function BatchPdfExportView({
     () =>
       items.map(({ design: _design, aspectRatio: _aspectRatio, ...item }) => ({
         ...item,
+        sourceLayers: includeSourceArtwork ? item.sourceLayers : [],
         layers: item.layers.filter(
           (layer) => layer.visible && !isPureWhiteColor(layer.color),
         ),
       })),
-    [items],
+    [includeSourceArtwork, items],
   );
   const layoutSummary = useMemo(
     () => calculateBatchPdfLayout(exportDesigns, gapCm, includeFileNames),
@@ -113,6 +115,7 @@ export function BatchPdfExportView({
               previewSrc: svgStringToDataUrl(design.svgContent),
               title: design.title,
               fileName: design.fileName,
+              sourceLayers: separated.layers,
               layers,
               viewBox,
               designWidthCm: defaultWidthCm,
@@ -636,6 +639,27 @@ export function BatchPdfExportView({
                 })}
               </div>
 
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '12px 14px',
+                  borderTop: '1px solid var(--border-light)',
+                  cursor: exporting ? 'not-allowed' : 'pointer',
+                  fontSize: 13,
+                  opacity: exporting ? 0.65 : 1,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={includeSourceArtwork}
+                  disabled={exporting}
+                  onChange={(event) => setIncludeSourceArtwork(event.target.checked)}
+                />
+                <span>Sertakan Gambar asli beserta cross di sebelah kiri hasil pecah warna</span>
+              </label>
+
               <div className="batch-pdf-summary">
                 <strong>
                   {items.length} desain · {layoutSummary.totalLayers} pecahan warna
@@ -643,6 +667,11 @@ export function BatchPdfExportView({
                 <span>
                   Satu halaman PDF vektor · {layoutSummary.pageWidthCm.toFixed(1)} ×{' '}
                   {layoutSummary.pageHeightCm.toFixed(1)} cm
+                </span>
+                <span>
+                  {includeSourceArtwork
+                    ? 'Warna asli disertakan di sebelah kiri, lengkap dengan cross.'
+                    : 'PDF hanya berisi hasil pecah warna beserta cross.'}
                 </span>
               </div>
 

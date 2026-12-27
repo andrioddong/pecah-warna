@@ -614,6 +614,28 @@ button {
   padding-top: 4px;
 }
 
+.design-card-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+}
+
+.design-card-actions > .btn-full {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.design-card-download {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.design-download-error {
+  margin: 6px 0 0;
+  color: var(--danger, #b42318);
+  font-size: 11px;
+}
+
 /* ==========================================================================
    Workbench Split Layout (Configure & Review)
    ========================================================================== */

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import {
   calculatePdfLayout,
+  COLOR_REFERENCE_GAP_CM,
   exportVectorPdf,
   triggerBlobDownload,
 } from '../lib/pdfExporter';
@@ -9,6 +10,7 @@ import type { ColorLayer, CrossConfig, PdfExportMode } from '../types';
 import { TRANSPARENT_BACKGROUND } from '../types';
 
 interface PdfExportModalProps {
+  sourceLayers: ColorLayer[];
   layers: ColorLayer[];
   viewBox: { x: number; y: number; width: number; height: number };
   designWidthCm: number;
@@ -21,6 +23,7 @@ interface PdfExportModalProps {
 }
 
 export function PdfExportModal({
+  sourceLayers,
   layers,
   viewBox,
   designWidthCm,
@@ -61,15 +64,22 @@ export function PdfExportModal({
         crossConfig,
         options,
         Math.max(0, ...layers.map((layer) => layer.contourMm ?? 0)),
+        sourceLayers.length > 0,
       ),
-    [crossConfig, layers, options]
+    [crossConfig, layers, options, sourceLayers]
   );
 
   const handleDownload = async () => {
     setExporting(true);
     setError(null);
     try {
-      const result = await exportVectorPdf(layers, viewBox, crossConfig, options);
+      const result = await exportVectorPdf(
+        layers,
+        viewBox,
+        crossConfig,
+        options,
+        sourceLayers,
+      );
       triggerBlobDownload(result.blob, result.fileName);
       onExported(result.fileName);
       onClose();
@@ -103,7 +113,7 @@ export function PdfExportModal({
                 onClick={() => setMode('color')}
               >
                 <strong>Berwarna</strong>
-                <span>1 baris semua layer warna asli + cross</span>
+                <span>Warna asli + semua layer hasil pecah + cross</span>
               </button>
 
               <button
@@ -113,7 +123,7 @@ export function PdfExportModal({
                 onClick={() => setMode('bw')}
               >
                 <strong>Hitam-Putih</strong>
-                <span>1 baris film afdruk K=100% + cross</span>
+                <span>Warna asli + semua film afdruk K=100% + cross</span>
               </button>
 
               <button
@@ -123,7 +133,7 @@ export function PdfExportModal({
                 onClick={() => setMode('both')}
               >
                 <strong>Keduanya</strong>
-                <span>Baris 1 Berwarna, Baris 2 Hitam-Putih</span>
+                <span>Warna asli di kiri pada setiap baris hasil</span>
               </button>
             </div>
           </div>
@@ -145,6 +155,12 @@ export function PdfExportModal({
               <label>Jarak Antar Gambar</label>
               <strong>{gapCm.toFixed(1)} cm</strong>
             </div>
+            {sourceLayers.length > 0 && (
+              <div className="spec-cell">
+                <label>Warna Asli ke Hasil Pertama</label>
+                <strong>{COLOR_REFERENCE_GAP_CM.toFixed(1)} cm</strong>
+              </div>
+            )}
           </div>
 
           <div>
@@ -174,24 +190,22 @@ export function PdfExportModal({
               <span>Sertakan nama warna di samping cross bagian atas</span>
             </label>
 
-            {mode !== 'bw' && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
-                <input
-                  type="checkbox"
-                  checked={canIncludeShirtBackground && includeShirtBgOnColor}
-                  disabled={!canIncludeShirtBackground}
-                  onChange={(e) => setIncludeShirtBgOnColor(e.target.checked)}
-                />
-                <span>
-                  {canIncludeShirtBackground
-                    ? `Sertakan kotak warna kain (${shirtBgColor}) di belakang baris berwarna `
-                    : 'Latar transparan dipilih; kotak warna kain tidak disertakan '}
-                  {canIncludeShirtBackground && (
-                    <span style={{ color: 'var(--ink-muted)' }}>(matikan untuk objek bersih di CorelDRAW)</span>
-                  )}
-                </span>
-              </label>
-            )}
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+              <input
+                type="checkbox"
+                checked={canIncludeShirtBackground && includeShirtBgOnColor}
+                disabled={!canIncludeShirtBackground}
+                onChange={(e) => setIncludeShirtBgOnColor(e.target.checked)}
+              />
+              <span>
+                {canIncludeShirtBackground
+                  ? `Sertakan kotak warna kain (${shirtBgColor}) di belakang warna asli dan baris berwarna `
+                  : 'Latar transparan dipilih; kotak warna kain tidak disertakan '}
+                {canIncludeShirtBackground && (
+                  <span style={{ color: 'var(--ink-muted)' }}>(matikan untuk objek bersih di CorelDRAW)</span>
+                )}
+              </span>
+            </label>
           </div>
 
         </div>

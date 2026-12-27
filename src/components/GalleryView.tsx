@@ -4,6 +4,7 @@ import {
   Circle,
   Check,
   Clock3,
+  Download,
   Grid2X2,
   Layers3,
   List,
@@ -75,6 +76,8 @@ export function GalleryView({
   const [layout, setLayout] = useState<GalleryLayout>('grid');
   const [batchSelectionMode, setBatchSelectionMode] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<{ id: string; message: string } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -145,6 +148,66 @@ export function GalleryView({
       await onDeleteDesign(design);
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleDownloadMasterSvg = async (design: DesignRecord) => {
+    setDownloadingId(design.id);
+    setDownloadError(null);
+    let objectUrl: string | null = null;
+    try {
+      const { fetchDesignSvg } = await import('../lib/designStore');
+      const loadedDesign = await fetchDesignSvg(design);
+      const parsed = new DOMParser().parseFromString(loadedDesign.svgContent, 'image/svg+xml');
+      if (parsed.querySelector('parsererror') || parsed.documentElement.localName !== 'svg') {
+        throw new Error('File SVG master tidak valid.');
+      }
+
+      const svg = parsed.documentElement;
+      const viewBox = svg
+        .getAttribute('viewBox')
+        ?.trim()
+        .split(/[\s,]+/)
+        .map(Number);
+      const viewBoxAspectRatio =
+        viewBox?.length === 4 && viewBox[2] > 0 && viewBox[3] > 0
+          ? viewBox[2] / viewBox[3]
+          : NaN;
+      const aspectRatio = Number.isFinite(viewBoxAspectRatio) && viewBoxAspectRatio > 0
+        ? viewBoxAspectRatio
+        : design.aspectRatio;
+      if (!Number.isFinite(aspectRatio) || aspectRatio <= 0) {
+        throw new Error('Rasio ukuran desain SVG tidak valid.');
+      }
+
+      svg.setAttribute('width', '6cm');
+      svg.setAttribute('height', `${(6 / aspectRatio).toFixed(4)}cm`);
+      if (!svg.getAttribute('xmlns')) {
+        svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      }
+      const blob = new Blob([new XMLSerializer().serializeToString(svg)], {
+        type: 'image/svg+xml;charset=utf-8',
+      });
+      objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = design.fileName.toLowerCase().endsWith('.svg')
+        ? design.fileName
+        : `${design.fileName}.svg`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      setDownloadError({
+        id: design.id,
+        message: err instanceof Error ? err.message : 'Gagal mengunduh SVG master.',
+      });
+    } finally {
+      if (objectUrl) {
+        const downloadUrl = objectUrl;
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      }
+      setDownloadingId(null);
     }
   };
 
@@ -431,12 +494,13 @@ export function GalleryView({
           {filtered.map((design) => {
             const isDeleting = deletingId === design.id;
             const isLoading = loadingDesignId === design.id;
+            const isDownloading = downloadingId === design.id;
             const isBatchSelected = selectedBatchDesigns.some((selected) => selected.id === design.id);
             return (
               <article
                 key={design.id}
-                className={`design-card ${isDeleting ? 'is-deleting' : ''} ${isLoading ? 'is-loading' : ''} ${isBatchSelected ? 'is-batch-selected' : ''}`}
-                aria-busy={isDeleting || isLoading}
+                className={`design-card ${isDeleting ? 'is-deleting' : ''} ${isLoading || isDownloading ? 'is-loading' : ''} ${isBatchSelected ? 'is-batch-selected' : ''}`}
+                aria-busy={isDeleting || isLoading || isDownloading}
               >
                 <div className="design-thumb-container">
                   {isBatchSelectionMode && (
@@ -533,28 +597,46 @@ export function GalleryView({
                   </div>
 
                   <div className="design-card-footer">
-                    <button
-                      id={`select-design-${design.id}`}
-                      type="button"
-                      className={`btn btn-sm btn-full ${isBatchSelectionMode && isBatchSelected ? 'btn-secondary' : 'btn-primary'}`}
-                      onClick={() =>
-                        isBatchSelectionMode ? toggleBatchSelection(design) : onSelectDesign(design)
-                      }
-                      onPointerEnter={onPrefetchDesign}
-                      onFocus={onPrefetchDesign}
-                      disabled={loadingDesignId !== null}
-                    >
-                      {isBatchSelectionMode
-                        ? isBatchSelected
-                          ? 'Dipilih'
-                          : 'Pilih untuk PDF'
-                        : 'Pilih desain'}
-                      {isBatchSelectionMode ? (
-                        isBatchSelected ? <Check size={15} aria-hidden="true" /> : <Layers3 size={15} aria-hidden="true" />
-                      ) : (
-                        <ArrowRight size={15} aria-hidden="true" />
-                      )}
-                    </button>
+                    <div className="design-card-actions">
+                      <button
+                        id={`select-design-${design.id}`}
+                        type="button"
+                        className={`btn btn-sm btn-full ${isBatchSelectionMode && isBatchSelected ? 'btn-secondary' : 'btn-primary'}`}
+                        onClick={() =>
+                          isBatchSelectionMode ? toggleBatchSelection(design) : onSelectDesign(design)
+                        }
+                        onPointerEnter={onPrefetchDesign}
+                        onFocus={onPrefetchDesign}
+                        disabled={loadingDesignId !== null || downloadingId !== null}
+                      >
+                        {isBatchSelectionMode
+                          ? isBatchSelected
+                            ? 'Dipilih'
+                            : 'Pilih untuk PDF'
+                          : 'Pilih desain'}
+                        {isBatchSelectionMode ? (
+                          isBatchSelected ? <Check size={15} aria-hidden="true" /> : <Layers3 size={15} aria-hidden="true" />
+                        ) : (
+                          <ArrowRight size={15} aria-hidden="true" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm design-card-download"
+                        title="Unduh SVG master, lebar 6 cm"
+                        aria-label={`Unduh SVG master ${design.title}, lebar 6 cm`}
+                        disabled={downloadingId !== null}
+                        onClick={() => void handleDownloadMasterSvg(design)}
+                      >
+                        <Download size={15} aria-hidden="true" />
+                        {isDownloading ? 'Memuat…' : 'SVG 6 cm'}
+                      </button>
+                    </div>
+                    {downloadError?.id === design.id && (
+                      <p className="design-download-error" role="alert">
+                        {downloadError.message}
+                      </p>
+                    )}
                   </div>
                 </div>
               </article>
