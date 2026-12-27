@@ -384,7 +384,7 @@ export function GalleryView({
               </button>
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn gallery-batch-start"
                 disabled={selectedBatchDesigns.length < 2}
                 onClick={() => onOpenBatchPdf(selectedBatchDesigns)}
               >
