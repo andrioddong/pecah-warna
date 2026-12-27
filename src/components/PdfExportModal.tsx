@@ -212,11 +212,8 @@ export function PdfExportModal({
               />
               <span>
                 {canIncludeShirtBackground
-                  ? `Sertakan kotak warna kain (${shirtBgColor}) di belakang warna asli dan baris berwarna `
+                  ? `Sertakan kotak warna kain (${shirtBgColor}) di belakang warna asli dan baris berwarna`
                   : 'Latar transparan dipilih; kotak warna kain tidak disertakan '}
-                {canIncludeShirtBackground && (
-                  <span style={{ color: 'var(--ink-muted)' }}>(matikan untuk objek bersih di CorelDRAW)</span>
-                )}
               </span>
             </label>
           </div>
@@ -224,7 +221,6 @@ export function PdfExportModal({
         </div>
 
         <div className="modal-footer">
-          <p className="download-sequence-note">Menyimpan No urut Otomatis</p>
           <button
             id="pdf-download-confirm-btn"
             type="button"

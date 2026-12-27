@@ -681,9 +681,6 @@ export function BatchPdfExportView({
                     ? 'Warna asli desain multiwarna disertakan di sebelah kiri, lengkap dengan cross.'
                     : 'PDF hanya berisi hasil pecah warna beserta cross.'}
                 </span>
-                <span className="download-sequence-note">
-                  Menyimpan No urut Otomatis
-                </span>
               </div>
 
             </>

@@ -329,12 +329,6 @@ export function GalleryView({
         )}
       </section>
 
-      {auth.mode === 'supabase' && (
-        <p className="gallery-download-sequence-note">
-          Menyimpan No urut Otomatis
-        </p>
-      )}
-
       {auth.mode === 'demo' && auth.isAdmin && (
         <div className="admin-notice-bar">
           <div className="admin-notice-text">
