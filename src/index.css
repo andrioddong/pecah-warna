@@ -2483,6 +2483,10 @@ button {
     flex: 1 1 auto;
   }
 
+  .gallery-toolbar-side.is-batch-selecting .gallery-batch-start {
+    flex: 0 0 234px;
+  }
+
   .batch-pdf-design-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3533,7 +3537,6 @@ body {
 
 .gallery-toolbar-side.is-batch-selecting {
   flex: 0 0 auto;
-  margin-right: 12px;
 }
 
 .filter-chip:disabled {
@@ -3563,15 +3566,21 @@ body {
 .gallery-toolbar-side {
   flex: 0 0 auto;
   gap: 12px;
+  margin-right: 12px;
+  justify-content: flex-end;
 }
 
 .gallery-toolbar-side.is-batch-selecting {
   flex-wrap: wrap;
+  justify-content: space-between;
 }
 
 .gallery-batch-start {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 234px;
+  max-width: 100%;
   min-height: 40px;
   padding: 0 1.5em 0 1.2em;
   border: 2px solid #ff7d00;
@@ -4245,14 +4254,23 @@ body {
     width: 100%;
   }
 
+  .gallery-toolbar.is-batch-selecting .gallery-filters {
+    flex: 0 0 auto;
+  }
+
   .gallery-toolbar-side {
     width: 100%;
     justify-content: space-between;
-    padding: 0 2px;
+    margin-right: 0;
+    padding: 0 12px 0 2px;
+  }
+
+  .gallery-toolbar-side:not(.is-batch-selecting) {
+    justify-content: flex-end;
   }
 
   .gallery-toolbar-side.is-batch-selecting {
-    margin-right: 0;
+    justify-content: space-between;
   }
 
   .gallery-grid {
