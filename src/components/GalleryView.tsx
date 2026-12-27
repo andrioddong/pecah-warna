@@ -629,7 +629,6 @@ export function GalleryView({
                         onClick={() => void handleDownloadMasterSvg(design)}
                       >
                         <Download size={15} aria-hidden="true" />
-                        {isDownloading ? 'Memuat…' : 'SVG 6 cm'}
                       </button>
                     </div>
                     {downloadError?.id === design.id && (
