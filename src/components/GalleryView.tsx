@@ -196,6 +196,21 @@ export function GalleryView({
       document.body.appendChild(link);
       link.click();
       link.remove();
+      if (design.storagePath) {
+        try {
+          const { recordAnonymousDownload } = await import('../lib/designStore');
+          await recordAnonymousDownload(design);
+        } catch (trackingError) {
+          setDownloadError({
+            id: design.id,
+            message: `SVG berhasil diunduh, tetapi gagal mencatat unduhan: ${
+              trackingError instanceof Error
+                ? trackingError.message
+                : 'Kesalahan tidak diketahui.'
+            }`,
+          });
+        }
+      }
     } catch (err) {
       setDownloadError({
         id: design.id,
@@ -313,6 +328,12 @@ export function GalleryView({
           </span>
         )}
       </section>
+
+      {auth.mode === 'supabase' && (
+        <p className="gallery-download-sequence-note">
+          Menyimpan No urut Otomatis
+        </p>
+      )}
 
       {auth.mode === 'demo' && auth.isAdmin && (
         <div className="admin-notice-bar">

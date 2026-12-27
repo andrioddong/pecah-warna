@@ -64,16 +64,17 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
           <table className="admin-downloads-table">
             <thead>
               <tr>
+                <th scope="col">No.</th>
                 <th scope="col">Desain</th>
                 <th scope="col">Nama file</th>
                 <th scope="col">Sumber unduhan</th>
-                <th scope="col">ID anonim browser</th>
                 <th scope="col">Waktu unduh</th>
               </tr>
             </thead>
             <tbody>
               {events.map((event) => (
                 <tr key={event.id}>
+                  <td className="mono">{event.id}</td>
                   <td>
                     <div className="admin-download-design">
                       <div className="admin-download-preview">
@@ -98,11 +99,6 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
                       : event.source === 'public'
                         ? 'Pengunjung'
                         : 'Sebelum pelacakan'}
-                  </td>
-                  <td className="mono" title={event.visitor_id ?? undefined}>
-                    {event.visitor_id
-                      ? event.visitor_id.slice(0, 8)
-                      : 'Belum tersedia'}
                   </td>
                   <td>
                     <time dateTime={event.created_at}>

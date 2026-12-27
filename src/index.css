@@ -660,6 +660,13 @@ button {
   font-size: 11px;
 }
 
+.gallery-download-sequence-note {
+  margin: -4px 2px 12px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 /* ==========================================================================
    Workbench Split Layout (Configure & Review)
    ========================================================================== */
@@ -2424,27 +2431,14 @@ button {
   font-size: 13px;
 }
 
-.download-privacy-note {
-  margin: 0;
+.download-sequence-note {
+  margin: 0 auto 0 0;
   color: var(--ink-muted);
   font-size: 11px;
   line-height: 1.4;
 }
 
-.modal-footer .download-privacy-note {
-  margin-right: auto;
-  max-width: 430px;
-}
-
-.pdf-export-footer {
-  flex-wrap: wrap;
-}
-
-.pdf-export-footer .download-privacy-note {
-  flex: 1 1 100%;
-}
-
-.batch-pdf-summary .download-privacy-note {
+.batch-pdf-summary .download-sequence-note {
   margin-top: 4px;
 }
 
@@ -4043,7 +4037,7 @@ body {
   }
 
   .admin-downloads-table {
-    min-width: 680px;
+    min-width: 760px;
   }
 }
 

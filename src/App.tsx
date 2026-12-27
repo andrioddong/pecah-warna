@@ -319,6 +319,14 @@ export function App() {
     void Promise.allSettled([import('./components/PdfExportModal')]);
   }, []);
 
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem('pecah-warna-anonymous-visitor');
+    } catch (error) {
+      console.warn('Gagal menghapus ID anonim browser yang sudah tidak digunakan.', error);
+    }
+  }, []);
+
   // Load initial auth session; GalleryView loads only the current metadata page.
   useEffect(() => {
     let active = true;

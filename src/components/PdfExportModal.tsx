@@ -223,15 +223,8 @@ export function PdfExportModal({
 
         </div>
 
-        <div className="modal-footer pdf-export-footer">
-          <p className="download-privacy-note">
-            ID acak disimpan di browser dan pada catatan unduhan Supabase hingga 90 hari
-            untuk membedakan browser yang sama. Nama, email, IP, alamat, dan lokasi GPS
-            tidak dicatat; ID bukan identitas pribadi.
-          </p>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Batal
-          </button>
+        <div className="modal-footer">
+          <p className="download-sequence-note">Menyimpan No urut Otomatis</p>
           <button
             id="pdf-download-confirm-btn"
             type="button"

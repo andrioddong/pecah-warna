@@ -187,24 +187,18 @@ create policy "Admin can delete svg files"
     and (auth.jwt() ->> 'email') = 'GANTI_DENGAN_EMAIL_ADMIN'
   );
 
--- 4. Catatan ekspor PDF; ID acak browser dihapus setelah 90 hari.
--- Tidak menyimpan nama, email, IP, atau lokasi.
+-- 4. Catatan ekspor PDF dengan nomor urut otomatis.
 create table if not exists public.download_events (
   id bigint generated always as identity primary key,
   design_id uuid references public.designs(id) on delete set null,
   design_title text not null,
   file_name text not null,
   source text check (source in ('admin', 'public')),
-  visitor_id uuid,
-  visitor_id_expires_at timestamptz,
   created_at timestamptz not null default now()
 );
 
 create index if not exists download_events_created_at_idx
   on public.download_events (created_at desc);
-create index if not exists download_events_visitor_id_expires_at_idx
-  on public.download_events (visitor_id_expires_at)
-  where visitor_id_expires_at is not null;
 
 alter table public.download_events enable row level security;
 
@@ -217,36 +211,15 @@ create policy "Admin can read download events"
 revoke all on public.download_events from anon, authenticated;
 grant select on public.download_events to authenticated;
 
-drop function if exists public.record_anonymous_download(uuid);
-create or replace function public.record_anonymous_download(
-  p_design_id uuid,
-  p_visitor_id uuid
-)
+create or replace function public.record_anonymous_download(p_design_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if p_visitor_id is null then
-    raise exception 'ID anonim browser wajib disertakan.';
-  end if;
-
-  insert into public.download_events (
-    design_id,
-    design_title,
-    file_name,
-    source,
-    visitor_id,
-    visitor_id_expires_at
-  )
-  select
-    id,
-    title,
-    file_name,
-    case when auth.uid() is not null then 'admin' else 'public' end,
-    p_visitor_id,
-    now() + interval '90 days'
+  insert into public.download_events (design_id, design_title, file_name, source)
+  select id, title, file_name, case when auth.uid() is not null then 'admin' else 'public' end
   from public.designs
   where id = p_design_id;
 
@@ -256,20 +229,5 @@ begin
 end;
 $$;
 
-revoke all on function public.record_anonymous_download(uuid, uuid) from public;
-grant execute on function public.record_anonymous_download(uuid, uuid) to anon, authenticated;
-
-create extension if not exists pg_cron;
-select cron.unschedule(jobid)
-from cron.job
-where jobname = 'expire-download-visitor-identifiers';
-
-select cron.schedule(
-  'expire-download-visitor-identifiers',
-  '15 3 * * *',
-  $job$
-    update public.download_events
-    set visitor_id = null, visitor_id_expires_at = null
-    where visitor_id_expires_at <= now()
-  $job$
-);
+revoke all on function public.record_anonymous_download(uuid) from public;
+grant execute on function public.record_anonymous_download(uuid) to anon, authenticated;
