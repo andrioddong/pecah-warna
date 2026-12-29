@@ -30,7 +30,7 @@ import {
 } from '../lib/crossMarks';
 import {
   cropSvgToBounds,
-  prepareSvgForInlinePreview,
+  prepareScopedInlineSvg,
 } from '../lib/svgProcessor';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import { SHIRT_COLORS } from '../lib/shirtColors';
@@ -165,7 +165,8 @@ interface ConfigureViewProps {
   onChangeCrossConfig: (next: CrossConfig) => void;
   onChangeShirtBg: (hex: string) => void;
   onBackToGallery: () => void;
-  onProcess: () => void;
+  onProcess: () => void | Promise<void>;
+  isProcessing: boolean;
 }
 
 export function ConfigureView({
@@ -182,6 +183,7 @@ export function ConfigureView({
   onChangeShirtBg,
   onBackToGallery,
   onProcess,
+  isProcessing,
 }: ConfigureViewProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -1051,8 +1053,14 @@ export function ConfigureView({
     [croppedDesignSvg],
   );
   const inlineDesignSvg = useMemo(
-    () => prepareSvgForInlinePreview(croppedDesignSvg, designWidthCm, designHeightCm),
-    [croppedDesignSvg, designWidthCm, designHeightCm],
+    () =>
+      prepareScopedInlineSvg(
+        design.svgContent,
+        { x: viewBox.x, y: viewBox.y, width: viewBox.width, height: viewBox.height },
+        designWidthCm,
+        designHeightCm,
+      ),
+    [design.svgContent, designHeightCm, designWidthCm, viewBox],
   );
 
   return (
@@ -1199,8 +1207,10 @@ export function ConfigureView({
             type="button"
             className="btn btn-primary btn-lg btn-full"
             onClick={onProcess}
+            disabled={isProcessing}
+            aria-busy={isProcessing}
           >
-            Proses Pecah Warna
+            {isProcessing ? 'Menyiapkan layer…' : 'Proses Pecah Warna'}
             <ArrowRight size={17} />
           </button>
         </aside>

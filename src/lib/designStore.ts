@@ -4,9 +4,6 @@ import type {
   DesignRecord,
   ParsedSvgMeta,
 } from '../types';
-import { SAMPLE_DESIGNS } from './sampleDesigns';
-import { analyzeSvgMetadata, sanitizeSvg } from './svgProcessor';
-import { createSvgPreview, getPreviewStoragePath } from './svgPreview';
 import {
   adminEmailRestriction,
   isSupabaseConfigured,
@@ -21,6 +18,37 @@ const DEMO_ADMIN_KEY = 'pecah-warna-demo-admin';
 const DOWNLOAD_EVENTS_TABLE = 'download_events';
 const PENDING_REPORT_UPLOADS_KEY = 'pecah-warna-pending-report-uploads';
 export const DESIGN_PAGE_SIZE = 25;
+const DESIGN_PAGE_CACHE_TTL_MS = 60_000;
+const DESIGN_PAGE_CACHE_LIMIT = 40;
+const DESIGN_SVG_CACHE_LIMIT = 40;
+
+const designPageCache = new Map<string, { expiresAt: number; page: DesignPage }>();
+const designSvgCache = new Map<string, string>();
+
+function invalidateDesignCaches(): void {
+  designPageCache.clear();
+  designSvgCache.clear();
+}
+
+function getCachedSvg(record: DesignRecord): string | undefined {
+  const key = record.storagePath || record.id;
+  const content = designSvgCache.get(key);
+  if (content !== undefined) {
+    designSvgCache.delete(key);
+    designSvgCache.set(key, content);
+  }
+  return content;
+}
+
+function cacheSvg(record: DesignRecord, content: string): void {
+  const key = record.storagePath || record.id;
+  designSvgCache.delete(key);
+  designSvgCache.set(key, content);
+  if (designSvgCache.size > DESIGN_SVG_CACHE_LIMIT) {
+    const oldestKey = designSvgCache.keys().next().value;
+    if (oldestKey !== undefined) designSvgCache.delete(oldestKey);
+  }
+}
 
 export interface DesignPage {
   designs: DesignRecord[];
@@ -184,6 +212,10 @@ async function seedLocalSamplesIfNeeded(): Promise<void> {
   });
   if (count > 0) return;
 
+  const [{ SAMPLE_DESIGNS }, { analyzeSvgMetadata, sanitizeSvg }] = await Promise.all([
+    import('./sampleDesigns'),
+    import('./svgProcessor'),
+  ]);
   const tx = db.transaction(DB_STORE, 'readwrite');
   const store = tx.objectStore(DB_STORE);
   const now = Date.now();
@@ -400,6 +432,12 @@ export async function fetchDesignPage(
   search: string,
   filter: DesignCatalogFilter,
 ): Promise<DesignPage> {
+  const cacheKey = JSON.stringify([offset, search.trim(), filter]);
+  const cached = designPageCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.page;
+  if (cached) designPageCache.delete(cacheKey);
+
+  let page: DesignPage;
   if (isSupabaseConfigured && supabase) {
     const client = supabase;
     const { data, error } = await client.rpc('fetch_design_page', {
@@ -423,19 +461,19 @@ export async function fetchDesignPage(
       throw new Error(`Gagal memuat halaman galeri: ${error.message}`);
     }
 
-    const page = data as {
+    const responsePage = data as {
       total?: unknown;
       designs?: unknown;
     } | null;
     if (
-      !page ||
-      typeof page.total !== 'number' ||
-      !Array.isArray(page.designs)
+      !responsePage ||
+      typeof responsePage.total !== 'number' ||
+      !Array.isArray(responsePage.designs)
     ) {
       throw new Error('Respons halaman galeri dari Supabase tidak valid.');
     }
 
-    const rows = page.designs as Array<{
+    const rows = responsePage.designs as Array<{
       id: string;
       title: string;
       file_name: string;
@@ -446,8 +484,8 @@ export async function fetchDesignPage(
       palette: string[];
       created_at: string;
     }>;
-    return {
-      total: page.total,
+    page = {
+      total: responsePage.total,
       designs: rows.map((row) => {
         const { data: originalUrl } = client.storage
           .from(SUPABASE_BUCKET)
@@ -470,13 +508,25 @@ export async function fetchDesignPage(
         };
       }),
     };
+  } else {
+    page = await fetchLocalDesignPage(offset, search, filter);
   }
 
-  return fetchLocalDesignPage(offset, search, filter);
+  designPageCache.set(cacheKey, {
+    expiresAt: Date.now() + DESIGN_PAGE_CACHE_TTL_MS,
+    page,
+  });
+  if (designPageCache.size > DESIGN_PAGE_CACHE_LIMIT) {
+    const oldestKey = designPageCache.keys().next().value;
+    if (oldestKey !== undefined) designPageCache.delete(oldestKey);
+  }
+  return page;
 }
 
 export async function fetchDesignSvg(record: DesignRecord): Promise<DesignRecord> {
   if (record.svgContent) return record;
+  const cached = getCachedSvg(record);
+  if (cached !== undefined) return { ...record, svgContent: cached };
   if (!record.storagePath || !supabase) {
     throw new Error(`Isi file SVG "${record.fileName}" tidak tersedia.`);
   }
@@ -489,7 +539,10 @@ export async function fetchDesignSvg(record: DesignRecord): Promise<DesignRecord
     throw new Error(`Gagal mengambil file SVG: ${record.fileName}`);
   }
 
-  return { ...record, svgContent: sanitizeSvg(await response.text()) };
+  const { sanitizeSvg } = await import('./svgProcessor');
+  const svgContent = sanitizeSvg(await response.text());
+  cacheSvg(record, svgContent);
+  return { ...record, svgContent };
 }
 
 export async function saveDesignSvg(
@@ -509,6 +562,8 @@ export async function saveDesignSvg(
       throw new Error('Lokasi file desain di Supabase tidak tersedia.');
     }
 
+    const [{ analyzeSvgMetadata, sanitizeSvg }, { createSvgPreview, getPreviewStoragePath }] =
+      await Promise.all([import('./svgProcessor'), import('./svgPreview')]);
     const sanitizedSvg = sanitizeSvg(svgContent);
     const meta = analyzeSvgMetadata(sanitizedSvg);
     if (meta.colors.length === 0) {
@@ -524,7 +579,11 @@ export async function saveDesignSvg(
     const svgBlob = new Blob([sanitizedSvg], { type: 'image/svg+xml' });
     const { error: svgUploadError } = await client.storage
       .from(SUPABASE_BUCKET)
-      .upload(revisionPath, svgBlob, { contentType: 'image/svg+xml', upsert: false });
+      .upload(revisionPath, svgBlob, {
+        contentType: 'image/svg+xml',
+        cacheControl: '31536000',
+        upsert: false,
+      });
     if (svgUploadError) {
       throw new Error(`Gagal menyimpan SVG ke Storage: ${svgUploadError.message}`);
     }
@@ -537,6 +596,7 @@ export async function saveDesignSvg(
         .from(SUPABASE_BUCKET)
         .upload(previewPath, previewBlob, {
           contentType: previewBlob.type,
+          cacheControl: '31536000',
           upsert: false,
         });
       if (previewUploadError) {
@@ -573,10 +633,7 @@ export async function saveDesignSvg(
       );
     }
 
-    const oldPaths = [
-      record.storagePath,
-      getPreviewStoragePath(record.storagePath),
-    ];
+    const oldPaths = [record.storagePath, getPreviewStoragePath(record.storagePath)];
     const { error: oldFilesError } = await client.storage
       .from(SUPABASE_BUCKET)
       .remove(oldPaths);
@@ -586,20 +643,23 @@ export async function saveDesignSvg(
         .join(' ');
     }
 
+    const updatedRecord = {
+      ...record,
+      svgContent: sanitizedSvg,
+      storagePath: revisionPath,
+      previewUrl: previewUploaded
+        ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl
+        : undefined,
+      previewFallbackUrl: client.storage.from(SUPABASE_BUCKET)
+        .getPublicUrl(revisionPath).data.publicUrl,
+      colorCount: meta.colors.length,
+      aspectRatio: meta.aspectRatio,
+      palette: meta.colors.slice(0, 12),
+    };
+    invalidateDesignCaches();
+    cacheSvg(updatedRecord, sanitizedSvg);
     return {
-      record: {
-        ...record,
-        svgContent: sanitizedSvg,
-        storagePath: revisionPath,
-        previewUrl: previewUploaded
-          ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl
-          : undefined,
-        previewFallbackUrl: client.storage.from(SUPABASE_BUCKET)
-          .getPublicUrl(revisionPath).data.publicUrl,
-        colorCount: meta.colors.length,
-        aspectRatio: meta.aspectRatio,
-        palette: meta.colors.slice(0, 12),
-      },
+      record: updatedRecord,
       warning,
     };
   }
@@ -607,6 +667,7 @@ export async function saveDesignSvg(
   if (localStorage.getItem(DEMO_ADMIN_KEY) !== 'true') {
     throw new Error('Sesi Admin tidak valid. Silakan masuk kembali.');
   }
+  const { analyzeSvgMetadata, sanitizeSvg } = await import('./svgProcessor');
   const sanitizedSvg = sanitizeSvg(svgContent);
   const meta = analyzeSvgMetadata(sanitizedSvg);
   if (meta.colors.length === 0) {
@@ -629,6 +690,9 @@ export async function saveDesignSvg(
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+
+  invalidateDesignCaches();
+  cacheSvg(updatedRecord, sanitizedSvg);
   return { record: updatedRecord };
 }
 
@@ -640,6 +704,10 @@ export async function backfillDesignPreviews(
   }
 
   const client = supabase;
+  const [{ createSvgPreview, getPreviewStoragePath }, { sanitizeSvg }] = await Promise.all([
+    import('./svgPreview'),
+    import('./svgProcessor'),
+  ]);
   const batchSize = 100;
   const missing: Array<{
     id: string;
@@ -730,6 +798,7 @@ export async function backfillDesignPreviews(
     }
   });
   await Promise.all(workers);
+  if (generated > 0) invalidateDesignCaches();
 
   return {
     generated,
@@ -845,6 +914,7 @@ export async function uploadDesignSvg(
 
   if (isSupabaseConfigured && supabase) {
     const client = supabase;
+    const { createSvgPreview, getPreviewStoragePath } = await import('./svgPreview');
     const safeSlug = fileName
       .replace(/\.svg$/i, '')
       .replace(/[^a-zA-Z0-9-_]+/g, '-')
@@ -855,7 +925,11 @@ export async function uploadDesignSvg(
 
     const { error: uploadErr } = await client.storage
       .from(SUPABASE_BUCKET)
-      .upload(storagePath, svgBlob, { contentType: 'image/svg+xml', upsert: false });
+      .upload(storagePath, svgBlob, {
+        contentType: 'image/svg+xml',
+        cacheControl: '31536000',
+        upsert: false,
+      });
 
     if (uploadErr) {
       throw new Error(`Upload ke Storage gagal: ${uploadErr.message}`);
@@ -869,6 +943,7 @@ export async function uploadDesignSvg(
         .from(SUPABASE_BUCKET)
         .upload(previewStoragePath, previewBlob, {
           contentType: previewBlob.type,
+          cacheControl: '31536000',
           upsert: false,
         });
 
@@ -903,7 +978,7 @@ export async function uploadDesignSvg(
       throw new Error(`Simpan metadata gagal: ${insertErr?.message ?? 'Unknown error'}.${cleanupDetail}`);
     }
 
-    return {
+    const record: DesignRecord = {
       id: data.id as string,
       title: data.title as string,
       fileName: data.file_name as string,
@@ -919,6 +994,9 @@ export async function uploadDesignSvg(
       palette: (data.palette as string[]) ?? meta.colors.slice(0, 12),
       createdAt: data.created_at as string,
     };
+    invalidateDesignCaches();
+    cacheSvg(record, sanitizedSvg);
+    return record;
   }
 
   const record: DesignRecord = {
@@ -940,12 +1018,15 @@ export async function uploadDesignSvg(
     tx.onerror = () => reject(tx.error);
   });
 
+  invalidateDesignCaches();
+  cacheSvg(record, sanitizedSvg);
   return record;
 }
 
 export async function deleteDesign(record: DesignRecord): Promise<void> {
   if (isSupabaseConfigured && supabase) {
     if (record.storagePath) {
+      const { getPreviewStoragePath } = await import('./svgPreview');
       const { error: storageErr } = await supabase.storage
         .from(SUPABASE_BUCKET)
         .remove([record.storagePath, getPreviewStoragePath(record.storagePath)]);
@@ -960,6 +1041,7 @@ export async function deleteDesign(record: DesignRecord): Promise<void> {
     if (dbErr) {
       throw new Error(`Gagal menghapus data desain: ${dbErr.message}`);
     }
+    invalidateDesignCaches();
     return;
   }
 
@@ -970,6 +1052,7 @@ export async function deleteDesign(record: DesignRecord): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+  invalidateDesignCaches();
 }
 
 export async function resetDemoSamples(): Promise<DesignRecord[]> {
@@ -981,5 +1064,6 @@ export async function resetDemoSamples(): Promise<DesignRecord[]> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+  invalidateDesignCaches();
   return fetchAllDesigns();
 }
