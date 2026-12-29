@@ -1179,6 +1179,14 @@ export async function buildLayerContourPrimitives(
 
     if (result.isEmpty()) return [];
 
+    const fillBaseBlockHoles = layer.kind === 'base-block' && layer.fillHoles;
+    if (fillBaseBlockHoles && result instanceof scope.CompoundPath) {
+      for (const contour of result.children) {
+        if (contour instanceof scope.Path) contour.clockwise = true;
+      }
+      result.fillRule = 'nonzero';
+    }
+
     result.transform(
       new scope.Matrix(
         1 / (scaleX * paperUnitsPerCm),
@@ -1195,7 +1203,9 @@ export async function buildLayerContourPrimitives(
       fill: layer.color,
       stroke: 'none',
     };
-    if (result.fillRule && result.fillRule !== 'nonzero') {
+    if (fillBaseBlockHoles) {
+      attributes['fill-rule'] = 'nonzero';
+    } else if (result.fillRule && result.fillRule !== 'nonzero') {
       attributes['fill-rule'] = result.fillRule;
     }
 
