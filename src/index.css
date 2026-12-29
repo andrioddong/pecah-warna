@@ -3676,8 +3676,8 @@ body {
 }
 
 .design-card.is-batch-selected {
-  border-color: #155eef;
-  box-shadow: 0 0 0 2px rgba(21, 94, 239, 0.14);
+  border-color: #ff7d00;
+  box-shadow: 0 0 0 2px rgba(255, 125, 0, 0.16);
 }
 
 .design-batch-select {
@@ -3714,12 +3714,12 @@ body {
 }
 
 .design-batch-select input:checked + span {
-  border-color: #155eef;
-  background: #155eef;
+  border-color: #ff7d00;
+  background: linear-gradient(0deg, rgba(255, 125, 0, 1) 0%, rgba(255, 95, 109, 1) 100%);
 }
 
 .design-batch-select input:focus-visible + span {
-  outline: 3px solid rgba(21, 94, 239, 0.25);
+  outline: 3px solid rgba(255, 125, 0, 0.3);
   outline-offset: 2px;
 }
 
