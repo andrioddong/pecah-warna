@@ -640,18 +640,21 @@ export function BatchPdfExportView({
                                     Tampilkan semua
                                   </button>
                                 )}
-                                {hasMergeUndo && (
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost btn-sm"
-                                    onClick={() => undoLastMerge(item.design.id)}
-                                    disabled={exporting || isMerging}
-                                    aria-label={`Urungkan penggabungan warna terakhir pada ${item.title}`}
-                                  >
-                                    <Undo2 size={14} aria-hidden="true" />
-                                    Undo gabung
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={() => undoLastMerge(item.design.id)}
+                                  disabled={!hasMergeUndo || exporting || isMerging}
+                                  aria-label={`Urungkan penggabungan warna terakhir pada ${item.title}`}
+                                  title={
+                                    hasMergeUndo
+                                      ? 'Urungkan penggabungan warna terakhir'
+                                      : 'Belum ada penggabungan warna yang dapat diurungkan'
+                                  }
+                                >
+                                  <Undo2 size={14} aria-hidden="true" />
+                                  Undo gabung
+                                </button>
                                 {(selectedLayerIds[item.design.id] ?? []).length >= 2 && (
                                   <button
                                     type="button"
