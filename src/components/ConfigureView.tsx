@@ -1288,10 +1288,18 @@ export function ConfigureView({
             >
               <div
                 ref={sheetRef}
-                className="artboard-sheet"
+                className="artboard-zoom-frame"
                 style={{
                   width: renderedWidth,
                   height: renderedHeight,
+                }}
+              >
+                <div
+                className="artboard-sheet"
+                style={{
+                  width: fitWidth,
+                  height: fitHeight,
+                  transform: `scale(${zoom / 100})`,
                   backgroundColor:
                     shirtBgColor === TRANSPARENT_BACKGROUND ? 'transparent' : shirtBgColor,
                 }}
@@ -1454,6 +1462,7 @@ export function ConfigureView({
                   );
                 })}
               </svg>
+                </div>
               </div>
             </div>
           </div>
