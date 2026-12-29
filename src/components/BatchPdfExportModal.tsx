@@ -455,7 +455,7 @@ export function BatchPdfExportView({
                 const focusedLayerId = focusedLayerIds[item.design.id];
                 const editorLayers = item.layers.filter(
                   (layer) =>
-                    layer.kind !== 'white-underbase' &&
+                    layer.kind === 'white-underbase' ||
                     !isPureWhiteColor(layer.color),
                 );
                 const focusedLayer = editorLayers.find((layer) => layer.id === focusedLayerId);
@@ -672,8 +672,16 @@ export function BatchPdfExportView({
                                             type="checkbox"
                                             checked={(selectedLayerIds[item.design.id] ?? []).includes(layer.id)}
                                             onChange={() => toggleLayerSelection(item.design.id, layer.id)}
-                                            aria-label={`Pilih warna ${layer.name} untuk digabung di ${item.title}`}
-                                            disabled={exporting || isMerging}
+                                            aria-label={
+                                              layer.kind === 'white-underbase'
+                                                ? `BLOK tidak dapat digabung dengan warna lain pada ${item.title}`
+                                                : `Pilih warna ${layer.name} untuk digabung di ${item.title}`
+                                            }
+                                            disabled={
+                                              layer.kind === 'white-underbase' ||
+                                              exporting ||
+                                              isMerging
+                                            }
                                           />
                                         </label>
                                         <button
@@ -693,7 +701,7 @@ export function BatchPdfExportView({
                                           onChange={(event) =>
                                             updateLayerName(item.design.id, layer.id, event.target.value)
                                           }
-                                          disabled={exporting}
+                                          disabled={exporting || layer.kind === 'white-underbase'}
                                         />
                                       </div>
                                     );
