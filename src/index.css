@@ -2683,7 +2683,7 @@ button {
 
 .pdf-mode-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -2704,8 +2704,13 @@ button {
 }
 
 .pdf-mode-option.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: #ff7d00;
+  background: linear-gradient(0deg, rgba(255, 125, 0, 1) 0%, rgba(255, 95, 109, 1) 100%);
+  color: #fff;
+}
+
+.pdf-mode-option.active span {
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .pdf-mode-option strong {

@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import {
-  calculatePdfLayout,
-  COLOR_REFERENCE_GAP_CM,
   exportVectorPdf,
   triggerBlobDownload,
 } from '../lib/pdfExporter';
@@ -55,18 +53,6 @@ export function PdfExportModal({
     [designHeightCm, designWidthCm, fileName, gapCm, includeLabels, mode, shirtBgColor]
   );
 
-  const summary = useMemo(
-    () =>
-      calculatePdfLayout(
-        layers.length,
-        crossConfig,
-        options,
-        Math.max(0, ...layers.map((layer) => layer.contourMm ?? 0)),
-        colorReferenceLayers.length > 0,
-      ),
-    [colorReferenceLayers.length, crossConfig, layers, options]
-  );
-
   const handleDownload = async () => {
     setExporting(true);
     setError(null);
@@ -105,20 +91,6 @@ export function PdfExportModal({
             <label className="field-label">Pilih Isi Halaman PDF</label>
             <div className="pdf-mode-grid">
               <button
-                id="pdf-mode-color"
-                type="button"
-                className={`pdf-mode-option ${mode === 'color' ? 'active' : ''}`}
-                onClick={() => setMode('color')}
-              >
-                <strong>Berwarna</strong>
-                <span>
-                  {colorReferenceLayers.length > 0
-                    ? 'Warna asli + semua layer hasil pecah + cross'
-                    : 'Semua layer hasil pecah + cross'}
-                </span>
-              </button>
-
-              <button
                 id="pdf-mode-bw"
                 type="button"
                 className={`pdf-mode-option ${mode === 'bw' ? 'active' : ''}`}
@@ -146,31 +118,6 @@ export function PdfExportModal({
                 </span>
               </button>
             </div>
-          </div>
-
-          <div className="spec-summary-grid">
-            <div className="spec-cell">
-              <label>Susunan</label>
-              <strong>
-                {summary.columns} kolom × {summary.rows} baris
-              </strong>
-            </div>
-            <div className="spec-cell">
-              <label>Ukuran Halaman</label>
-              <strong>
-                {summary.pageWidthCm} × {summary.pageHeightCm} cm
-              </strong>
-            </div>
-            <div className="spec-cell">
-              <label>Jarak Antar Gambar</label>
-              <strong>{gapCm.toFixed(1)} cm</strong>
-            </div>
-            {colorReferenceLayers.length > 0 && (
-              <div className="spec-cell">
-                <label>Warna Asli ke Hasil Pertama</label>
-                <strong>{COLOR_REFERENCE_GAP_CM.toFixed(1)} cm</strong>
-              </div>
-            )}
           </div>
 
           <div>
