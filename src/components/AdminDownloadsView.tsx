@@ -55,35 +55,41 @@ async function fetchImageDataUrl(url: string): Promise<string> {
 }
 
 function createPromoPoster(designs: PromoDesign[], generatedAt: Date): string {
-  const footerTop = 401 + designs.length * 224;
+  const columnCount = Math.ceil(designs.length / 6);
+  const rowsPerColumn = Math.min(designs.length, 6);
+  const posterWidth = 144 + columnCount * 936 + (columnCount - 1) * 24;
+  const footerTop = 401 + rowsPerColumn * 224;
   const posterHeight = footerTop + 260;
   const designCards = designs.map((design, index) => {
-    const top = 410 + index * 224;
+    const column = Math.floor(index / 6);
+    const row = index % 6;
+    const left = 72 + column * 960;
+    const top = 410 + row * 224;
     const title = design.title.length > 28
       ? `${design.title.slice(0, 26)}…`
       : design.title;
     const preview = design.previewUrl
-      ? `<image href="${escapeXml(design.previewUrl)}" x="101" y="${top + 19}" width="176" height="166" preserveAspectRatio="xMidYMid meet" />`
-      : `<text x="189" y="${top + 108}" text-anchor="middle" fill="#64728a" font-size="24" font-weight="700">SVG</text>`;
+      ? `<image href="${escapeXml(design.previewUrl)}" x="${left + 29}" y="${top + 19}" width="176" height="166" preserveAspectRatio="xMidYMid meet" />`
+      : `<text x="${left + 117}" y="${top + 108}" text-anchor="middle" fill="#64728a" font-size="24" font-weight="700">SVG</text>`;
     const downloadLabel = design.downloadCount > 0
       ? `DIUNDUH ${design.downloadCount}×`
       : 'BARU DIKATALOG';
 
     return `
       <g>
-        <rect x="72" y="${top}" width="936" height="206" rx="26" fill="#ffffff" stroke="#dce5f3" stroke-width="2" />
-        <rect x="91" y="${top + 17}" width="196" height="172" rx="18" fill="#f4f7ff" />
+        <rect x="${left}" y="${top}" width="936" height="206" rx="26" fill="#ffffff" stroke="#dce5f3" stroke-width="2" />
+        <rect x="${left + 19}" y="${top + 17}" width="196" height="172" rx="18" fill="#f4f7ff" />
         ${preview}
-        <rect x="322" y="${top + 27}" width="224" height="34" rx="17" fill="#e9f1ff" />
-        <text x="434" y="${top + 50}" text-anchor="middle" fill="#155eef" font-size="14" font-weight="800" letter-spacing="1">${index === 0 ? 'PALING BARU' : `UNGGAHAN KE-${index + 1}`}</text>
-        <text x="322" y="${top + 104}" fill="#17233b" font-size="30" font-weight="800">${escapeXml(title)}</text>
-        <text x="322" y="${top + 139}" fill="#64728a" font-size="17">Tersedia di katalog PecahWarna</text>
-        <rect x="322" y="${top + 154}" width="194" height="33" rx="16" fill="#e9f6ee" />
-        <text x="419" y="${top + 176}" text-anchor="middle" fill="#166534" font-size="15" font-weight="800">${downloadLabel}</text>
+        <rect x="${left + 250}" y="${top + 27}" width="224" height="34" rx="17" fill="#e9f1ff" />
+        <text x="${left + 362}" y="${top + 50}" text-anchor="middle" fill="#155eef" font-size="14" font-weight="800" letter-spacing="1">${index === 0 ? 'PALING BARU' : `UNGGAHAN KE-${index + 1}`}</text>
+        <text x="${left + 250}" y="${top + 104}" fill="#17233b" font-size="30" font-weight="800">${escapeXml(title)}</text>
+        <text x="${left + 250}" y="${top + 139}" fill="#64728a" font-size="17">Tersedia di katalog PecahWarna</text>
+        <rect x="${left + 250}" y="${top + 154}" width="194" height="33" rx="16" fill="#e9f6ee" />
+        <text x="${left + 347}" y="${top + 176}" text-anchor="middle" fill="#166534" font-size="15" font-weight="800">${downloadLabel}</text>
       </g>`;
   }).join('');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${posterHeight}" viewBox="0 0 1080 ${posterHeight}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${posterWidth}" height="${posterHeight}" viewBox="0 0 ${posterWidth} ${posterHeight}">
     <defs>
       <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stop-color="#155eef" />
@@ -94,27 +100,27 @@ function createPromoPoster(designs: PromoDesign[], generatedAt: Date): string {
         <stop offset="1" stop-color="#ffffff" />
       </linearGradient>
     </defs>
-    <rect width="1080" height="${posterHeight}" fill="#f4f7ff" />
-    <rect width="1080" height="420" fill="url(#background)" />
-    <circle cx="963" cy="93" r="115" fill="#ffffff" opacity=".045" />
-    <circle cx="1018" cy="311" r="76" fill="#bbd0ff" opacity=".2" />
+    <rect width="${posterWidth}" height="${posterHeight}" fill="#f4f7ff" />
+    <rect width="${posterWidth}" height="390" fill="url(#background)" />
+    <circle cx="${posterWidth - 117}" cy="93" r="115" fill="#ffffff" opacity=".045" />
+    <circle cx="${posterWidth - 62}" cy="311" r="76" fill="#bbd0ff" opacity=".2" />
     <rect x="72" y="58" width="238" height="42" rx="21" fill="#ffffff" opacity=".12" />
     <text x="191" y="86" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700" letter-spacing="2">PECAHWARNA • KATALOG</text>
     <text x="72" y="175" fill="#dce8ff" font-size="20" font-weight="700" letter-spacing="3">UNGGAHAN TERBARU DI PECAHWARNA</text>
     <text x="72" y="246" fill="#ffffff" font-size="57" font-weight="800">${designs.length} desain</text>
     <text x="72" y="313" fill="#ffffff" font-size="57" font-weight="800">baru sudah hadir!</text>
     <rect x="72" y="345" width="93" height="7" rx="4" fill="url(#accent)" />
-    <text x="72" y="389" fill="#e9f1ff" font-size="20">Karya terbaru untuk inspirasi dan proyek kreatifmu.</text>
+    <text x="72" y="369" fill="#e9f1ff" font-size="20">Karya terbaru untuk inspirasi dan proyek kreatifmu.</text>
     ${designCards}
-    <rect x="72" y="${footerTop}" width="936" height="156" rx="28" fill="url(#background)" />
+    <rect x="72" y="${footerTop}" width="${posterWidth - 144}" height="156" rx="28" fill="url(#background)" />
     <text x="112" y="${footerTop + 65}" fill="#ffffff" font-size="27" font-weight="800">Jelajahi katalog PecahWarna</text>
     <text x="112" y="${footerTop + 110}" fill="#e9f1ff" font-size="18">Temukan desain dan mulai siapkan kebutuhan sablonmu.</text>
-    <text x="968" y="${footerTop + 85}" text-anchor="end" fill="#ffffff" font-size="20" font-weight="800">PECAHWARNA</text>
+    <text x="${posterWidth - 112}" y="${footerTop + 85}" text-anchor="end" fill="#ffffff" font-size="20" font-weight="800">PECAHWARNA</text>
     <text x="72" y="${footerTop + 218}" fill="#64728a" font-size="16">${designs.length} unggahan baru • Laporan ${escapeXml(formatReportDate(generatedAt))}</text>
   </svg>`;
 }
 
-async function createPromoJpeg(svgMarkup: string, height: number): Promise<Blob> {
+async function createPromoJpeg(svgMarkup: string, width: number, height: number): Promise<Blob> {
   const svgUrl = URL.createObjectURL(new Blob([svgMarkup], { type: 'image/svg+xml' }));
   try {
     const image = new Image();
@@ -125,7 +131,7 @@ async function createPromoJpeg(svgMarkup: string, height: number): Promise<Blob>
     });
 
     const canvas = document.createElement('canvas');
-    canvas.width = 1080;
+    canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
     if (!context) {
@@ -214,7 +220,9 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
       .then((designsWithImages) =>
         createPromoJpeg(
           createPromoPoster(designsWithImages, generatedAt),
-          401 + designsWithImages.length * 224 + 260,
+          144 + Math.ceil(designsWithImages.length / 6) * 936 +
+            (Math.ceil(designsWithImages.length / 6) - 1) * 24,
+          401 + Math.min(designsWithImages.length, 6) * 224 + 260,
         ),
       )
       .then((poster) => {
