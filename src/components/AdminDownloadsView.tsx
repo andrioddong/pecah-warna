@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Download, Megaphone, Sparkles } from 'lucide-react';
-import type { DownloadEvent } from '../lib/designStore';
+import type { DownloadEvent, LatestUploadedDesign } from '../lib/designStore';
 
 interface AdminDownloadsViewProps {
   onBack: () => void;
 }
 
 interface PromoDesign {
-  id: string;
   title: string;
   previewUrl: string | null;
   downloadCount: number;
-  latestDownloadAt: string;
+  createdAt: string;
 }
 
 function escapeXml(value: string): string {
@@ -54,122 +53,116 @@ async function fetchImageDataUrl(url: string): Promise<string> {
   });
 }
 
-function createPromoPoster(designs: PromoDesign[], generatedAt: Date, downloadTotal: number): string {
-  const designCards = designs.map((design, index) => {
-    const top = 454 + index * 222;
-    const preview = design.previewUrl
-      ? `<image href="${escapeXml(design.previewUrl)}" x="96" y="${top + 23}" width="174" height="174" preserveAspectRatio="xMidYMid meet" />`
-      : `<text x="183" y="${top + 121}" text-anchor="middle" fill="#72809b" font-size="24" font-weight="700">SVG</text>`;
-    const title = design.title.length > 31
-      ? `${design.title.slice(0, 29)}…`
-      : design.title;
-
-    return `
-      <g>
-        <rect x="72" y="${top}" width="936" height="206" rx="26" fill="#ffffff" />
-        <rect x="92" y="${top + 19}" width="182" height="168" rx="19" fill="#f1f5fb" />
-        ${preview}
-        <text x="316" y="${top + 76}" fill="#18243e" font-size="32" font-weight="750">${escapeXml(title)}</text>
-        <text x="316" y="${top + 123}" fill="#65738e" font-size="20">Desain baru tersedia di katalog PecahWarna</text>
-        <rect x="316" y="${top + 145}" width="258" height="38" rx="19" fill="#eaf7f3" />
-        <text x="445" y="${top + 171}" text-anchor="middle" fill="#087e6b" font-size="17" font-weight="700">DIUNDUH ${design.downloadCount}×</text>
-        <circle cx="954" cy="${top + 39}" r="22" fill="#fff2df" />
-        <text x="954" y="${top + 47}" text-anchor="middle" fill="#d78516" font-size="20" font-weight="800">${index + 1}</text>
-      </g>`;
-  }).join('');
-
+function createPromoPoster(design: PromoDesign, generatedAt: Date): string {
+  const preview = design.previewUrl
+    ? `<image href="${escapeXml(design.previewUrl)}" x="109" y="506" width="430" height="418" preserveAspectRatio="xMidYMid meet" />`
+    : `<text x="324" y="726" text-anchor="middle" fill="#64728a" font-size="32" font-weight="700">SVG</text>`;
+  const title = design.title.length > 27
+    ? `${design.title.slice(0, 25)}…`
+    : design.title;
+  const downloadLabel = design.downloadCount > 0
+    ? `SUDAH DIUNDUH ${design.downloadCount}×`
+    : 'BARU DIKATALOG';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
     <defs>
       <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#142642" />
-        <stop offset="1" stop-color="#203d58" />
+        <stop offset="0" stop-color="#155eef" />
+        <stop offset="1" stop-color="#0d4bc3" />
       </linearGradient>
       <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#ffd275" />
-        <stop offset="1" stop-color="#ff9f69" />
+        <stop offset="0" stop-color="#bbd0ff" />
+        <stop offset="1" stop-color="#ffffff" />
       </linearGradient>
     </defs>
-    <rect width="1080" height="1350" fill="#f4f6fb" />
+    <rect width="1080" height="1350" fill="#f4f7ff" />
     <rect width="1080" height="420" fill="url(#background)" />
     <circle cx="963" cy="93" r="115" fill="#ffffff" opacity=".045" />
-    <circle cx="1018" cy="311" r="76" fill="#ffd275" opacity=".11" />
+    <circle cx="1018" cy="311" r="76" fill="#bbd0ff" opacity=".2" />
     <rect x="72" y="58" width="238" height="42" rx="21" fill="#ffffff" opacity=".12" />
     <text x="191" y="86" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700" letter-spacing="2">PECAHWARNA • KATALOG</text>
-    <text x="72" y="175" fill="#ffd275" font-size="20" font-weight="700" letter-spacing="3">KARYA BARU, LANGSUNG JADI FAVORIT</text>
-    <text x="72" y="246" fill="#ffffff" font-size="57" font-weight="800">Desain baru</text>
-    <text x="72" y="313" fill="#ffffff" font-size="57" font-weight="800">sudah diunduh!</text>
+    <text x="72" y="175" fill="#dce8ff" font-size="20" font-weight="700" letter-spacing="3">KARYA TERBARU DI PECAHWARNA</text>
+    <text x="72" y="246" fill="#ffffff" font-size="57" font-weight="800">Desain terbaru</text>
+    <text x="72" y="313" fill="#ffffff" font-size="57" font-weight="800">sudah hadir!</text>
     <rect x="72" y="345" width="93" height="7" rx="4" fill="url(#accent)" />
-    <text x="72" y="389" fill="#d5deeb" font-size="20">Karya pilihan yang sudah ditemukan komunitas. Yuk, intip!</text>
-    <text x="72" y="446" fill="#52617b" font-size="17" font-weight="700" letter-spacing="1.5">PALING BANYAK DIUNDUH</text>
-    ${designCards}
-    <rect x="72" y="1143" width="936" height="116" rx="26" fill="url(#background)" />
-    <text x="108" y="1194" fill="#ffffff" font-size="30" font-weight="800">${downloadTotal} unduhan publik</text>
-    <text x="108" y="1230" fill="#d5deeb" font-size="17">dari desain katalog yang masih tersedia</text>
-    <text x="972" y="1202" text-anchor="end" fill="#ffd275" font-size="17" font-weight="700">PECAHWARNA</text>
-    <text x="72" y="1304" fill="#78849a" font-size="16">Laporan promo • ${escapeXml(formatReportDate(generatedAt))} • Maks. 100 log terbaru</text>
+    <text x="72" y="389" fill="#e9f1ff" font-size="20">Karya terbaru untuk inspirasi dan proyek kreatifmu.</text>
+    <rect x="72" y="458" width="936" height="530" rx="30" fill="#ffffff" stroke="#dce5f3" stroke-width="2" />
+    <rect x="94" y="480" width="460" height="474" rx="22" fill="#f4f7ff" />
+    ${preview}
+    <rect x="586" y="526" width="284" height="42" rx="21" fill="#e9f1ff" />
+    <text x="728" y="554" text-anchor="middle" fill="#155eef" font-size="17" font-weight="800" letter-spacing="1">UPLOAD TERBARU</text>
+    <text x="586" y="641" fill="#17233b" font-size="38" font-weight="800">${escapeXml(title)}</text>
+    <text x="586" y="692" fill="#64728a" font-size="20">Kini tersedia di katalog PecahWarna.</text>
+    <rect x="586" y="742" width="310" height="54" rx="27" fill="#e9f6ee" />
+    <text x="741" y="777" text-anchor="middle" fill="#166534" font-size="18" font-weight="800">${downloadLabel}</text>
+    <text x="586" y="858" fill="#64728a" font-size="18">Tambahkan ke inspirasi desainmu!</text>
+    <rect x="72" y="1040" width="936" height="158" rx="28" fill="url(#background)" />
+    <text x="112" y="1105" fill="#ffffff" font-size="27" font-weight="800">Jelajahi katalog PecahWarna</text>
+    <text x="112" y="1150" fill="#e9f1ff" font-size="18">Temukan desain dan mulai siapkan kebutuhan sablonmu.</text>
+    <text x="968" y="1125" text-anchor="end" fill="#ffffff" font-size="20" font-weight="800">PECAHWARNA</text>
+    <text x="72" y="1280" fill="#64728a" font-size="16">Diunggah ${escapeXml(formatReportDate(design.createdAt))} • Laporan ${escapeXml(formatReportDate(generatedAt))}</text>
   </svg>`;
+}
+
+async function createPromoJpeg(svgMarkup: string): Promise<Blob> {
+  const svgUrl = URL.createObjectURL(new Blob([svgMarkup], { type: 'image/svg+xml' }));
+  try {
+    const image = new Image();
+    image.src = svgUrl;
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Gagal merender poster promo.'));
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      throw new Error('Browser tidak dapat menyiapkan gambar JPEG.');
+    }
+
+    context.fillStyle = '#f4f7ff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => blob
+          ? resolve(blob)
+          : reject(new Error('Gagal mengonversi poster promo menjadi JPEG.')),
+        'image/jpeg',
+        0.92,
+      );
+    });
+  } finally {
+    URL.revokeObjectURL(svgUrl);
+  }
 }
 
 export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
   const [events, setEvents] = useState<DownloadEvent[]>([]);
+  const [latestUploadedDesign, setLatestUploadedDesign] = useState<LatestUploadedDesign | null>(null);
   const [failedPreviews, setFailedPreviews] = useState<Set<number>>(() => new Set());
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [generatedAt] = useState(() => new Date());
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
-  const [promoPoster, setPromoPoster] = useState('');
+  const [promoPoster, setPromoPoster] = useState<Blob | null>(null);
   const [posterError, setPosterError] = useState<string | null>(null);
   const [posterRetryKey, setPosterRetryKey] = useState(0);
 
-  const promoDesigns = useMemo(() => {
-    const designsById = new Map<string, PromoDesign>();
-    for (const event of events) {
-      if (
-        event.source !== 'public' ||
-        !event.design_id ||
-        !event.catalog_created_at ||
-        !event.catalog_title ||
-        new Date(event.created_at).getTime() < new Date(event.catalog_created_at).getTime()
-      ) {
-        continue;
-      }
-
-      const design = designsById.get(event.design_id);
-      if (design) {
-        design.downloadCount += 1;
-        if (event.created_at > design.latestDownloadAt) {
-          design.latestDownloadAt = event.created_at;
+  const promoDesign = useMemo<PromoDesign | null>(
+    () => latestUploadedDesign
+      ? {
+          title: latestUploadedDesign.title,
+          previewUrl: latestUploadedDesign.preview_url,
+          downloadCount: latestUploadedDesign.download_count,
+          createdAt: latestUploadedDesign.created_at,
         }
-      } else {
-        designsById.set(event.design_id, {
-          id: event.design_id,
-          title: event.catalog_title,
-          previewUrl: event.preview_url,
-          downloadCount: 1,
-          latestDownloadAt: event.created_at,
-        });
-      }
-    }
-
-    return [...designsById.values()]
-      .sort((left, right) =>
-        right.downloadCount - left.downloadCount ||
-        right.latestDownloadAt.localeCompare(left.latestDownloadAt),
-      )
-      .slice(0, 3);
-  }, [events]);
-  const promoDownloadTotal = useMemo(
-    () => events.filter((event) =>
-      event.source === 'public' &&
-      event.design_id &&
-      event.catalog_created_at &&
-      event.catalog_title &&
-      new Date(event.created_at).getTime() >= new Date(event.catalog_created_at).getTime(),
-    ).length,
-    [events],
+      : null,
+    [latestUploadedDesign],
   );
-  const isPreparingPoster = !loading && promoDesigns.length > 0 && !promoPoster && !posterError;
+  const isPreparingPoster = !loading && Boolean(promoDesign) && !promoPoster && !posterError;
   useEffect(() => {
     let active = true;
     void import('../lib/designStore')
@@ -178,6 +171,7 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
         if (!active) return;
         setEvents(result.events);
         setTotal(result.total);
+        setLatestUploadedDesign(result.latestUploadedDesign);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -195,20 +189,24 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
-    if (promoDesigns.length === 0) {
+    if (!promoDesign) {
       return () => {
         active = false;
       };
     }
 
-    void Promise.all(promoDesigns.map(async (design) => ({
-      ...design,
-      previewUrl: design.previewUrl ? await fetchImageDataUrl(design.previewUrl) : null,
-    })))
-      .then((designsWithEmbeddedImages) => {
+    void (async () => {
+      const design = {
+        ...promoDesign,
+        previewUrl: promoDesign.previewUrl
+          ? await fetchImageDataUrl(promoDesign.previewUrl)
+          : null,
+      };
+      return createPromoJpeg(createPromoPoster(design, generatedAt));
+    })()
+      .then((poster) => {
         if (!active) return;
-        const poster = createPromoPoster(designsWithEmbeddedImages, generatedAt, promoDownloadTotal);
-        objectUrl = URL.createObjectURL(new Blob([poster], { type: 'image/svg+xml' }));
+        objectUrl = URL.createObjectURL(poster);
         setPromoPoster(poster);
         setPosterUrl(objectUrl);
         setPosterError(null);
@@ -222,14 +220,14 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [generatedAt, posterRetryKey, promoDesigns, promoDownloadTotal]);
+  }, [generatedAt, posterRetryKey, promoDesign]);
 
   const downloadPromoPoster = () => {
     if (!promoPoster) return;
-    const url = URL.createObjectURL(new Blob([promoPoster], { type: 'image/svg+xml' }));
+    const url = URL.createObjectURL(promoPoster);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `pecahwarna-promo-${new Date().toISOString().slice(0, 10)}.svg`;
+    link.download = `pecahwarna-promo-${new Date().toISOString().slice(0, 10)}.jpg`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -258,12 +256,12 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
       <section className="admin-promo-panel" aria-labelledby="admin-promo-title">
         <div className="admin-promo-copy">
           <span className="admin-promo-kicker"><Sparkles size={14} aria-hidden="true" /> SIAP DIBAGIKAN</span>
-          <h2 id="admin-promo-title">Kabar baik, karya baru sudah dilirik!</h2>
+          <h2 id="admin-promo-title">Angkat gambar terbaru ke publik!</h2>
           <p>
-            Poster promo otomatis menyorot desain katalog yang sudah diunduh pengunjung.
-            Angka unduhan hanya menghitung aktivitas publik terbaru yang tercatat.
+            Poster menampilkan gambar terakhir yang diunggah ke katalog, dengan warna visual mengikuti tema PecahWarna.
+            Jumlah unduhan menunjukkan unduhan publik untuk gambar tersebut.
           </p>
-          {promoDesigns.length > 0 ? (
+          {promoDesign ? (
             <>
               <button
                 type="button"
@@ -272,7 +270,7 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
                 disabled={isPreparingPoster || !promoPoster}
               >
                 <Download size={16} aria-hidden="true" />
-                {isPreparingPoster ? 'Menyiapkan poster…' : 'Unduh poster promo SVG'}
+                {isPreparingPoster ? 'Menyiapkan poster…' : 'Unduh poster promo JPEG'}
               </button>
               {posterError && (
                 <div className="admin-promo-error" role="alert">
@@ -292,18 +290,18 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
           ) : (
             <p className="admin-promo-empty">
               <Megaphone size={16} aria-hidden="true" />
-              Belum ada unduhan publik dari desain aktif. Poster akan tersedia setelah pengunjung mengunduh desain.
+              Belum ada gambar di katalog. Poster tersedia setelah gambar berhasil diunggah.
             </p>
           )}
-          {promoDesigns.length > 0 && (
+          {promoDesign && (
             <p className="admin-promo-meta">
-              {promoDesigns.length} desain pilihan · {promoDownloadTotal} unduhan publik
+              Gambar terakhir diunggah · {promoDesign.downloadCount} unduhan publik
             </p>
           )}
         </div>
         <div className="admin-promo-art">
-          {posterUrl ? (
-            <img src={posterUrl} alt="Pratinjau poster promo desain PecahWarna yang telah diunduh" />
+          {promoDesign && posterUrl ? (
+            <img src={posterUrl} alt="Pratinjau poster promo gambar terakhir yang diunggah ke katalog PecahWarna" />
           ) : (
             <div className="admin-promo-placeholder" aria-hidden="true">
               <Megaphone size={36} />

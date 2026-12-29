@@ -3895,11 +3895,11 @@ body {
   gap: 30px;
   overflow: hidden;
   padding: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--accent-border);
   border-radius: 20px;
   background:
-    radial-gradient(circle at 92% 7%, rgba(255, 202, 115, 0.2), transparent 28%),
-    linear-gradient(130deg, #142642 0%, #203d58 100%);
+    radial-gradient(circle at 92% 7%, rgba(187, 208, 255, 0.24), transparent 28%),
+    linear-gradient(130deg, var(--accent) 0%, var(--accent-hover) 100%);
   color: #fff;
   box-shadow: 0 18px 42px rgba(23, 40, 66, 0.13);
 }
@@ -3915,7 +3915,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #ffd275;
+  color: var(--accent-border);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -3934,7 +3934,7 @@ body {
 
 .admin-promo-copy > p:not(.admin-promo-empty, .admin-promo-meta) {
   max-width: 540px;
-  color: #d5deeb;
+  color: #e9f1ff;
   font-size: 13px;
   line-height: 1.65;
 }
@@ -3943,14 +3943,14 @@ body {
   min-height: 42px;
   padding: 0 16px;
   border: 0;
-  background: linear-gradient(105deg, #ffd275, #ffae76);
-  color: #26334c;
+  background: #fff;
+  color: var(--accent);
   font-weight: 750;
 }
 
 .admin-promo-download:hover {
-  background: linear-gradient(105deg, #ffe09f, #ffc092);
-  color: #26334c;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
 }
 
 .admin-promo-download:disabled {
@@ -3963,7 +3963,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  color: #ffe0d7;
+  color: #feeaea;
   font-size: 12px;
 }
 
@@ -3971,7 +3971,7 @@ body {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #ffd275;
+  color: var(--accent-border);
   font: inherit;
   font-weight: 750;
   text-decoration: underline;
@@ -3983,14 +3983,14 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #d5deeb;
+  color: #e9f1ff;
   font-size: 12px;
   line-height: 1.5;
 }
 
 .admin-promo-meta {
   margin-top: -5px !important;
-  color: #ffd275;
+  color: var(--accent-border);
   font-weight: 700;
 }
 
@@ -3998,10 +3998,10 @@ body {
   justify-self: end;
   width: min(100%, 242px);
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--border-light);
   border-radius: 12px;
-  background: #f4f6fb;
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.24);
+  background: var(--bg-app);
+  box-shadow: 0 18px 36px rgba(21, 94, 239, 0.2);
   transform: rotate(2deg);
 }
 

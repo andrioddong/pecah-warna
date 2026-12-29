@@ -50,6 +50,14 @@ export interface DownloadEvent {
   catalog_created_at: string | null;
 }
 
+export interface LatestUploadedDesign {
+  id: string;
+  title: string;
+  created_at: string;
+  preview_url: string;
+  download_count: number;
+}
+
 function openLocalDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 2);
@@ -650,7 +658,11 @@ export async function recordAnonymousDownload(record: DesignRecord): Promise<voi
   }
 }
 
-export async function fetchDownloadEvents(): Promise<{ total: number; events: DownloadEvent[] }> {
+export async function fetchDownloadEvents(): Promise<{
+  total: number;
+  events: DownloadEvent[];
+  latestUploadedDesign: LatestUploadedDesign | null;
+}> {
   if (!supabase) {
     throw new Error('Riwayat unduhan hanya tersedia saat terhubung ke Supabase.');
   }
@@ -708,6 +720,48 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
     }
   }
 
+  const { data: latestDesign, error: latestDesignError } = await client
+    .from(SUPABASE_TABLE)
+    .select('id, title, created_at, storage_path, preview_path')
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (latestDesignError) {
+    throw new Error(`Gagal memuat desain terbaru dari katalog: ${latestDesignError.message}`);
+  }
+
+  let latestUploadedDesign: LatestUploadedDesign | null = null;
+  if (
+    latestDesign &&
+    typeof latestDesign.id === 'string' &&
+    typeof latestDesign.title === 'string' &&
+    typeof latestDesign.created_at === 'string' &&
+    typeof latestDesign.storage_path === 'string'
+  ) {
+    const { count: downloadCount, error: downloadCountError } = await client
+      .from(DOWNLOAD_EVENTS_TABLE)
+      .select('id', { count: 'exact', head: true })
+      .eq('design_id', latestDesign.id)
+      .eq('source', 'public');
+
+    if (downloadCountError) {
+      throw new Error(`Gagal menghitung unduhan desain terbaru: ${downloadCountError.message}`);
+    }
+
+    const previewPath = typeof latestDesign.preview_path === 'string'
+      ? latestDesign.preview_path
+      : latestDesign.storage_path;
+    latestUploadedDesign = {
+      id: latestDesign.id,
+      title: latestDesign.title,
+      created_at: latestDesign.created_at,
+      preview_url: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
+      download_count: downloadCount ?? 0,
+    };
+  }
+
   const events = (data ?? []).map((row) => {
     const designId = typeof row.design_id === 'string' ? row.design_id : null;
     const catalogDesign = designId ? catalogDesignById.get(designId) : undefined;
@@ -724,7 +778,7 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
     };
   });
 
-  return { total: count ?? 0, events };
+  return { total: count ?? 0, events, latestUploadedDesign };
 }
 
 export async function uploadDesignSvg(
