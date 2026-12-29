@@ -683,7 +683,7 @@ export function GalleryView({
                       )}
                       <button
                         type="button"
-                        className={`btn btn-sm design-card-download${isDownloading ? ' is-downloading' : ''}`}
+                        className={`btn btn-primary btn-sm design-card-download${isDownloading ? ' is-downloading' : ''}`}
                         title={isDownloading ? 'Menyiapkan unduhan SVG…' : 'Unduh SVG master, lebar 6 cm'}
                         aria-label={isDownloading
                           ? `Menyiapkan unduhan SVG master ${design.title}`
