@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, Undo2, X } from 'lucide-react';
 import { LoadingAnimation } from './LoadingAnimation';
-import { mergeColorLayersWithKnockout, renderLayerPrimitivesMarkup } from '../lib/svgProcessor';
+import {
+  mergeColorLayersWithKnockout,
+  renderColorLayersMarkup,
+  renderLayerPrimitivesMarkup,
+} from '../lib/svgProcessor';
 import { isPureWhiteColor } from '../lib/colorNames';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -62,6 +66,8 @@ export function BatchPdfExportView({
   const [activeDesignId, setActiveDesignId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
   const [focusedLayerIds, setFocusedLayerIds] = useState<Record<string, string | null>>({});
+  const [layerUndoHistory, setLayerUndoHistory] = useState<Record<string, ColorLayer[][]>>({});
+  const [mergingDesignIds, setMergingDesignIds] = useState<string[]>([]);
   const downloadHandlerRef = useRef<() => void>(() => undefined);
   const hasMultiColorDesigns = items.some((item) => item.sourceLayers.length > 1);
   const exportDesigns = useMemo(
@@ -257,6 +263,7 @@ export function BatchPdfExportView({
           : [...selected, layerId],
       };
     });
+    setFocusedLayerIds((current) => ({ ...current, [designId]: null }));
   };
 
   const toggleLayerFocus = (designId: string, layerId: string) => {
@@ -276,6 +283,7 @@ export function BatchPdfExportView({
     setItems(nextItems);
     setSelectedLayerIds(({ [designId]: _removed, ...remaining }) => remaining);
     setFocusedLayerIds(({ [designId]: _removed, ...remaining }) => remaining);
+    setLayerUndoHistory(({ [designId]: _removed, ...remaining }) => remaining);
 
     if (activeDesignId === designId) {
       setActiveDesignId(nextItems[Math.min(removedIndex, nextItems.length - 1)]?.design.id ?? null);
@@ -287,6 +295,7 @@ export function BatchPdfExportView({
     if (selectedIds.length < 2) return;
     const item = items.find((entry) => entry.design.id === designId);
     if (!item) return;
+    setMergingDesignIds((current) => [...current, designId]);
     try {
       const mergedLayers = await mergeColorLayersWithKnockout(
         item.layers,
@@ -295,6 +304,13 @@ export function BatchPdfExportView({
         item.designWidthCm,
         item.designHeightCm,
       );
+      const mergedLayer = mergedLayers.find(
+        (layer) => !item.layers.some((source) => source.id === layer.id),
+      );
+      setLayerUndoHistory((current) => ({
+        ...current,
+        [designId]: [...(current[designId] ?? []), item.layers],
+      }));
       setItems((current) =>
         current.map((entry) =>
           entry.design.id === designId
@@ -302,7 +318,7 @@ export function BatchPdfExportView({
             : entry,
         ),
       );
-      setFocusedLayerIds((current) => ({ ...current, [designId]: null }));
+      setFocusedLayerIds((current) => ({ ...current, [designId]: mergedLayer?.id ?? null }));
       setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
     } catch (mergeError) {
       setError(
@@ -310,7 +326,27 @@ export function BatchPdfExportView({
           ? mergeError.message
           : 'Gagal menggabungkan warna.',
       );
+    } finally {
+      setMergingDesignIds((current) => current.filter((id) => id !== designId));
     }
+  };
+
+  const undoLastMerge = (designId: string) => {
+    const history = layerUndoHistory[designId] ?? [];
+    const previousLayers = history[history.length - 1];
+    if (!previousLayers) return;
+
+    setItems((current) =>
+      current.map((item) =>
+        item.design.id === designId ? { ...item, layers: previousLayers } : item,
+      ),
+    );
+    setLayerUndoHistory((current) => ({
+      ...current,
+      [designId]: (current[designId] ?? []).slice(0, -1),
+    }));
+    setFocusedLayerIds((current) => ({ ...current, [designId]: null }));
+    setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
   };
 
   const handleSheetKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -362,6 +398,7 @@ export function BatchPdfExportView({
     !loading &&
     !exporting &&
     updatingBlockIds.length === 0 &&
+    mergingDesignIds.length === 0 &&
     items.length >= 2 &&
     items.every((item) => item.layers.length > 0);
 
@@ -424,7 +461,11 @@ export function BatchPdfExportView({
                           aria-label={`Hapus sheet ${item.title} dari PDF massal`}
                           title={`Hapus ${item.title}`}
                           onClick={() => removeSheet(item.design.id)}
-                          disabled={exporting || updatingBlockIds.includes(item.design.id)}
+                          disabled={
+                            exporting ||
+                            updatingBlockIds.includes(item.design.id) ||
+                            mergingDesignIds.includes(item.design.id)
+                          }
                         >
                           <X size={12} aria-hidden="true" />
                         </button>
@@ -444,11 +485,31 @@ export function BatchPdfExportView({
                   (layer) => !isPureWhiteColor(layer.color),
                 );
                 const focusedLayer = editorLayers.find((layer) => layer.id === focusedLayerId);
-                const previewSrc = focusedLayer
+                const selectedEditorLayers = editorLayers.filter((layer) =>
+                  (selectedLayerIds[item.design.id] ?? []).includes(layer.id),
+                );
+                const dominantSelectedLayer = [...selectedEditorLayers].sort(
+                  (left, right) => right.primitives.length - left.primitives.length,
+                )[0];
+                const combinedPreviewLayers = dominantSelectedLayer
+                  ? selectedEditorLayers.map((layer) => ({
+                      ...layer,
+                      color: dominantSelectedLayer.color,
+                    }))
+                  : [];
+                const combinedPreview = !focusedLayer && combinedPreviewLayers.length >= 2;
+                const previewMarkup = focusedLayer
+                  ? renderLayerPrimitivesMarkup(focusedLayer, 'color')
+                  : combinedPreview
+                    ? renderColorLayersMarkup(combinedPreviewLayers)
+                    : null;
+                const previewSrc = previewMarkup
                   ? svgStringToDataUrl(
-                      `<svg xmlns="http://www.w3.org/2000/svg" width="${item.viewBox.width}" height="${item.viewBox.height}" viewBox="${item.viewBox.x} ${item.viewBox.y} ${item.viewBox.width} ${item.viewBox.height}">${renderLayerPrimitivesMarkup(focusedLayer, 'color')}</svg>`,
+                      `<svg xmlns="http://www.w3.org/2000/svg" width="${item.viewBox.width}" height="${item.viewBox.height}" viewBox="${item.viewBox.x} ${item.viewBox.y} ${item.viewBox.width} ${item.viewBox.height}">${previewMarkup}</svg>`,
                     )
                   : item.previewSrc;
+                const isMerging = mergingDesignIds.includes(item.design.id);
+                const hasMergeUndo = (layerUndoHistory[item.design.id] ?? []).length > 0;
                 return (
                   <div
                     className="batch-pdf-design-grid batch-pdf-sheet-panel"
@@ -459,11 +520,13 @@ export function BatchPdfExportView({
                   >
                     <div className="batch-pdf-design-row">
                       <div
-                        className={`batch-pdf-design-preview ${focusedLayer ? 'is-color-focused' : ''}`}
+                        className={`batch-pdf-design-preview ${focusedLayer || combinedPreview ? 'is-color-focused' : ''}`}
                         role="img"
                         aria-label={
                           focusedLayer
                             ? `Preview ${item.title}, fokus warna ${focusedLayer.name}`
+                            : combinedPreview
+                              ? `Preview ${item.title}, gabungan ${selectedEditorLayers.length} warna`
                             : `Preview desain ${item.title}`
                         }
                       >
@@ -523,7 +586,7 @@ export function BatchPdfExportView({
                                     ?.contourMm ?? 0
                                 }
                                 aria-label={`Kontur BLOK ${item.title} dalam milimeter`}
-                                disabled={exporting}
+                                disabled={exporting || isMerging}
                                 onChange={(event) => {
                                   const value = event.target.value;
                                   if (value.trim() === '') return;
@@ -542,7 +605,11 @@ export function BatchPdfExportView({
                                   item.layers.find((layer) => layer.kind === 'base-block')
                                     ?.fillHoles ?? false
                                 }
-                                disabled={exporting || updatingBlockIds.includes(item.design.id)}
+                                disabled={
+                                  exporting ||
+                                  updatingBlockIds.includes(item.design.id) ||
+                                  isMerging
+                                }
                                 onChange={(event) =>
                                   void toggleBaseBlockFillHoles(
                                     item.design.id,
@@ -568,9 +635,21 @@ export function BatchPdfExportView({
                                       ...current,
                                       [item.design.id]: null,
                                     }))}
-                                    disabled={exporting}
+                                    disabled={exporting || isMerging}
                                   >
                                     Tampilkan semua
+                                  </button>
+                                )}
+                                {hasMergeUndo && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => undoLastMerge(item.design.id)}
+                                    disabled={exporting || isMerging}
+                                    aria-label={`Urungkan penggabungan warna terakhir pada ${item.title}`}
+                                  >
+                                    <Undo2 size={14} aria-hidden="true" />
+                                    Undo gabung
                                   </button>
                                 )}
                                 {(selectedLayerIds[item.design.id] ?? []).length >= 2 && (
@@ -578,7 +657,7 @@ export function BatchPdfExportView({
                                     type="button"
                                     className="btn btn-primary btn-sm"
                                     onClick={() => mergeSelectedLayers(item.design.id)}
-                                    disabled={exporting}
+                                    disabled={exporting || isMerging}
                                   >
                                     Gabung {(selectedLayerIds[item.design.id] ?? []).length}
                                   </button>
@@ -602,7 +681,7 @@ export function BatchPdfExportView({
                                             checked={(selectedLayerIds[item.design.id] ?? []).includes(layer.id)}
                                             onChange={() => toggleLayerSelection(item.design.id, layer.id)}
                                             aria-label={`Pilih warna ${layer.name} untuk digabung di ${item.title}`}
-                                            disabled={exporting}
+                                            disabled={exporting || isMerging}
                                           />
                                         </label>
                                         <button
@@ -613,7 +692,7 @@ export function BatchPdfExportView({
                                           aria-pressed={focusedLayerId === layer.id}
                                           title={`Fokus preview: ${layer.name}`}
                                           onClick={() => toggleLayerFocus(item.design.id, layer.id)}
-                                          disabled={exporting}
+                                          disabled={exporting || isMerging}
                                         />
                                         <input
                                           className="input batch-pdf-layer-name"
@@ -637,7 +716,7 @@ export function BatchPdfExportView({
                             )}
                             <p className="batch-pdf-layer-help">
                               Klik swatch untuk fokus preview. Centang minimal dua warna untuk
-                              menggabungkannya di PDF ini.
+                              melihat pratinjau gabungan, lalu gabungkan warna di PDF ini.
                             </p>
                         </div>
                       </div>

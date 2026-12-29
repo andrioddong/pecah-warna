@@ -71,6 +71,7 @@ interface ReviewViewProps {
 type ReviewViewFilter = 'both' | 'color' | 'bw';
 type LayerContourResult = {
   contourMm: number;
+  sourcePrimitives: ColorLayer['primitives'];
   primitives: ColorLayer['primitives'];
   error?: string;
 };
@@ -133,7 +134,9 @@ export function ReviewView({
     () =>
       layers.map((layer) => {
         const result = contourResults[layer.id];
-        return layer.contourMm && result?.contourMm === layer.contourMm
+        return layer.contourMm &&
+          result?.contourMm === layer.contourMm &&
+          result.sourcePrimitives === layer.primitives
           ? { ...layer, primitives: result.primitives }
           : layer;
       }),
@@ -166,11 +169,15 @@ export function ReviewView({
   const pendingContourLayers = layers.filter(
     (layer) =>
       layer.contourMm &&
-      contourResults[layer.id]?.contourMm !== layer.contourMm,
+      (contourResults[layer.id]?.contourMm !== layer.contourMm ||
+        contourResults[layer.id]?.sourcePrimitives !== layer.primitives),
   );
   const contourErrors = layers.flatMap((layer) => {
     const result = contourResults[layer.id];
-    return layer.contourMm && result?.contourMm === layer.contourMm && result.error
+    return layer.contourMm &&
+      result?.contourMm === layer.contourMm &&
+      result.sourcePrimitives === layer.primitives &&
+      result.error
       ? [`${layer.name}: ${result.error}`]
       : [];
   });
@@ -186,7 +193,8 @@ export function ReviewView({
     const pending = layers.filter(
       (layer) =>
         layer.contourMm &&
-        contourResults[layer.id]?.contourMm !== layer.contourMm,
+        (contourResults[layer.id]?.contourMm !== layer.contourMm ||
+          contourResults[layer.id]?.sourcePrimitives !== layer.primitives),
     );
     if (pending.length === 0) return;
 
@@ -201,12 +209,13 @@ export function ReviewView({
             designHeightCm,
             contourMm,
           );
-          return [layer.id, { contourMm, primitives }];
+          return [layer.id, { contourMm, sourcePrimitives: layer.primitives, primitives }];
         } catch (error) {
           return [
             layer.id,
             {
               contourMm,
+              sourcePrimitives: layer.primitives,
               primitives: layer.primitives,
               error: error instanceof Error ? error.message : 'Gagal membuat kontur.',
             },
