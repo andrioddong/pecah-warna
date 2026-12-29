@@ -110,6 +110,7 @@ export function ReviewView({
   const [focusedContourLayerId, setFocusedContourLayerId] = useState<string | null>(null);
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
   const [objectSelectionMode, setObjectSelectionMode] = useState<'single' | 'multiple'>('single');
+  const [contourDrafts, setContourDrafts] = useState<Record<string, string>>({});
   const [selectedPrimitiveIds, setSelectedPrimitiveIds] = useState<string[]>([]);
   const [targetLayerId, setTargetLayerId] = useState('');
   const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
@@ -166,6 +167,7 @@ export function ReviewView({
     ),
     [layersWithContours],
   );
+  const hasMergedLayers = layers.some((layer) => layer.originalColors.length > 1);
   const pendingContourLayers = layers.filter(
     (layer) =>
       layer.contourMm &&
@@ -1034,12 +1036,28 @@ export function ReviewView({
                         type="number"
                         step="0.1"
                         className="input layer-contour-input"
-                        value={layer.contourMm ?? 0}
+                        value={contourDrafts[layer.id] ?? layer.contourMm ?? 0}
                         aria-label={`Kontur warna ${layer.name} dalam milimeter`}
-                        onFocus={() => setFocusedContourLayerId(layer.id)}
-                        onBlur={() => setFocusedContourLayerId(null)}
+                        onFocus={() => {
+                          setFocusedContourLayerId(layer.id);
+                          setContourDrafts((current) => ({
+                            ...current,
+                            [layer.id]: String(layer.contourMm ?? 0),
+                          }));
+                        }}
+                        onBlur={() => {
+                          setFocusedContourLayerId(null);
+                          setContourDrafts((current) => {
+                            const { [layer.id]: _draft, ...remaining } = current;
+                            return remaining;
+                          });
+                        }}
                         onChange={(event) => {
                           const rawValue = event.target.value;
+                          setContourDrafts((current) => ({
+                            ...current,
+                            [layer.id]: rawValue,
+                          }));
                           if (rawValue.trim() === '') return;
                           const contourMm = Number(rawValue);
                           if (!Number.isFinite(contourMm)) return;
@@ -1150,6 +1168,38 @@ export function ReviewView({
 
         {/* Right Review Panels */}
         <div className="review-detail-rail">
+          {hasMergedLayers && (
+            <article className="plate-card">
+              <div className="plate-header">
+                <div className="plate-header-left">
+                  <span className="plate-name">Pratinjau hasil gabungan</span>
+                </div>
+                <span className="mono" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                  {finalLayers.length} warna
+                </span>
+              </div>
+              <div className="plate-body cols-1">
+                <div className="plate-panel">
+                  <div
+                    className="plate-artboard"
+                    style={{
+                      background:
+                        shirtBgColor === TRANSPARENT_BACKGROUND ? 'transparent' : shirtBgColor,
+                    }}
+                  >
+                    <svg
+                      viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
+                      role="img"
+                      aria-label="Pratinjau desain penuh setelah warna digabung"
+                      dangerouslySetInnerHTML={{
+                        __html: `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderColorLayersMarkup(finalLayers)}</g>`,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </article>
+          )}
           {/* Detailed Plate Cards */}
           {finalLayers.length === 0 ? (
             <div className="empty-state">

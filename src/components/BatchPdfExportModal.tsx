@@ -62,6 +62,7 @@ export function BatchPdfExportView({
   const [includeSourceArtwork, setIncludeSourceArtwork] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [blockErrors, setBlockErrors] = useState<Record<string, string>>({});
+  const [contourDrafts, setContourDrafts] = useState<Record<string, string>>({});
   const [updatingBlockIds, setUpdatingBlockIds] = useState<string[]>([]);
   const [activeDesignId, setActiveDesignId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
@@ -588,20 +589,37 @@ export function BatchPdfExportView({
                                 type="number"
                                 step="0.1"
                                 className="input layer-contour-input"
-                                value={
+                                value={contourDrafts[item.design.id] ??
                                   item.layers.find((layer) => layer.kind === 'base-block')
-                                    ?.contourMm ?? 0
-                                }
+                                    ?.contourMm ?? 0}
                                 aria-label={`Kontur BLOK ${item.title} dalam milimeter`}
                                 disabled={exporting || isMerging}
+                                onFocus={() => {
+                                  const baseBlock = item.layers.find(
+                                    (layer) => layer.kind === 'base-block',
+                                  );
+                                  setContourDrafts((current) => ({
+                                    ...current,
+                                    [item.design.id]: String(baseBlock?.contourMm ?? 0),
+                                  }));
+                                }}
+                                onBlur={() => {
+                                  setContourDrafts((current) => {
+                                    const { [item.design.id]: _draft, ...remaining } = current;
+                                    return remaining;
+                                  });
+                                }}
                                 onChange={(event) => {
                                   const value = event.target.value;
+                                  setContourDrafts((current) => ({
+                                    ...current,
+                                    [item.design.id]: value,
+                                  }));
                                   if (value.trim() === '') return;
-                                  updateLayerContour(
-                                    item.design.id,
-                                    'base-block',
-                                    Number(value),
-                                  );
+                                  const contourMm = Number(value);
+                                  if (Number.isFinite(contourMm)) {
+                                    updateLayerContour(item.design.id, 'base-block', contourMm);
+                                  }
                                 }}
                               />
                             </label>
