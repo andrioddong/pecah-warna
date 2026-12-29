@@ -18,6 +18,7 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Trash2,
   Undo2,
   Unlock,
 } from 'lucide-react';
@@ -1221,6 +1222,16 @@ export function ConfigureView({
                 onChange={(strokeMm) => onChangeCrossConfig({ ...crossConfig, strokeMm })}
               />
             </div>
+            {selectedPointId && crossConfig.points.some((point) => point.id === selectedPointId) && (
+              <button
+                type="button"
+                className="btn btn-danger-ghost btn-sm mobile-cross-delete"
+                onClick={() => removePoint(selectedPointId)}
+              >
+                <Trash2 size={14} />
+                Hapus cross terpilih
+              </button>
+            )}
           </div>
 
           <button

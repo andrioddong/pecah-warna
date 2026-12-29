@@ -975,6 +975,10 @@ button {
   margin-top: 12px;
 }
 
+.mobile-cross-delete {
+  display: none;
+}
+
 .cross-tool-buttons {
   display: inline-flex;
   align-items: center;
@@ -2992,6 +2996,13 @@ button {
 
   .workbench {
     grid-template-columns: 1fr;
+  }
+
+  .mobile-cross-delete {
+    display: inline-flex;
+    min-height: 40px;
+    margin-top: 12px;
+    border-color: var(--danger-soft);
   }
 
   .review-workbench {
