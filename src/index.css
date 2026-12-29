@@ -3888,6 +3888,139 @@ body {
   letter-spacing: 0.1em;
 }
 
+.admin-promo-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 310px);
+  align-items: center;
+  gap: 30px;
+  overflow: hidden;
+  padding: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 92% 7%, rgba(255, 202, 115, 0.2), transparent 28%),
+    linear-gradient(130deg, #142642 0%, #203d58 100%);
+  color: #fff;
+  box-shadow: 0 18px 42px rgba(23, 40, 66, 0.13);
+}
+
+.admin-promo-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.admin-promo-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffd275;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.admin-promo-copy h2,
+.admin-promo-copy p {
+  margin: 0;
+}
+
+.admin-promo-copy h2 {
+  max-width: 470px;
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.18;
+}
+
+.admin-promo-copy > p:not(.admin-promo-empty, .admin-promo-meta) {
+  max-width: 540px;
+  color: #d5deeb;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.admin-promo-download {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  background: linear-gradient(105deg, #ffd275, #ffae76);
+  color: #26334c;
+  font-weight: 750;
+}
+
+.admin-promo-download:hover {
+  background: linear-gradient(105deg, #ffe09f, #ffc092);
+  color: #26334c;
+}
+
+.admin-promo-download:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.admin-promo-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #ffe0d7;
+  font-size: 12px;
+}
+
+.admin-promo-error button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffd275;
+  font: inherit;
+  font-weight: 750;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-promo-empty,
+.admin-promo-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d5deeb;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.admin-promo-meta {
+  margin-top: -5px !important;
+  color: #ffd275;
+  font-weight: 700;
+}
+
+.admin-promo-art {
+  justify-self: end;
+  width: min(100%, 242px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: #f4f6fb;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.24);
+  transform: rotate(2deg);
+}
+
+.admin-promo-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.admin-promo-placeholder {
+  display: grid;
+  min-height: 180px;
+  place-content: center;
+  gap: 10px;
+  color: #72809b;
+  font-size: 12px;
+  text-align: center;
+}
+
 .admin-downloads-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border-light);
@@ -4016,6 +4149,17 @@ body {
 @media (max-width: 640px) {
   .admin-downloads-heading {
     padding: 18px;
+  }
+
+  .admin-promo-panel {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 22px;
+  }
+
+  .admin-promo-art {
+    justify-self: center;
+    width: min(76%, 220px);
   }
 
   .admin-downloads-table {

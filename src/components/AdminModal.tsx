@@ -193,7 +193,7 @@ export function AdminModal({
                   className="btn btn-secondary btn-full"
                   onClick={onOpenDownloads}
                 >
-                  Lihat Riwayat Unduhan
+                  Laporan Promo &amp; Riwayat Unduhan
                 </button>
               )}
               {auth.mode === 'supabase' && (

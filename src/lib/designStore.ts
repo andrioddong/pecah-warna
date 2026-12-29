@@ -40,11 +40,14 @@ export interface PreviewBackfillResult {
 
 export interface DownloadEvent {
   id: number;
+  design_id: string | null;
   design_title: string;
   file_name: string;
   created_at: string;
   source: 'admin' | 'public' | null;
   preview_url: string | null;
+  catalog_title: string | null;
+  catalog_created_at: string | null;
 }
 
 function openLocalDb(): Promise<IDBDatabase> {
@@ -668,12 +671,15 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
       .map((row) => row.design_id)
       .filter((id): id is string => typeof id === 'string'),
   )];
-  const previewUrlByDesignId = new Map<string, string>();
+  const catalogDesignById = new Map<
+    string,
+    { title: string; createdAt: string; previewUrl: string }
+  >();
 
   if (designIds.length > 0) {
     const { data: designs, error: designsError } = await client
       .from(SUPABASE_TABLE)
-      .select('id, storage_path, preview_path')
+      .select('id, title, created_at, storage_path, preview_path')
       .in('id', designIds);
 
     if (designsError) {
@@ -683,30 +689,38 @@ export async function fetchDownloadEvents(): Promise<{ total: number; events: Do
     for (const design of designs ?? []) {
       if (
         typeof design.id === 'string' &&
+        typeof design.title === 'string' &&
+        typeof design.created_at === 'string' &&
         typeof design.storage_path === 'string'
       ) {
         const previewPath = typeof design.preview_path === 'string'
           ? design.preview_path
           : design.storage_path;
-        previewUrlByDesignId.set(
+        catalogDesignById.set(
           design.id,
-          client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
+          {
+            title: design.title,
+            createdAt: design.created_at,
+            previewUrl: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
+          },
         );
       }
     }
   }
 
   const events = (data ?? []).map((row) => {
-    const previewUrl = typeof row.design_id === 'string'
-      ? previewUrlByDesignId.get(row.design_id)
-      : undefined;
+    const designId = typeof row.design_id === 'string' ? row.design_id : null;
+    const catalogDesign = designId ? catalogDesignById.get(designId) : undefined;
     return {
       id: row.id as number,
+      design_id: designId,
       design_title: row.design_title as string,
       file_name: row.file_name as string,
       created_at: row.created_at as string,
       source: row.source === 'admin' || row.source === 'public' ? row.source : null,
-      preview_url: previewUrl ?? null,
+      preview_url: catalogDesign?.previewUrl ?? null,
+      catalog_title: catalogDesign?.title ?? null,
+      catalog_created_at: catalogDesign?.createdAt ?? null,
     };
   });
 
