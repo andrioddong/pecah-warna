@@ -2387,16 +2387,7 @@ button {
   justify-self: center;
 }
 
-.batch-pdf-fill-holes {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0;
-  color: var(--ink-secondary);
-  font-size: 12px;
-}
-
-.batch-pdf-block-contour {
+.batch-pdf-white-contour {
   display: flex;
   align-items: center;
   justify-content: space-between;

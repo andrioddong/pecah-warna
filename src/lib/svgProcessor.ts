@@ -523,6 +523,9 @@ export function separateSvgColors(rawSvg: string): {
   const { meta, primitivesByColor, orderedColors } = extractSvgPrimitivesAndMeta(rawSvg);
   const parsedSvg = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
   const namesMetadata = parsedSvg.querySelector('metadata#pecahwarna-color-names');
+  const whiteUnderbaseColor = normalizeColor(
+    parsedSvg.querySelector('metadata#pecahwarna-white-underbase-color')?.textContent,
+  );
   let savedNames: Record<string, string> = {};
   if (namesMetadata?.textContent) {
     let parsedNames: unknown;
@@ -549,18 +552,23 @@ export function separateSvgColors(rawSvg: string): {
   // Deduplicate Indonesian names if two distinct shades map to the same name
   const nameCounts = new Map<string, number>();
   const layers: ColorLayer[] = orderedColors.map((hex, idx) => {
+    const isWhiteUnderbase = hex.toUpperCase() === whiteUnderbaseColor;
     const savedName = savedNames[hex.toUpperCase()];
     if (savedName !== undefined) {
       const currentColorName = getColorNameId(hex);
       return {
         id: `layer-${idx}-${hex.replace('#', '')}`,
-        name:
-          savedName === 'Merah tua' && currentColorName === 'Hitam'
+        name: isWhiteUnderbase
+          ? 'BLOK'
+          : savedName === 'Merah tua' && currentColorName === 'Hitam'
             ? currentColorName
             : savedName,
         color: hex,
+        ...(isWhiteUnderbase
+          ? { kind: 'white-underbase' as const, contourMm: -0.3 }
+          : {}),
         originalColors: [hex],
-        visible: hex.toUpperCase() !== '#FFFFFF',
+        visible: true,
         primitives: primitivesByColor.get(hex) ?? [],
       };
     }
@@ -572,10 +580,13 @@ export function separateSvgColors(rawSvg: string): {
 
     return {
       id: `layer-${idx}-${hex.replace('#', '')}`,
-      name: displayName,
+      name: isWhiteUnderbase ? 'BLOK' : displayName,
       color: hex,
+      ...(isWhiteUnderbase
+        ? { kind: 'white-underbase' as const, contourMm: -0.3 }
+        : {}),
       originalColors: [hex],
-      visible: hex.toUpperCase() !== '#FFFFFF',
+      visible: true,
       primitives: primitivesByColor.get(hex) ?? [],
     };
   });
@@ -583,19 +594,19 @@ export function separateSvgColors(rawSvg: string): {
   return { viewBox: meta.viewBox, layers };
 }
 
-export function isBaseBlockDisabled(rawSvg: string): boolean {
+export function isWhiteUnderbaseDisabled(rawSvg: string): boolean {
   const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
-  const metadata = doc.querySelector('metadata#pecahwarna-base-block');
+  const metadata =
+    doc.querySelector('metadata#pecahwarna-white-underbase') ??
+    doc.querySelector('metadata#pecahwarna-base-block');
   return metadata?.textContent?.trim() === 'disabled';
 }
 
-export async function buildBaseBlockLayer(
+export async function buildWhiteUnderbaseLayer(
   sourceLayers: ColorLayer[],
   viewBox: { x: number; y: number; width: number; height: number },
   designWidthCm: number,
   designHeightCm: number,
-  color = '#f0f0f0',
-  fillHoles = false,
 ): Promise<ColorLayer> {
   if (
     !Number.isFinite(designWidthCm) ||
@@ -603,10 +614,10 @@ export async function buildBaseBlockLayer(
     !Number.isFinite(designHeightCm) ||
     designHeightCm <= 0
   ) {
-    throw new Error('Ukuran desain harus valid untuk membuat BLOK.');
+    throw new Error('Ukuran desain harus valid untuk membentuk layer putih.');
   }
   if (sourceLayers.length === 0) {
-    throw new Error('Tidak ada pecahan warna untuk membentuk BLOK.');
+    throw new Error('Tidak ada pecahan warna untuk membentuk layer putih.');
   }
 
   const { default: paper } = await import('paper');
@@ -641,7 +652,7 @@ export async function buildBaseBlockLayer(
       let shape: paper.PathItem | null = null;
       if (item.fillColor) {
         shape = item.clone({ insert: false });
-        shape.fillColor = color;
+        shape.fillColor = '#F0F0F0';
         shape.strokeColor = null;
       } else if (item.strokeColor) {
         shape = item.outline({
@@ -651,7 +662,7 @@ export async function buildBaseBlockLayer(
           miterLimit: item.miterLimit,
           insert: false,
         });
-        shape.fillColor = color;
+        shape.fillColor = '#F0F0F0';
         shape.strokeColor = null;
       }
       if (!shape) continue;
@@ -662,14 +673,7 @@ export async function buildBaseBlockLayer(
     }
 
     if (!silhouette || silhouette.isEmpty()) {
-      throw new Error('Tidak dapat membentuk siluet BLOK dari pecahan warna desain ini.');
-    }
-
-    if (fillHoles && silhouette instanceof scope.CompoundPath) {
-      for (const contour of silhouette.children) {
-        if (contour instanceof scope.Path) contour.clockwise = true;
-      }
-      silhouette.fillRule = 'nonzero';
+      throw new Error('Tidak dapat membentuk layer putih gabungan dari desain ini.');
     }
 
     silhouette.transform(
@@ -685,33 +689,31 @@ export async function buildBaseBlockLayer(
 
     const attributes: Record<string, string> = {
       d: silhouette.pathData,
-      fill: color,
+      fill: '#F0F0F0',
       stroke: 'none',
     };
-    if (fillHoles) {
-      attributes['fill-rule'] = 'nonzero';
-    } else if (silhouette.fillRule && silhouette.fillRule !== 'nonzero') {
+    if (silhouette.fillRule && silhouette.fillRule !== 'nonzero') {
       attributes['fill-rule'] = silhouette.fillRule;
     }
 
     return {
-      id: 'base-block',
-      kind: 'base-block',
-      fillHoles,
+      id: sourceLayers.find((layer) => layer.color.toUpperCase() === '#FFFFFF')?.id
+        ?? 'white-underbase',
+      kind: 'white-underbase',
       contourMm: -0.3,
       name: 'BLOK',
-      color,
+      color: '#F0F0F0',
       originalColors: Array.from(
         new Set(sourceLayers.flatMap((layer) => layer.originalColors)),
       ),
       visible: true,
       primitives: [
         {
-          id: 'base-block-silhouette',
+          id: 'white-underbase-silhouette',
           tagName: 'path',
           attributes,
           paintType: 'fill',
-          originalColor: color,
+          originalColor: '#F0F0F0',
           order: Math.min(
             ...sourceLayers.flatMap((layer) =>
               layer.primitives.map((primitive) => primitive.order),
@@ -741,17 +743,17 @@ export function mergeColorLayers(
 
   // Choose dominant layer (most primitives) as default color if not explicitly given
   const dominant = [...toMerge].sort((a, b) => b.primitives.length - a.primitives.length)[0];
-  const baseBlock = toMerge.find((layer) => layer.kind === 'base-block');
+  const whiteUnderbase = toMerge.find((layer) => layer.kind === 'white-underbase');
   const mergedColor = normalizeColor(targetColor) ?? dominant.color;
   const mergedName = targetName?.trim() || dominant.name;
   const contourPrimitiveIds = Array.from(
     new Set([
       ...toMerge.flatMap((layer) => layer.contourPrimitiveIds ?? []),
-      ...(baseBlock?.primitives.map((primitive) => primitive.id) ?? []),
+      ...(whiteUnderbase?.primitives.map((primitive) => primitive.id) ?? []),
     ]),
   );
   const contourSource =
-    baseBlock ?? toMerge.find((layer) => layer.contourPrimitiveIds?.length);
+    whiteUnderbase ?? toMerge.find((layer) => layer.contourPrimitiveIds?.length);
 
   const combinedPrimitives = toMerge
     .flatMap((l) => l.primitives)
@@ -797,11 +799,11 @@ export async function mergeColorLayersWithKnockout(
     (layer) => !layers.some((source) => source.id === layer.id),
   );
   if (!mergedLayer) return mergedLayers;
-  const blockLayer = layers.find(
-    (layer) => selectedIds.has(layer.id) && layer.kind === 'base-block',
+  const whiteUnderbase = layers.find(
+    (layer) => selectedIds.has(layer.id) && layer.kind === 'white-underbase',
   );
   const otherSelectedLayers = layers.filter(
-    (layer) => selectedIds.has(layer.id) && layer.kind !== 'base-block',
+    (layer) => selectedIds.has(layer.id) && layer.kind !== 'white-underbase',
   );
   const mergedPrimitives = await uniteLayerPrimitives(
     mergedLayer,
@@ -813,9 +815,9 @@ export async function mergeColorLayersWithKnockout(
   const fusedLayer: ColorLayer = {
     ...mergedLayer,
     primitives: mergedPrimitives,
-    ...(blockLayer
+    ...(whiteUnderbase
       ? {
-          contourSourcePrimitives: blockLayer.primitives,
+          contourSourcePrimitives: whiteUnderbase.primitives,
           contourOtherPrimitives: otherSelectedLayers.flatMap(
             (layer) => layer.primitives,
           ),
@@ -872,15 +874,15 @@ export function autoMergeSimilarLayers(layers: ColorLayer[], threshold: number):
   return groups.map((grp) => {
     if (grp.length === 1) return grp[0];
     const dominant = [...grp].sort((a, b) => b.primitives.length - a.primitives.length)[0];
-    const baseBlock = grp.find((layer) => layer.kind === 'base-block');
+    const whiteUnderbase = grp.find((layer) => layer.kind === 'white-underbase');
     const contourPrimitiveIds = Array.from(
       new Set([
         ...grp.flatMap((layer) => layer.contourPrimitiveIds ?? []),
-        ...(baseBlock?.primitives.map((primitive) => primitive.id) ?? []),
+        ...(whiteUnderbase?.primitives.map((primitive) => primitive.id) ?? []),
       ]),
     );
     const contourSource =
-      baseBlock ?? grp.find((layer) => layer.contourPrimitiveIds?.length);
+      whiteUnderbase ?? grp.find((layer) => layer.contourPrimitiveIds?.length);
     return {
       id: `auto-${dominant.id}`,
       name: dominant.name,
@@ -1035,7 +1037,7 @@ export function serializeColorLayersToSvg(
   viewBox: { x: number; y: number; width: number; height: number },
 ): string {
   const editableLayers = layers.filter(
-    (layer) => layer.kind !== 'base-block' && layer.visible,
+    (layer) => layer.visible,
   );
   const artwork = editableLayers
     .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
@@ -1044,12 +1046,13 @@ export function serializeColorLayersToSvg(
     editableLayers.map((layer) => [layer.color.toUpperCase(), layer.name]),
   );
   const metadata = `<metadata id="pecahwarna-color-names">${escapeXmlAttr(JSON.stringify(savedNames))}</metadata>`;
-  const baseBlockMetadata = layers.some(
-    (layer) => layer.kind === 'base-block' && layer.visible,
-  )
-    ? ''
-    : '<metadata id="pecahwarna-base-block">disabled</metadata>';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}">${metadata}${baseBlockMetadata}${artwork}</svg>`;
+  const whiteUnderbaseLayer = layers.find(
+    (layer) => layer.kind === 'white-underbase' && layer.visible,
+  );
+  const whiteUnderbaseMetadata = whiteUnderbaseLayer
+    ? `<metadata id="pecahwarna-white-underbase-color">${whiteUnderbaseLayer.color}</metadata>`
+    : '<metadata id="pecahwarna-white-underbase">disabled</metadata>';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}">${metadata}${whiteUnderbaseMetadata}${artwork}</svg>`;
 }
 
 export async function buildLayerContourPrimitives(
@@ -1179,14 +1182,6 @@ export async function buildLayerContourPrimitives(
 
     if (result.isEmpty()) return [];
 
-    const fillBaseBlockHoles = layer.kind === 'base-block' && layer.fillHoles;
-    if (fillBaseBlockHoles && result instanceof scope.CompoundPath) {
-      for (const contour of result.children) {
-        if (contour instanceof scope.Path) contour.clockwise = true;
-      }
-      result.fillRule = 'nonzero';
-    }
-
     result.transform(
       new scope.Matrix(
         1 / (scaleX * paperUnitsPerCm),
@@ -1203,9 +1198,7 @@ export async function buildLayerContourPrimitives(
       fill: layer.color,
       stroke: 'none',
     };
-    if (fillBaseBlockHoles) {
-      attributes['fill-rule'] = 'nonzero';
-    } else if (result.fillRule && result.fillRule !== 'nonzero') {
+    if (result.fillRule && result.fillRule !== 'nonzero') {
       attributes['fill-rule'] = result.fillRule;
     }
 

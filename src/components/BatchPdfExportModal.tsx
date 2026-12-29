@@ -61,9 +61,7 @@ export function BatchPdfExportView({
   const [exporting, setExporting] = useState(false);
   const [includeSourceArtwork, setIncludeSourceArtwork] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [blockErrors, setBlockErrors] = useState<Record<string, string>>({});
   const [contourDrafts, setContourDrafts] = useState<Record<string, string>>({});
-  const [updatingBlockIds, setUpdatingBlockIds] = useState<string[]>([]);
   const [activeDesignId, setActiveDesignId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<Record<string, string[]>>({});
   const [focusedLayerIds, setFocusedLayerIds] = useState<Record<string, string | null>>({});
@@ -80,7 +78,7 @@ export function BatchPdfExportView({
             ? item.sourceLayers
             : [],
         layers: item.layers.filter(
-          (layer) => layer.visible && !isPureWhiteColor(layer.color),
+          (layer) => layer.visible,
         ),
       })),
     [includeSourceArtwork, items],
@@ -106,25 +104,31 @@ export function BatchPdfExportView({
           async (catalogDesign): Promise<BatchDesignSetup> => {
             const design = await designStore.fetchDesignSvg(catalogDesign);
             const separated = svgProcessor.separateSvgColors(design.svgContent);
-            const baseBlockDisabled = svgProcessor.isBaseBlockDisabled(design.svgContent);
+            const whiteUnderbaseDisabled = svgProcessor.isWhiteUnderbaseDisabled(design.svgContent);
+            const whiteLayerIndex = separated.layers.findIndex(
+              (layer) =>
+                layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
+            );
             const viewBox = svgProcessor.getSvgArtworkBounds(
               design.svgContent,
               separated.viewBox,
             );
             const aspectRatio = viewBox.width / viewBox.height;
             const defaultWidthCm = 20;
-            const layers: ColorLayer[] =
-              separated.layers.length > 1 && !baseBlockDisabled
-                ? [
-                    await svgProcessor.buildBaseBlockLayer(
-                      separated.layers,
-                      viewBox,
-                      defaultWidthCm,
-                      Number((defaultWidthCm / aspectRatio).toFixed(2)),
-                    ),
-                    ...separated.layers,
-                  ]
-                : separated.layers;
+            const layers: ColorLayer[] = [...separated.layers];
+            if (
+              separated.layers.length > 1 &&
+              whiteLayerIndex >= 0 &&
+              !whiteUnderbaseDisabled
+            ) {
+              layers[whiteLayerIndex] =
+                await svgProcessor.buildWhiteUnderbaseLayer(
+                  separated.layers,
+                  viewBox,
+                  defaultWidthCm,
+                  Number((defaultWidthCm / aspectRatio).toFixed(2)),
+                );
+            }
             return {
               design,
               previewSrc: svgStringToDataUrl(design.svgContent),
@@ -209,49 +213,6 @@ export function BatchPdfExportView({
           : item,
       ),
     );
-  };
-
-  const toggleBaseBlockFillHoles = async (designId: string, fillHoles: boolean) => {
-    const item = items.find((entry) => entry.design.id === designId);
-    if (!item) return;
-
-    setUpdatingBlockIds((current) => [...current, designId]);
-    setBlockErrors((current) => ({ ...current, [designId]: '' }));
-    try {
-      const { buildBaseBlockLayer } = await import('../lib/svgProcessor');
-      const currentBlock = item.layers.find((layer) => layer.kind === 'base-block');
-      const sourceLayers = item.layers.filter((layer) => layer.kind !== 'base-block');
-      const rebuiltBlock = await buildBaseBlockLayer(
-        sourceLayers.length > 0 ? sourceLayers : currentBlock ? [currentBlock] : [],
-        item.viewBox,
-        item.designWidthCm,
-        item.designHeightCm,
-        currentBlock?.color ?? '#f0f0f0',
-        fillHoles,
-      );
-      setItems((current) =>
-        current.map((entry) =>
-          entry.design.id === designId
-            ? {
-                ...entry,
-                layers: entry.layers.map((layer) =>
-                  layer.kind === 'base-block'
-                    ? { ...layer, fillHoles, primitives: rebuiltBlock.primitives }
-                    : layer,
-                ),
-              }
-            : entry,
-        ),
-      );
-    } catch (blockError) {
-      setBlockErrors((current) => ({
-        ...current,
-        [designId]:
-          blockError instanceof Error ? blockError.message : 'Gagal memperbarui BLOK.',
-      }));
-    } finally {
-      setUpdatingBlockIds((current) => current.filter((id) => id !== designId));
-    }
   };
 
   const toggleLayerSelection = (designId: string, layerId: string) => {
@@ -395,7 +356,6 @@ export function BatchPdfExportView({
   const canExport =
     !loading &&
     !exporting &&
-    updatingBlockIds.length === 0 &&
     mergingDesignIds.length === 0 &&
     items.length >= 2 &&
     items.every((item) => item.layers.length > 0);
@@ -461,7 +421,6 @@ export function BatchPdfExportView({
                           onClick={() => removeSheet(item.design.id)}
                           disabled={
                             exporting ||
-                            updatingBlockIds.includes(item.design.id) ||
                             mergingDesignIds.includes(item.design.id)
                           }
                         >
@@ -480,7 +439,9 @@ export function BatchPdfExportView({
                 if (item.design.id !== activeDesignId) return null;
                 const focusedLayerId = focusedLayerIds[item.design.id];
                 const editorLayers = item.layers.filter(
-                  (layer) => !isPureWhiteColor(layer.color),
+                  (layer) =>
+                    layer.kind !== 'white-underbase' &&
+                    !isPureWhiteColor(layer.color),
                 );
                 const focusedLayer = editorLayers.find((layer) => layer.id === focusedLayerId);
                 const selectedEditorLayers = editorLayers.filter((layer) =>
@@ -499,11 +460,9 @@ export function BatchPdfExportView({
                 const hasMergeUndo = (layerUndoHistory[item.design.id] ?? []).length > 0;
                 const mergedStatePreview =
                   !focusedLayer && !combinedPreview && hasMergeUndo
-                    ? renderColorLayersMarkup(
-                        editorLayers.filter(
-                          (layer) => layer.visible && layer.kind !== 'base-block',
-                        ),
-                      )
+                      ? renderColorLayersMarkup(
+                          item.layers.filter((layer) => layer.visible),
+                        )
                     : null;
                 const previewMarkup = focusedLayer
                   ? renderLayerPrimitivesMarkup(focusedLayer, 'color')
@@ -546,7 +505,9 @@ export function BatchPdfExportView({
                             <span className="batch-pdf-design-number">{index + 1}</span>
                             <div>
                               <strong>{item.title}</strong>
-                              <span>{editorLayers.length} pecahan warna</span>
+                              <span>
+                                {item.layers.filter((layer) => layer.visible).length} pecahan warna
+                              </span>
                             </div>
                           </div>
                           <button
@@ -581,26 +542,26 @@ export function BatchPdfExportView({
                             Tinggi <strong>{item.designHeightCm.toFixed(1)} cm</strong>
                           </div>
                         </div>
-                        {item.layers.find((layer) => layer.kind === 'base-block') && (
+                        {item.layers.find((layer) => layer.kind === 'white-underbase') && (
                           <>
-                            <label className="batch-pdf-block-contour">
+                            <label className="batch-pdf-white-contour">
                               <span>Kontur BLOK (mm)</span>
                               <input
                                 type="number"
                                 step="0.1"
                                 className="input layer-contour-input"
                                 value={contourDrafts[item.design.id] ??
-                                  item.layers.find((layer) => layer.kind === 'base-block')
+                                  item.layers.find((layer) => layer.kind === 'white-underbase')
                                     ?.contourMm ?? 0}
                                 aria-label={`Kontur BLOK ${item.title} dalam milimeter`}
                                 disabled={exporting || isMerging}
                                 onFocus={() => {
-                                  const baseBlock = item.layers.find(
-                                    (layer) => layer.kind === 'base-block',
+                                  const whiteUnderbase = item.layers.find(
+                                    (layer) => layer.kind === 'white-underbase',
                                   );
                                   setContourDrafts((current) => ({
                                     ...current,
-                                    [item.design.id]: String(baseBlock?.contourMm ?? 0),
+                                    [item.design.id]: String(whiteUnderbase?.contourMm ?? 0),
                                   }));
                                 }}
                                 onBlur={() => {
@@ -618,31 +579,19 @@ export function BatchPdfExportView({
                                   if (value.trim() === '') return;
                                   const contourMm = Number(value);
                                   if (Number.isFinite(contourMm)) {
-                                    updateLayerContour(item.design.id, 'base-block', contourMm);
+                                    const whiteUnderbase = item.layers.find(
+                                      (layer) => layer.kind === 'white-underbase',
+                                    );
+                                    if (whiteUnderbase) {
+                                      updateLayerContour(
+                                        item.design.id,
+                                        whiteUnderbase.id,
+                                        contourMm,
+                                      );
+                                    }
                                   }
                                 }}
                               />
-                            </label>
-                            <label className="batch-pdf-fill-holes">
-                              <input
-                                type="checkbox"
-                                checked={
-                                  item.layers.find((layer) => layer.kind === 'base-block')
-                                    ?.fillHoles ?? false
-                                }
-                                disabled={
-                                  exporting ||
-                                  updatingBlockIds.includes(item.design.id) ||
-                                  isMerging
-                                }
-                                onChange={(event) =>
-                                  void toggleBaseBlockFillHoles(
-                                    item.design.id,
-                                    event.target.checked,
-                                  )
-                                }
-                              />
-                              <span>Tutup lubang di dalam bentuk BLOK</span>
                             </label>
                           </>
                         )}
@@ -737,11 +686,6 @@ export function BatchPdfExportView({
                                 </div>
                               ))}
                             </div>
-                            {blockErrors[item.design.id] && (
-                              <p className="layer-contour-error" role="alert">
-                                BLOK: {blockErrors[item.design.id]}
-                              </p>
-                            )}
                             <p className="batch-pdf-layer-help">
                               Klik swatch untuk fokus preview. Centang minimal dua warna untuk
                               melihat pratinjau gabungan, lalu gabungkan warna di PDF ini.

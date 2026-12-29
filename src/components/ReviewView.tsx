@@ -60,7 +60,6 @@ interface ReviewViewProps {
   onPersistableLayerChange: (next: ColorLayer[]) => void;
   onDeleteLayer: (layer: ColorLayer, nextLayers: ColorLayer[]) => void;
   onSaveColorChanges: () => void;
-  onToggleBaseBlockFillHoles: (fillHoles: boolean) => Promise<void>;
   onMergeSelected: (ids: string[]) => void;
   onAutoMerge: (threshold: number) => void;
   onResetLayers: () => void;
@@ -94,7 +93,6 @@ export function ReviewView({
   onPersistableLayerChange,
   onDeleteLayer,
   onSaveColorChanges,
-  onToggleBaseBlockFillHoles,
   onMergeSelected,
   onAutoMerge,
   onResetLayers,
@@ -116,8 +114,6 @@ export function ReviewView({
   const [selectedPrimitiveIds, setSelectedPrimitiveIds] = useState<string[]>([]);
   const [targetLayerId, setTargetLayerId] = useState('');
   const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
-  const [updatingBaseBlock, setUpdatingBaseBlock] = useState(false);
-  const [baseBlockError, setBaseBlockError] = useState<string | null>(null);
   const contourRequestRef = useRef(0);
   const stripScrollRef = useRef<HTMLDivElement | null>(null);
   const selectionDragRef = useRef<{
@@ -144,7 +140,7 @@ export function ReviewView({
   const colorReferenceLayers = sourceLayers.length > 1 ? sourceLayers : [];
   const hasMergedLayers = layers.some((layer) => layer.originalColors.length > 1);
   const previewReferenceLayers = hasMergedLayers
-    ? layers.filter((layer) => layer.kind !== 'base-block')
+    ? layers.filter((layer) => layer.kind !== 'white-underbase')
     : colorReferenceLayers;
   const layersWithContours = useMemo(
     () =>
@@ -158,10 +154,8 @@ export function ReviewView({
       }),
     [contourResults, layers],
   );
-  const listedLayers = layersWithContours.filter(
-    (layer) => !isPureWhiteColor(layer.color),
-  );
-  const objectTargetLayers = layers.filter((layer) => layer.kind !== 'base-block');
+  const listedLayers = layersWithContours;
+  const objectTargetLayers = layers.filter((layer) => layer.kind !== 'white-underbase');
   const effectiveTargetLayerId = objectTargetLayers.some((layer) => layer.id === targetLayerId)
     ? targetLayerId
     : objectTargetLayers[0]?.id ?? '';
@@ -171,15 +165,13 @@ export function ReviewView({
       .map((primitive) => ({ layer, primitive })),
   );
   const orderedPrimitives = layers
-    .filter((layer) => layer.kind !== 'base-block')
+    .filter((layer) => layer.kind !== 'white-underbase')
     .flatMap((layer) =>
       layer.primitives.map((primitive) => ({ layer, primitive })),
     )
     .sort((a, b) => a.primitive.order - b.primitive.order);
   const finalLayers = useMemo(
-    () => layersWithContours.filter(
-      (layer) => layer.visible && !isPureWhiteColor(layer.color),
-    ),
+    () => layersWithContours.filter((layer) => layer.visible),
     [layersWithContours],
   );
   const pendingContourLayers = layers.filter(
@@ -278,7 +270,10 @@ export function ReviewView({
   const autoMergePreviewCount = useMemo(
     () =>
       autoMergeSimilarLayers(
-        layers.filter((layer) => !isPureWhiteColor(layer.color)),
+        layers.filter(
+          (layer) =>
+            layer.kind !== 'white-underbase' && !isPureWhiteColor(layer.color),
+        ),
         autoThreshold,
       ).length,
     [autoThreshold, layers]
@@ -308,7 +303,7 @@ export function ReviewView({
     if (moving.length === 0) return;
 
     const nextLayers = layers.map((layer) => {
-      if (layer.kind === 'base-block') return layer;
+      if (layer.kind === 'white-underbase') return layer;
       if (layer.id === effectiveTargetLayerId) {
         return {
           ...layer,
@@ -332,7 +327,7 @@ export function ReviewView({
           primitives.map((primitive) => primitive.originalColor),
         )),
       };
-    }).filter((layer) => layer.kind === 'base-block' || layer.primitives.length > 0);
+    }).filter((layer) => layer.kind === 'white-underbase' || layer.primitives.length > 0);
     onChangeLayers(nextLayers);
     setSelectedPrimitiveIds([]);
   };
@@ -340,7 +335,7 @@ export function ReviewView({
   const deleteSelectedPrimitives = useCallback(() => {
     if (!selectedPrimitiveIds.length) return;
     const remaining = layers
-      .filter((layer) => layer.kind !== 'base-block')
+      .filter((layer) => layer.kind !== 'white-underbase')
       .map((layer) => ({
         ...layer,
         primitives: layer.primitives.filter(
@@ -400,25 +395,11 @@ export function ReviewView({
     const changedLayer = layers.find((layer) => layer.id === id);
     if (
       patch.name !== undefined ||
-      (patch.color !== undefined && changedLayer?.kind !== 'base-block')
+      (patch.color !== undefined && changedLayer?.kind !== 'white-underbase')
     ) {
       onPersistableLayerChange(nextLayers);
     } else {
       onChangeLayers(nextLayers);
-    }
-  };
-
-  const toggleBaseBlockFillHoles = async (fillHoles: boolean) => {
-    setUpdatingBaseBlock(true);
-    setBaseBlockError(null);
-    try {
-      await onToggleBaseBlockFillHoles(fillHoles);
-    } catch (error) {
-      setBaseBlockError(
-        error instanceof Error ? error.message : 'Gagal memperbarui BLOK.',
-      );
-    } finally {
-      setUpdatingBaseBlock(false);
     }
   };
 
@@ -806,8 +787,8 @@ export function ReviewView({
             Setiap bentuk atau path dapat dipilih sebagai satu objek. Bagian di dalam satu path
             gabungan belum dapat dipilih terpisah. Tahan klik kiri lalu seret untuk memilih area.
             Tekan Delete atau Backspace untuk menghapus pilihan.
-            {selectedPrimitiveIds.length > 0 && layers.some((layer) => layer.kind === 'base-block') &&
-              ' Jika objek dihapus, layer BLOK otomatis ikut dihapus agar bentuknya tidak tertinggal.'}
+            {selectedPrimitiveIds.length > 0 && layers.some((layer) => layer.kind === 'white-underbase') &&
+              ' Jika objek dihapus, layer putih gabungan tetap mempertahankan bentuknya.'}
           </p>
         </section>
       )}
@@ -1014,6 +995,7 @@ export function ReviewView({
                         <input
                           type="color"
                           value={layer.color}
+                          disabled={layer.kind === 'white-underbase'}
                           onChange={(e) =>
                             updateLayer(layer.id, { color: e.target.value.toUpperCase() })
                           }
@@ -1086,19 +1068,6 @@ export function ReviewView({
                         }}
                       />
                     </label>
-                    {layer.kind === 'base-block' && (
-                      <label className="layer-contour-control">
-                        <input
-                          type="checkbox"
-                          checked={layer.fillHoles ?? false}
-                          disabled={updatingBaseBlock}
-                          onChange={(event) =>
-                            void toggleBaseBlockFillHoles(event.target.checked)
-                          }
-                        />
-                        <span>Tutup lubang di dalam bentuk</span>
-                      </label>
-                    )}
                     {contourResults[layer.id]?.contourMm === layer.contourMm &&
                       contourResults[layer.id]?.error && (
                         <p className="layer-contour-error" role="alert">
@@ -1109,11 +1078,6 @@ export function ReviewView({
                 );
               })}
             </div>
-            {baseBlockError && (
-              <p className="layer-contour-error" role="alert">
-                BLOK: {baseBlockError}
-              </p>
-            )}
             {pendingContourLayers.length > 0 && (
               <p className="layer-contour-status" role="status">
                 Menghitung kontur vektor...
