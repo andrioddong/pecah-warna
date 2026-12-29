@@ -275,12 +275,8 @@ export function ConfigureView({
   const fitHeight = fitWidth / previewAspectRatio;
   const renderedWidth = fitWidth * (zoom / 100);
   const renderedHeight = fitHeight * (zoom / 100);
-  const panMarginX =
-    zoom > 100 ? (previewWidth - fitWidth) / 2 : zoom < 100 ? (fitWidth - renderedWidth) / 2 : 0;
-  const panMarginY =
-    zoom > 100 ? (previewHeight - fitHeight) / 2 : zoom < 100 ? (fitHeight - renderedHeight) / 2 : 0;
-  const workspaceWidth = Math.max(previewWidth, renderedWidth) + panMarginX * 2;
-  const workspaceHeight = Math.max(previewHeight, renderedHeight) + panMarginY * 2;
+  const workspaceWidth = Math.max(previewWidth, renderedWidth);
+  const workspaceHeight = Math.max(previewHeight, renderedHeight);
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
@@ -331,7 +327,7 @@ export function ConfigureView({
     pendingZoomAnchorRef.current = null;
   }, [zoom, renderedWidth, renderedHeight]);
 
-  const setZoomAroundPoint = (nextZoom: number, clientX?: number, clientY?: number) => {
+  const setZoomAroundPoint = (nextZoom: number) => {
     const next = Math.max(50, Math.min(300, Math.round(nextZoom)));
     if (next === zoomRef.current) return;
     if (next === 100) {
@@ -345,14 +341,11 @@ export function ConfigureView({
     const sheet = sheetRef.current;
     if (viewport && sheet) {
       const viewportRect = viewport.getBoundingClientRect();
-      const sheetRect = sheet.getBoundingClientRect();
-      const anchorX = clientX ?? viewportRect.left + viewport.clientLeft + viewport.clientWidth / 2;
-      const anchorY = clientY ?? viewportRect.top + viewport.clientTop + viewport.clientHeight / 2;
       pendingZoomAnchorRef.current = {
-        clientX: anchorX,
-        clientY: anchorY,
-        xRatio: Math.max(0, Math.min(1, (anchorX - sheetRect.left) / sheetRect.width)),
-        yRatio: Math.max(0, Math.min(1, (anchorY - sheetRect.top) / sheetRect.height)),
+        clientX: viewportRect.left + viewport.clientLeft + viewport.clientWidth / 2,
+        clientY: viewportRect.top + viewport.clientTop + viewport.clientHeight / 2,
+        xRatio: 0.5,
+        yRatio: 0.5,
       };
     }
     zoomRef.current = next;
@@ -372,7 +365,7 @@ export function ConfigureView({
     const handleWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey || e.deltaY === 0) return;
       e.preventDefault();
-      setZoomAroundPoint(zoomRef.current + (e.deltaY < 0 ? 25 : -25), e.clientX, e.clientY);
+      setZoomAroundPoint(zoomRef.current + (e.deltaY < 0 ? 25 : -25));
     };
     viewport.addEventListener('wheel', handleWheel, { passive: false });
     return () => viewport.removeEventListener('wheel', handleWheel);
@@ -382,6 +375,21 @@ export function ConfigureView({
     pointerInteractionRef.current = true;
     setKeyboardPlacementActive(false);
     setFocusedPointId(null);
+    if (previewToolRef.current === 'hand' && e.button === 0) {
+      const viewport = viewportRef.current;
+      if (viewport) {
+        panRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          scrollLeft: viewport.scrollLeft,
+          scrollTop: viewport.scrollTop,
+        };
+        setIsPanning(true);
+        viewport.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      }
+    }
     if (e.pointerType !== 'touch') return;
     const touches = touchPointersRef.current;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -403,13 +411,9 @@ export function ConfigureView({
       if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size >= 2 && pinchRef.current && !dragRef.current) {
         const [first, second] = Array.from(touches.values());
-        const midpointX = (first.x + second.x) / 2;
-        const midpointY = (first.y + second.y) / 2;
         const distance = Math.hypot(second.x - first.x, second.y - first.y);
         setZoomAroundPoint(
           pinchRef.current.startZoom * (distance / pinchRef.current.startDistance),
-          midpointX,
-          midpointY,
         );
       }
       const pendingPlacement = pendingTouchPlacementRef.current;
@@ -737,21 +741,7 @@ export function ConfigureView({
 
   const handleCanvasPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (previewToolRef.current === 'hand') {
-      if (e.button !== 0) return;
-      if (e.pointerType === 'touch' && touchPointersRef.current.size > 1) return;
-      const viewport = viewportRef.current;
-      if (!viewport) return;
-      panRef.current = {
-        pointerId: e.pointerId,
-        startX: e.clientX,
-        startY: e.clientY,
-        scrollLeft: viewport.scrollLeft,
-        scrollTop: viewport.scrollTop,
-      };
       setAlignmentGuides({});
-      setIsPanning(true);
-      viewport.setPointerCapture(e.pointerId);
-      e.preventDefault();
       return;
     }
     if ((e.target as Element).closest('[data-cross-point="true"]')) return;
