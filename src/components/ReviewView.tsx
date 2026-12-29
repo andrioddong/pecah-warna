@@ -919,7 +919,7 @@ export function ReviewView({
           {/* Layer Warna & Gabung Warna */}
           <div className="panel-card">
             <div className="panel-card-header">
-              <h2 className="panel-title">Daftar Warna ({listedLayers.length})</h2>
+              <h2 className="panel-title">Warna ({listedLayers.length})</h2>
               <div className="layer-header-actions">
                 <button
                   type="button"
