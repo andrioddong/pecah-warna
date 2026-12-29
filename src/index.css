@@ -3788,7 +3788,7 @@ body {
   position: absolute;
   z-index: 2;
   top: 9px;
-  right: 62px;
+  left: 9px;
   display: grid;
   width: 44px;
   height: 44px;
