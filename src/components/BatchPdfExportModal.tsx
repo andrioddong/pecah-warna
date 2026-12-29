@@ -407,6 +407,9 @@ export function BatchPdfExportView({
                 >
                   {items.map((item, index) => {
                     const isActive = item.design.id === activeDesignId;
+                    const sheetLabel = item.design.catalogNumber === undefined
+                      ? item.title
+                      : String(item.design.catalogNumber).padStart(4, '0');
                     return (
                       <div
                         className="batch-pdf-sheet-tab-item"
@@ -421,12 +424,12 @@ export function BatchPdfExportView({
                           aria-selected={isActive}
                           aria-controls="batch-pdf-sheet-panel"
                           tabIndex={isActive ? 0 : -1}
-                          title={item.title}
+                          title={sheetLabel}
                           onClick={() => setActiveDesignId(item.design.id)}
                           onKeyDown={(event) => handleSheetKeyDown(event, index)}
                         >
                           <span className="batch-pdf-sheet-number">{index + 1}</span>
-                          <span className="batch-pdf-sheet-title">{item.title}</span>
+                          <span className="batch-pdf-sheet-title">{sheetLabel}</span>
                         </button>
                         <button
                           type="button"
