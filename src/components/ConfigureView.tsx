@@ -1292,7 +1292,7 @@ export function ConfigureView({
 
           <div
             ref={viewportRef}
-            className={`canvas-viewport ${shirtBgColor === TRANSPARENT_BACKGROUND ? 'transparent-preview' : ''} ${previewTool === 'hand' ? 'hand-tool' : ''} ${isPanning ? 'is-panning' : ''}`}
+            className={`canvas-viewport ${previewTool === 'hand' ? 'hand-tool' : ''} ${isPanning ? 'is-panning' : ''}`}
             tabIndex={0}
             aria-label="Pratinjau artboard. Gunakan tombol Tangan untuk menggeser tampilan."
             onPointerDownCapture={handlePreviewPointerDown}
@@ -1314,7 +1314,7 @@ export function ConfigureView({
                 }}
               >
                 <div
-                className="artboard-sheet"
+                className={`artboard-sheet ${shirtBgColor === TRANSPARENT_BACKGROUND ? 'transparent-preview' : ''}`}
                 style={{
                   width: fitWidth,
                   height: fitHeight,

@@ -1150,8 +1150,7 @@ button {
   position: relative;
 }
 
-.canvas-viewport.transparent-preview {
-  background-color: #fff;
+.artboard-sheet.transparent-preview {
   background-image: conic-gradient(var(--bg-subtle) 25%, #fff 0 50%, var(--bg-subtle) 0 75%, #fff 0);
   background-size: 16px 16px;
 }
