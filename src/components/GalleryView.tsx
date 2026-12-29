@@ -376,9 +376,12 @@ export function GalleryView({
         <div className="gallery-filters" role="group" aria-label="Filter galeri">
           <button
             type="button"
-            className={`filter-chip ${filter === 'all' ? 'active' : ''}`}
-            aria-pressed={filter === 'all'}
-            onClick={() => setFilter('all')}
+            className={`filter-chip ${filter === 'all' && !query.trim() ? 'active' : ''}`}
+            aria-pressed={filter === 'all' && !query.trim()}
+            onClick={() => {
+              setQuery('');
+              setFilter('all');
+            }}
             disabled={isBatchSelectionMode}
           >
             <Layers3 size={17} aria-hidden="true" /> Gambar Semua
