@@ -44,6 +44,7 @@ interface GalleryViewProps {
   onBatchSelectionChange: (designs: DesignRecord[]) => void;
   onPrefetchDesign: () => void;
   onOpenUpload: () => void;
+  onReplaceDesign: (design: DesignRecord, file: File) => Promise<void>;
   onDeleteDesign: (design: DesignRecord) => Promise<void>;
   onResetSamples: () => Promise<void>;
 }
@@ -70,12 +71,14 @@ export function GalleryView({
   onBatchSelectionChange,
   onPrefetchDesign,
   onOpenUpload,
+  onReplaceDesign,
   onDeleteDesign,
   onResetSamples,
 }: GalleryViewProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<DesignCatalogFilter>('newest');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [replacingId, setReplacingId] = useState<string | null>(null);
   const [downloadingIds, setDownloadingIds] = useState<Set<string>>(() => new Set());
   const [downloadError, setDownloadError] = useState<{ id: string; message: string } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -147,6 +150,15 @@ export function GalleryView({
       await onDeleteDesign(design);
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleReplace = async (design: DesignRecord, file: File) => {
+    setReplacingId(design.id);
+    try {
+      await onReplaceDesign(design, file);
+    } finally {
+      setReplacingId(null);
     }
   };
 
@@ -493,6 +505,7 @@ export function GalleryView({
         <div className="gallery-grid">
           {filtered.map((design) => {
             const isDeleting = deletingId === design.id;
+            const isReplacing = replacingId === design.id;
             const isLoading = loadingDesignId === design.id;
             const isDownloading = downloadingIds.has(design.id);
             const isBatchSelected = selectedBatchDesigns.some((selected) => selected.id === design.id);
@@ -554,16 +567,46 @@ export function GalleryView({
                     </div>
                   )}
                   {auth.isAdmin && (
-                    <button
-                      type="button"
-                      className="design-card-delete"
-                      aria-label={`Hapus ${design.title}`}
-                      title="Hapus desain"
-                      disabled={isDeleting || isBatchSelectionMode}
-                      onClick={() => void handleDelete(design)}
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
+                    <>
+                      <input
+                        id={`replace-design-${design.id}`}
+                        className="sr-only"
+                        type="file"
+                        accept=".svg,image/svg+xml"
+                        aria-label={`Pilih file revisi untuk ${design.title}`}
+                        disabled={isReplacing || isDeleting || isBatchSelectionMode}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.target.value = '';
+                          if (file) void handleReplace(design, file);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="design-card-replace"
+                        aria-label={`Unggah revisi ${design.title}`}
+                        title={isReplacing ? 'Mengunggah revisi…' : 'Unggah revisi SVG'}
+                        disabled={isReplacing || isDeleting || isBatchSelectionMode}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          document.getElementById(`replace-design-${design.id}`)?.click();
+                        }}
+                      >
+                        {isReplacing
+                          ? <LoaderCircle size={16} className="catalog-download-spin" aria-hidden="true" />
+                          : <Upload size={16} aria-hidden="true" />}
+                      </button>
+                      <button
+                        type="button"
+                        className="design-card-delete"
+                        aria-label={`Hapus ${design.title}`}
+                        title="Hapus desain"
+                        disabled={isDeleting || isReplacing || isBatchSelectionMode}
+                        onClick={() => void handleDelete(design)}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </>
                   )}
                 </div>
 

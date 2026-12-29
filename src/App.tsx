@@ -685,6 +685,45 @@ export function App() {
     );
   };
 
+  const handleReplaceDesign = async (record: DesignRecord, file: File) => {
+    try {
+      if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
+        throw new Error('Pilih file SVG untuk mengunggah revisi.');
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error('Ukuran file revisi tidak boleh melebihi 5 MB.');
+      }
+
+      const [{ sanitizeSvg, analyzeSvgMetadata }, { saveDesignSvg }] = await Promise.all([
+        import('./lib/svgProcessor'),
+        import('./lib/designStore'),
+      ]);
+      const svgContent = sanitizeSvg(await file.text());
+      const metadata = analyzeSvgMetadata(svgContent);
+      if (metadata.colors.length === 0) {
+        throw new Error('SVG revisi tidak memiliki warna solid yang bisa dipisahkan.');
+      }
+
+      const { record: updated, warning } = await saveDesignSvg(record, svgContent);
+      setDesigns((current) =>
+        current.map((design) => (design.id === updated.id ? updated : design)),
+      );
+      setSelectedDesign((current) =>
+        current?.id === updated.id ? updated : current,
+      );
+      setGalleryRefreshKey((key) => key + 1);
+      showToast(
+        warning ?? `"${record.title}" berhasil diperbarui dengan revisi baru.`,
+        warning ? 'default' : 'success',
+      );
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Gagal mengunggah revisi desain.',
+        'error',
+      );
+    }
+  };
+
   const handleDelete = async (record: DesignRecord) => {
     try {
       const { deleteDesign } = await import('./lib/designStore');
@@ -804,6 +843,7 @@ export function App() {
               }}
               onPrefetchDesign={prefetchDesignTools}
               onOpenUpload={() => setShowUploadModal(true)}
+              onReplaceDesign={handleReplaceDesign}
               onDeleteDesign={handleDelete}
               onResetSamples={handleResetSamples}
             />
