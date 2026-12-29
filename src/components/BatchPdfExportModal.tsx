@@ -304,9 +304,6 @@ export function BatchPdfExportView({
         item.designWidthCm,
         item.designHeightCm,
       );
-      const mergedLayer = mergedLayers.find(
-        (layer) => !item.layers.some((source) => source.id === layer.id),
-      );
       setLayerUndoHistory((current) => ({
         ...current,
         [designId]: [...(current[designId] ?? []), item.layers],
@@ -318,7 +315,7 @@ export function BatchPdfExportView({
             : entry,
         ),
       );
-      setFocusedLayerIds((current) => ({ ...current, [designId]: mergedLayer?.id ?? null }));
+      setFocusedLayerIds((current) => ({ ...current, [designId]: null }));
       setSelectedLayerIds((current) => ({ ...current, [designId]: [] }));
     } catch (mergeError) {
       setError(
