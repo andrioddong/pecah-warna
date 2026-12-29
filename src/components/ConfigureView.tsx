@@ -1328,7 +1328,10 @@ export function ConfigureView({
                 aria-label="Perkecil preview"
                 title="Perkecil preview"
                 disabled={zoom <= 50}
-                onClick={() => setZoomAroundPoint(zoomRef.current - 25)}
+                onClick={(event) => {
+                  setZoomAroundPoint(zoomRef.current - 25);
+                  event.currentTarget.blur();
+                }}
               >
                 <Minus size={16} />
               </button>
@@ -1338,7 +1341,10 @@ export function ConfigureView({
                 aria-label="Perbesar preview"
                 title="Perbesar preview"
                 disabled={zoom >= 300}
-                onClick={() => setZoomAroundPoint(zoomRef.current + 25)}
+                onClick={(event) => {
+                  setZoomAroundPoint(zoomRef.current + 25);
+                  event.currentTarget.blur();
+                }}
               >
                 <Plus size={16} />
               </button>
@@ -1348,7 +1354,10 @@ export function ConfigureView({
                 aria-label="Sesuaikan preview"
                 title="Sesuaikan preview"
                 disabled={zoom === 100}
-                onClick={resetPreviewZoom}
+                onClick={(event) => {
+                  resetPreviewZoom();
+                  event.currentTarget.blur();
+                }}
               >
                 <Maximize2 size={14} />
                 Ajustar
