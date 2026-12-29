@@ -211,6 +211,7 @@ export function ConfigureView({
   const pointerInteractionRef = useRef(false);
   const pinchRef = useRef<{ startDistance: number; startZoom: number } | null>(null);
   const spacePanActiveRef = useRef(false);
+  const spacePanRestorePendingRef = useRef(false);
   const pendingTouchPlacementRef = useRef<{
     pointerId: number;
     startX: number;
@@ -423,6 +424,18 @@ export function ConfigureView({
     }
   };
 
+  const restoreSpacePan = () => {
+    if (!spacePanActiveRef.current) return;
+    spacePanActiveRef.current = false;
+    spacePanRestorePendingRef.current = false;
+    previewToolRef.current = 'crosshair';
+    setPreviewTool('crosshair');
+  };
+
+  const restoreSpacePanAfterDrag = () => {
+    if (spacePanRestorePendingRef.current && !panRef.current) restoreSpacePan();
+  };
+
   const handlePreviewPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     const pendingPlacement = pendingTouchPlacementRef.current;
     if (pendingPlacement?.pointerId === e.pointerId) {
@@ -439,6 +452,7 @@ export function ConfigureView({
     if (panRef.current?.pointerId === e.pointerId) {
       panRef.current = null;
       setIsPanning(false);
+      restoreSpacePanAfterDrag();
     }
     if (e.pointerType === 'touch') {
       touchPointersRef.current.delete(e.pointerId);
@@ -450,16 +464,12 @@ export function ConfigureView({
     pendingTouchPlacementRef.current = null;
     panRef.current = null;
     setIsPanning(false);
+    restoreSpacePanAfterDrag();
     pinchRef.current = null;
     touchPointersRef.current.clear();
   };
 
   // Actual tight export bounds (without extra custom workspace padding)
-  const exportBounds = useMemo(
-    () => computeArtboardBounds(designWidthCm, designHeightCm, crossConfig, 0.25),
-    [designWidthCm, designHeightCm, crossConfig],
-  );
-
   const crossColor = getCrossStrokeForBg(shirtBgColor);
   const guideStroke = crossColor === '#FFFFFF' ? 'rgba(255,255,255,0.28)' : 'rgba(22,22,20,0.2)';
 
@@ -918,6 +928,7 @@ export function ConfigureView({
 
       event.preventDefault();
       spacePanActiveRef.current = true;
+      spacePanRestorePendingRef.current = false;
       setAlignmentGuides({});
       setCrossHoverHint(null);
       previewToolRef.current = 'hand';
@@ -926,9 +937,11 @@ export function ConfigureView({
 
     const restoreCrosshair = () => {
       if (!spacePanActiveRef.current) return;
-      spacePanActiveRef.current = false;
-      previewToolRef.current = 'crosshair';
-      setPreviewTool('crosshair');
+      if (panRef.current) {
+        spacePanRestorePendingRef.current = true;
+        return;
+      }
+      restoreSpacePan();
     };
 
     const handleKeyUp = (event: globalThis.KeyboardEvent) => {
@@ -1189,21 +1202,6 @@ export function ConfigureView({
               <h2 className="panel-title">Penempatan Cross</h2>
             </div>
 
-            <div className="cross-tool-row">
-              <span className="field-label">Cross</span>
-              <div className="cross-tool-buttons">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={isSingleColorDesign}
-                  onClick={resetCrosses}
-                >
-                  <RotateCcw size={12} />
-                  Reset
-                </button>
-              </div>
-            </div>
-
             <span className="sr-only" aria-live="polite">
               {liveAnnouncement}
             </span>
@@ -1240,27 +1238,6 @@ export function ConfigureView({
 
         {/* Right Live Artboard */}
         <div className="canvas-stage-card">
-          <div className="canvas-topbar">
-            <div className="canvas-stats">
-              <span>
-                Desain:{' '}
-                <strong>
-                  {designWidthCm.toFixed(1)} × {designHeightCm.toFixed(1)} cm
-                </strong>
-              </span>
-              <span>
-                Area + Cross:{' '}
-                <strong>
-                  {exportBounds.widthCm.toFixed(1)} × {exportBounds.heightCm.toFixed(1)} cm
-                </strong>
-              </span>
-              <span>
-                Cross: <strong>{crossConfig.points.length} titik</strong>
-              </span>
-            </div>
-
-          </div>
-
           <div className="canvas-zoom-bar">
             <div className="shirt-picker" role="group" aria-label="Warna latar pratinjau">
               <span>Warna kain:</span>
@@ -1303,6 +1280,17 @@ export function ConfigureView({
               >
                 <Undo2 size={12} />
                 Undo
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                aria-label="Reset semua cross"
+                title="Reset semua cross"
+                disabled={isSingleColorDesign || crossConfig.points.length === 0}
+                onClick={resetCrosses}
+              >
+                <RotateCcw size={12} />
+                Reset
               </button>
               <div className="preview-tool-controls" role="group" aria-label="Alat pratinjau">
                 <button
