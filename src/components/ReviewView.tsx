@@ -68,7 +68,7 @@ interface ReviewViewProps {
   onPrefetchPdfModal: () => void;
 }
 
-type ReviewViewFilter = 'both' | 'color' | 'bw';
+type ReviewViewFilter = 'both' | 'bw';
 type LayerContourResult = {
   contourMm: number;
   sourcePrimitives: ColorLayer['primitives'];
@@ -659,13 +659,6 @@ export function ReviewView({
             </button>
             <button
               type="button"
-              className={`seg-btn ${viewFilter === 'color' ? 'active' : ''}`}
-              onClick={() => setViewFilter('color')}
-            >
-              Berwarna
-            </button>
-            <button
-              type="button"
               className={`seg-btn ${viewFilter === 'bw' ? 'active' : ''}`}
               onClick={() => setViewFilter('bw')}
             >
@@ -676,7 +669,7 @@ export function ReviewView({
           <button
             id="open-pdf-export-btn"
             type="button"
-            className="btn btn-primary btn-lg"
+            className="btn btn-primary btn-lg review-pdf-export-btn"
             disabled={finalLayers.length === 0 || pendingContourLayers.length > 0 || contourErrors.length > 0}
             onPointerEnter={onPrefetchPdfModal}
             onFocus={onPrefetchPdfModal}
@@ -1215,7 +1208,7 @@ export function ReviewView({
                     </div>
 
                     <div className={`plate-body ${viewFilter === 'both' ? 'cols-2' : 'cols-1'}`}>
-                      {(viewFilter === 'both' || viewFilter === 'color') && (
+                      {viewFilter === 'both' && (
                         <div className="plate-panel">
                           <div className="plate-panel-tag">
                             <span>Bagian Warna</span>
