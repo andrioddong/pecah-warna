@@ -662,10 +662,21 @@ export function App() {
     svgContent: string,
     meta: ParsedSvgMeta,
   ) => {
-    const { uploadDesignSvg } = await import('./lib/designStore');
+    const { recordDesignUploadForReport, uploadDesignSvg } = await import('./lib/designStore');
     const created = await uploadDesignSvg(title, fileName, svgContent, meta);
     setDesigns((prev) => [created, ...prev]);
     setCatalogDesignCount((count) => count + 1);
+    try {
+      recordDesignUploadForReport(created);
+    } catch (err) {
+      showToast(
+        `"${created.title}" berhasil masuk katalog, tetapi gagal dicatat untuk laporan: ${
+          err instanceof Error ? err.message : 'penyimpanan laporan gagal.'
+        }`,
+        'error',
+      );
+      return;
+    }
     showToast(
       created.previewError
         ? `"${created.title}" tersimpan, tetapi pratinjau gagal dibuat: ${created.previewError}`

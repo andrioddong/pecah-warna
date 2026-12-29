@@ -19,6 +19,7 @@ const DB_NAME = 'pecah-warna-local-db';
 const DB_STORE = 'designs';
 const DEMO_ADMIN_KEY = 'pecah-warna-demo-admin';
 const DOWNLOAD_EVENTS_TABLE = 'download_events';
+const PENDING_REPORT_UPLOADS_KEY = 'pecah-warna-pending-report-uploads';
 export const DESIGN_PAGE_SIZE = 25;
 
 export interface DesignPage {
@@ -56,6 +57,98 @@ export interface LatestUploadedDesign {
   created_at: string;
   preview_url: string;
   download_count: number;
+}
+
+function getPendingReportUploadIds(): string[] {
+  const stored = localStorage.getItem(PENDING_REPORT_UPLOADS_KEY);
+  if (!stored) return [];
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stored);
+  } catch {
+    throw new Error('Daftar unggahan laporan rusak. Hapus data situs lalu coba kembali.');
+  }
+  if (!Array.isArray(parsed) || !parsed.every((id) => typeof id === 'string')) {
+    throw new Error('Format daftar unggahan laporan tidak valid.');
+  }
+  return [...new Set(parsed)];
+}
+
+export function recordDesignUploadForReport(design: DesignRecord): void {
+  const ids = getPendingReportUploadIds();
+  if (!ids.includes(design.id)) {
+    ids.push(design.id);
+    localStorage.setItem(PENDING_REPORT_UPLOADS_KEY, JSON.stringify(ids));
+  }
+}
+
+export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedDesign[]> {
+  const ids = getPendingReportUploadIds();
+  if (ids.length === 0) return [];
+  if (!supabase) {
+    throw new Error('Laporan unggahan hanya tersedia saat terhubung ke Supabase.');
+  }
+  const client = supabase;
+  const { data, error } = await client
+    .from(SUPABASE_TABLE)
+    .select('id, title, created_at, storage_path, preview_path')
+    .in('id', ids);
+
+  if (error) {
+    throw new Error(`Gagal memuat unggahan baru untuk laporan: ${error.message}`);
+  }
+
+  const byId = new Map((data ?? []).map((design) => [design.id as string, design]));
+  const reportDesigns: LatestUploadedDesign[] = [];
+
+  for (const id of ids) {
+    const design = byId.get(id);
+    if (
+      !design ||
+      typeof design.id !== 'string' ||
+      typeof design.title !== 'string' ||
+      typeof design.created_at !== 'string' ||
+      typeof design.storage_path !== 'string'
+    ) {
+      continue;
+    }
+
+    const { count, error: countError } = await client
+      .from(DOWNLOAD_EVENTS_TABLE)
+      .select('id', { count: 'exact', head: true })
+      .eq('design_id', design.id)
+      .eq('source', 'public');
+    if (countError) {
+      throw new Error(`Gagal menghitung unduhan "${design.title}": ${countError.message}`);
+    }
+
+    const previewPath = typeof design.preview_path === 'string'
+      ? design.preview_path
+      : design.storage_path;
+    reportDesigns.push({
+      id: design.id,
+      title: design.title,
+      created_at: design.created_at,
+      preview_url: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
+      download_count: count ?? 0,
+    });
+  }
+
+  const foundIds = new Set(reportDesigns.map((design) => design.id));
+  if (ids.some((id) => !foundIds.has(id))) {
+    localStorage.setItem(
+      PENDING_REPORT_UPLOADS_KEY,
+      JSON.stringify(ids.filter((id) => foundIds.has(id))),
+    );
+  }
+  return reportDesigns;
+}
+
+export function markUploadReportDownloaded(designIds: string[]): void {
+  const downloadedIds = new Set(designIds);
+  const remainingIds = getPendingReportUploadIds().filter((id) => !downloadedIds.has(id));
+  localStorage.setItem(PENDING_REPORT_UPLOADS_KEY, JSON.stringify(remainingIds));
 }
 
 function openLocalDb(): Promise<IDBDatabase> {
@@ -661,7 +754,6 @@ export async function recordAnonymousDownload(record: DesignRecord): Promise<voi
 export async function fetchDownloadEvents(): Promise<{
   total: number;
   events: DownloadEvent[];
-  latestUploadedDesign: LatestUploadedDesign | null;
 }> {
   if (!supabase) {
     throw new Error('Riwayat unduhan hanya tersedia saat terhubung ke Supabase.');
@@ -720,48 +812,6 @@ export async function fetchDownloadEvents(): Promise<{
     }
   }
 
-  const { data: latestDesign, error: latestDesignError } = await client
-    .from(SUPABASE_TABLE)
-    .select('id, title, created_at, storage_path, preview_path')
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (latestDesignError) {
-    throw new Error(`Gagal memuat desain terbaru dari katalog: ${latestDesignError.message}`);
-  }
-
-  let latestUploadedDesign: LatestUploadedDesign | null = null;
-  if (
-    latestDesign &&
-    typeof latestDesign.id === 'string' &&
-    typeof latestDesign.title === 'string' &&
-    typeof latestDesign.created_at === 'string' &&
-    typeof latestDesign.storage_path === 'string'
-  ) {
-    const { count: downloadCount, error: downloadCountError } = await client
-      .from(DOWNLOAD_EVENTS_TABLE)
-      .select('id', { count: 'exact', head: true })
-      .eq('design_id', latestDesign.id)
-      .eq('source', 'public');
-
-    if (downloadCountError) {
-      throw new Error(`Gagal menghitung unduhan desain terbaru: ${downloadCountError.message}`);
-    }
-
-    const previewPath = typeof latestDesign.preview_path === 'string'
-      ? latestDesign.preview_path
-      : latestDesign.storage_path;
-    latestUploadedDesign = {
-      id: latestDesign.id,
-      title: latestDesign.title,
-      created_at: latestDesign.created_at,
-      preview_url: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
-      download_count: downloadCount ?? 0,
-    };
-  }
-
   const events = (data ?? []).map((row) => {
     const designId = typeof row.design_id === 'string' ? row.design_id : null;
     const catalogDesign = designId ? catalogDesignById.get(designId) : undefined;
@@ -778,7 +828,7 @@ export async function fetchDownloadEvents(): Promise<{
     };
   });
 
-  return { total: count ?? 0, events, latestUploadedDesign };
+  return { total: count ?? 0, events };
 }
 
 export async function uploadDesignSvg(
