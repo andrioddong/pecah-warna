@@ -3629,6 +3629,10 @@ body {
   gap: 7px;
 }
 
+.filter-chip-label-mobile {
+  display: none;
+}
+
 .filter-chip:hover {
   border-color: #bdcdeb;
   color: #174bb1;
@@ -4522,6 +4526,60 @@ body {
 
   .main-container {
     padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .gallery-toolbar {
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .gallery-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .gallery-filters .filter-chip:first-child {
+    display: none;
+  }
+
+  .gallery-filters .filter-chip {
+    gap: 4px;
+    min-width: 0;
+    padding-inline: 5px;
+    font-size: 10px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  .gallery-filters .filter-chip svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+  }
+
+  .gallery-filters .filter-chip-label {
+    white-space: nowrap;
+  }
+
+  .gallery-filters .filter-chip-label-mobile {
+    display: inline;
+  }
+
+  .gallery-filters .filter-chip-label-desktop {
+    display: none;
+  }
+
+  .gallery-toolbar-side,
+  .gallery-toolbar-side:not(.is-batch-selecting) {
+    justify-content: stretch;
+    padding: 0;
+  }
+
+  .gallery-toolbar-side > .gallery-batch-start {
+    width: 100%;
+    min-height: 44px;
   }
 
   .gallery-hero {

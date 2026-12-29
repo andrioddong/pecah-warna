@@ -383,7 +383,11 @@ export function GalleryView({
             onClick={() => setFilter('newest')}
             disabled={isBatchSelectionMode}
           >
-            <Clock3 size={17} aria-hidden="true" /> Gambar Terbaru
+            <Clock3 size={17} aria-hidden="true" />
+            <span className="filter-chip-label">
+              <span className="filter-chip-label-desktop">Gambar </span>
+              <span>Terbaru</span>
+            </span>
           </button>
           <button
             type="button"
@@ -392,7 +396,12 @@ export function GalleryView({
             onClick={() => setFilter('black-and-white')}
             disabled={isBatchSelectionMode}
           >
-            <Circle size={17} aria-hidden="true" /> Gambar Hitam Putih
+            <Circle size={17} aria-hidden="true" />
+            <span className="filter-chip-label">
+              <span className="filter-chip-label-desktop">Gambar </span>
+              <span className="filter-chip-label-mobile">B/W</span>
+              <span className="filter-chip-label-desktop">Hitam Putih</span>
+            </span>
           </button>
           <button
             type="button"
@@ -401,7 +410,11 @@ export function GalleryView({
             onClick={() => setFilter('color')}
             disabled={isBatchSelectionMode}
           >
-            <Palette size={17} aria-hidden="true" /> Gambar Berwarna
+            <Palette size={17} aria-hidden="true" />
+            <span className="filter-chip-label">
+              <span className="filter-chip-label-desktop">Gambar </span>
+              <span>Berwarna</span>
+            </span>
           </button>
         </div>
 
