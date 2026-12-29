@@ -47,6 +47,7 @@ interface ReviewViewProps {
   designWidthCm: number;
   designHeightCm: number;
   crossConfig: CrossConfig;
+  isSingleColorDesign: boolean;
   shirtBgColor: string;
   sourceLayers: ColorLayer[];
   layers: ColorLayer[];
@@ -79,6 +80,7 @@ export function ReviewView({
   designWidthCm,
   designHeightCm,
   crossConfig,
+  isSingleColorDesign,
   shirtBgColor,
   sourceLayers,
   layers,
@@ -96,7 +98,9 @@ export function ReviewView({
   onOpenPdfModal,
   onPrefetchPdfModal,
 }: ReviewViewProps) {
-  const [viewFilter, setViewFilter] = useState<ReviewViewFilter>('both');
+  const [viewFilter, setViewFilter] = useState<ReviewViewFilter>(
+    isSingleColorDesign ? 'bw' : 'both',
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [contourResults, setContourResults] = useState<Record<string, LayerContourResult>>({});
   const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
@@ -258,17 +262,17 @@ export function ReviewView({
 
   const previewLayoutOptions: PdfExportOptions = useMemo(
     () => ({
-      mode: 'both',
+      mode: isSingleColorDesign ? 'bw' : 'both',
       gapCm: 1.0,
       marginCm: 0.6,
-      includeLabels: true,
+      includeLabels: !isSingleColorDesign,
       includeShirtBgOnColor: false,
       shirtBgColor,
       designWidthCm,
       designHeightCm,
       fileName: design.fileName,
     }),
-    [design.fileName, designHeightCm, designWidthCm, shirtBgColor]
+    [design.fileName, designHeightCm, designWidthCm, isSingleColorDesign, shirtBgColor]
   );
 
   const pdfSingleRowLayout = useMemo(
@@ -608,7 +612,7 @@ export function ReviewView({
               onClick={onBackToConfigure}
             >
               <ArrowLeft size={14} />
-              Ubah Ukuran/Cross
+              {isSingleColorDesign ? 'Ubah Ukuran' : 'Ubah Ukuran/Cross'}
             </button>
             <h1 className="review-summary-title">{design.title}</h1>
           </div>
@@ -631,6 +635,7 @@ export function ReviewView({
             <button
               type="button"
               className={`seg-btn ${viewFilter === 'both' ? 'active' : ''}`}
+              disabled={isSingleColorDesign}
               onClick={() => setViewFilter('both')}
             >
               Warna + H/P
@@ -874,15 +879,19 @@ export function ReviewView({
                       className="palette-dot"
                       style={{ background: viewFilter === 'bw' ? '#000' : layer.color, width: 10, height: 10 }}
                     />
-                    <span>{idx + 1}.</span>
-                    <input
-                      type="text"
-                      className="strip-item-name-input"
-                      value={layer.name}
-                      aria-label={`Nama warna pecahan ${idx + 1}`}
-                      title="Klik untuk mengubah nama warna"
-                      onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
-                    />
+                    {!isSingleColorDesign && (
+                      <>
+                        <span>{idx + 1}.</span>
+                        <input
+                          type="text"
+                          className="strip-item-name-input"
+                          value={layer.name}
+                          aria-label={`Nama warna pecahan ${idx + 1}`}
+                          title="Klik untuk mengubah nama warna"
+                          onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
+                        />
+                      </>
+                    )}
                   </div>
                 </div>
                 {idx < finalLayers.length - 1 && (
@@ -999,15 +1008,17 @@ export function ReviewView({
                           }
                         />
                       </div>
-                      <input
-                        type="text"
-                        className="layer-name-input"
-                        value={layer.name}
-                        aria-label={`Nama warna ${layer.name}`}
-                        onFocus={() => setFocusedContourLayerId(layer.id)}
-                        onBlur={() => setFocusedContourLayerId(null)}
-                        onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
-                      />
+                      {!isSingleColorDesign && (
+                        <input
+                          type="text"
+                          className="layer-name-input"
+                          value={layer.name}
+                          aria-label={`Nama warna ${layer.name}`}
+                          onFocus={() => setFocusedContourLayerId(layer.id)}
+                          onBlur={() => setFocusedContourLayerId(null)}
+                          onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
+                        />
+                      )}
                       <div className="layer-row-actions">
                         <button
                           type="button"
@@ -1141,17 +1152,17 @@ export function ReviewView({
                     <div className="plate-header">
                       <div className="plate-header-left">
                         <span className="plate-order-badge">#{idx + 1}</span>
-                        <span className="plate-swatch" style={{ background: layer.color }} />
-                        <span className="plate-name">{layer.name}</span>
-                        {layer.originalColors.length > 1 && (
+                        <span className="plate-swatch" style={{ background: isSingleColorDesign ? '#000000' : layer.color }} />
+                        {!isSingleColorDesign && <span className="plate-name">{layer.name}</span>}
+                        {!isSingleColorDesign && layer.originalColors.length > 1 && (
                           <span className="plate-merged-badge">
                             Gabungan {layer.originalColors.length} warna
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--ink-muted)' }} className="mono">
+                      {!isSingleColorDesign && <div style={{ fontSize: 12, color: 'var(--ink-muted)' }} className="mono">
                         {layer.color.toUpperCase()} · {designWidthCm.toFixed(1)}×{designHeightCm.toFixed(1)} cm
-                      </div>
+                      </div>}
                     </div>
 
                     <div className={`plate-body ${viewFilter === 'both' ? 'cols-2' : 'cols-1'}`}>
@@ -1167,15 +1178,17 @@ export function ReviewView({
                               dangerouslySetInnerHTML={{ __html: colorSvgMarkup }}
                             />
                           </div>
-                          <div className="plate-caption">
-                            <div className="plate-caption-left">
-                              <span className="palette-dot" style={{ background: layer.color }} />
-                              <span>{layer.name}</span>
+                          {!isSingleColorDesign && (
+                            <div className="plate-caption">
+                              <div className="plate-caption-left">
+                                <span className="palette-dot" style={{ background: layer.color }} />
+                                <span>{layer.name}</span>
+                              </div>
+                              <span className="mono" style={{ color: 'var(--ink-muted)', fontSize: 11 }}>
+                                + {crossConfig.points.length} cross
+                              </span>
                             </div>
-                            <span className="mono" style={{ color: 'var(--ink-muted)', fontSize: 11 }}>
-                              + {crossConfig.points.length} cross
-                            </span>
-                          </div>
+                          )}
                         </div>
                       )}
 
@@ -1191,15 +1204,17 @@ export function ReviewView({
                               dangerouslySetInnerHTML={{ __html: bwSvgMarkup }}
                             />
                           </div>
-                          <div className="plate-caption">
-                            <div className="plate-caption-left">
-                              <span className="palette-dot" style={{ background: '#000000' }} />
-                              <span>{layer.name} — Film</span>
+                          {!isSingleColorDesign && (
+                            <div className="plate-caption">
+                              <div className="plate-caption-left">
+                                <span className="palette-dot" style={{ background: '#000000' }} />
+                                <span>{layer.name} — Film</span>
+                              </div>
+                              <span className="mono" style={{ color: 'var(--ink-muted)', fontSize: 11 }}>
+                                + {crossConfig.points.length} cross
+                              </span>
                             </div>
-                            <span className="mono" style={{ color: 'var(--ink-muted)', fontSize: 11 }}>
-                              + {crossConfig.points.length} cross
-                            </span>
-                          </div>
+                          )}
                         </div>
                       )}
                     </div>

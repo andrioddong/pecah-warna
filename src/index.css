@@ -2492,6 +2492,10 @@ button {
   font-size: 13px;
 }
 
+.batch-pdf-download {
+  margin-top: 6px;
+}
+
 .batch-pdf-option {
   display: flex;
   align-items: center;

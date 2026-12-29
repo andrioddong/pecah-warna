@@ -430,7 +430,12 @@ export function App() {
       setDesignWidthCm(defaultW);
       setDesignHeightCm(defaultH);
       setLockRatio(true);
-      setCrossConfig(createDefaultCrossConfig());
+      setCrossConfig({
+        ...createDefaultCrossConfig(),
+        ...(extracted.filter((layer) => layer.kind !== 'white-underbase').length === 1
+          ? { points: [] }
+          : {}),
+      });
       setOriginalLayers(extracted);
       setLayers(extracted);
       setSkipAutomaticWhiteUnderbase(whiteUnderbaseDisabled);
@@ -457,7 +462,17 @@ export function App() {
   const handleDirectFile = async (file: File) => {
     setLoadingDesignId('direct-upload');
     try {
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => {
+        let isResolved = false;
+        const finish = () => {
+          if (isResolved) return;
+          isResolved = true;
+          window.clearTimeout(fallbackTimer);
+          resolve();
+        };
+        const fallbackTimer = window.setTimeout(finish, 100);
+        window.requestAnimationFrame(finish);
+      });
       const { sanitizeSvg, parseDesignSvgDocument, separateSvgColorsFromDocument } =
         await import('./lib/svgProcessor');
       const svgContent = sanitizeSvg(await file.text());
@@ -844,6 +859,9 @@ export function App() {
               designWidthCm={designWidthCm}
               designHeightCm={designHeightCm}
               lockRatio={lockRatio}
+              isSingleColorDesign={
+                originalLayers.filter((layer) => layer.kind !== 'white-underbase').length === 1
+              }
               crossConfig={crossConfig}
               shirtBgColor={shirtBgColor}
               onChangeSize={handleChangeSize}
@@ -870,6 +888,9 @@ export function App() {
               designWidthCm={designWidthCm}
               designHeightCm={designHeightCm}
               crossConfig={crossConfig}
+              isSingleColorDesign={
+                originalLayers.filter((layer) => layer.kind !== 'white-underbase').length === 1
+              }
               shirtBgColor={shirtBgColor}
               sourceLayers={originalLayers.filter((layer) => layer.kind !== 'white-underbase')}
               layers={layers}

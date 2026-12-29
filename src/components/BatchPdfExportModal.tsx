@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowRight, Undo2, X } from 'lucide-react';
+import { ArrowRight, Download, Undo2, X } from 'lucide-react';
 import { LoadingAnimation } from './LoadingAnimation';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -755,6 +755,15 @@ export function BatchPdfExportView({
                     ? 'Warna asli desain multiwarna disertakan di sebelah kiri, lengkap dengan cross.'
                     : 'PDF hanya berisi hasil pecah warna beserta cross.'}
                 </span>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full batch-pdf-download"
+                  disabled={!canExport}
+                  onClick={() => void handleDownload()}
+                >
+                  <Download size={16} aria-hidden="true" />
+                  {exporting ? 'Membuat PDF massal…' : 'Unduh PDF Massal'}
+                </button>
               </div>
 
             </>

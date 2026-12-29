@@ -31,9 +31,10 @@ export function PdfExportModal({
   onClose,
   onExported,
 }: PdfExportModalProps) {
-  const [mode, setMode] = useState<PdfExportMode>('both');
+  const isSingleColorDesign = sourceLayers.length === 1;
+  const [mode, setMode] = useState<PdfExportMode>(isSingleColorDesign ? 'bw' : 'both');
   const [gapCm, setGapCm] = useState(1.0);
-  const [includeLabels, setIncludeLabels] = useState(true);
+  const [includeLabels, setIncludeLabels] = useState(!isSingleColorDesign);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const colorReferenceLayers = sourceLayers.length > 1 ? sourceLayers : [];
@@ -98,25 +99,29 @@ export function PdfExportModal({
               >
                 <strong>Hitam-Putih</strong>
                 <span>
-                  {colorReferenceLayers.length > 0
+                  {isSingleColorDesign
+                    ? 'Satu film hitam-putih, tanpa nama warna maupun cross'
+                    : colorReferenceLayers.length > 0
                     ? 'Warna asli + semua film afdruk K=100% + cross'
                     : 'Semua film afdruk K=100% + cross'}
                 </span>
               </button>
 
-              <button
-                id="pdf-mode-both"
-                type="button"
-                className={`pdf-mode-option ${mode === 'both' ? 'active' : ''}`}
-                onClick={() => setMode('both')}
-              >
-                <strong>Keduanya</strong>
-                <span>
-                  {colorReferenceLayers.length > 0
-                    ? 'Warna asli di kiri pada setiap baris hasil'
-                    : 'Semua hasil pecah warna dalam baris berwarna dan hitam-putih'}
-                </span>
-              </button>
+              {!isSingleColorDesign && (
+                <button
+                  id="pdf-mode-both"
+                  type="button"
+                  className={`pdf-mode-option ${mode === 'both' ? 'active' : ''}`}
+                  onClick={() => setMode('both')}
+                >
+                  <strong>Keduanya</strong>
+                  <span>
+                    {colorReferenceLayers.length > 0
+                      ? 'Warna asli di kiri pada setiap baris hasil'
+                      : 'Semua hasil pecah warna dalam baris berwarna dan hitam-putih'}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -137,17 +142,18 @@ export function PdfExportModal({
             />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
-              <input
-                type="checkbox"
-                checked={includeLabels}
-                onChange={(e) => setIncludeLabels(e.target.checked)}
-              />
-              <span>Sertakan nama warna di samping cross bagian atas</span>
-            </label>
-
-          </div>
+          {!isSingleColorDesign && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={includeLabels}
+                  onChange={(e) => setIncludeLabels(e.target.checked)}
+                />
+                <span>Sertakan nama warna di samping cross bagian atas</span>
+              </label>
+            </div>
+          )}
 
         </div>
 

@@ -66,9 +66,11 @@ function isValidStrokePt(raw: string) {
 function CrossSizeField({
   sizeCm,
   onChange,
+  disabled,
 }: {
   sizeCm: number;
   onChange: (sizeCm: number) => void;
+  disabled: boolean;
 }) {
   const [draft, setDraft] = useState(sizeCm.toFixed(1));
 
@@ -86,6 +88,7 @@ function CrossSizeField({
           step="0.1"
           className="input"
           value={draft}
+          disabled={disabled}
           aria-invalid={!isValidCrossSize(draft)}
           onChange={(e) => {
             const raw = e.target.value;
@@ -103,9 +106,11 @@ function CrossSizeField({
 function CrossStrokeField({
   strokeMm,
   onChange,
+  disabled,
 }: {
   strokeMm: number;
   onChange: (strokeMm: number) => void;
+  disabled: boolean;
 }) {
   const [draft, setDraft] = useState((strokeMm / MM_PER_PT).toFixed(2));
 
@@ -123,6 +128,7 @@ function CrossStrokeField({
           step="0.01"
           className="input"
           value={draft}
+          disabled={disabled}
           aria-invalid={!isValidStrokePt(draft)}
           onChange={(e) => {
             const raw = e.target.value;
@@ -158,6 +164,7 @@ interface ConfigureViewProps {
   designWidthCm: number;
   designHeightCm: number;
   lockRatio: boolean;
+  isSingleColorDesign: boolean;
   crossConfig: CrossConfig;
   shirtBgColor: string;
   onChangeSize: (widthCm: number, heightCm: number) => void;
@@ -175,6 +182,7 @@ export function ConfigureView({
   designWidthCm,
   designHeightCm,
   lockRatio,
+  isSingleColorDesign,
   crossConfig,
   shirtBgColor,
   onChangeSize,
@@ -191,8 +199,12 @@ export function ConfigureView({
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(100);
   const zoomRef = useRef(100);
-  const [previewTool, setPreviewTool] = useState<'crosshair' | 'hand'>('crosshair');
-  const previewToolRef = useRef<'crosshair' | 'hand'>('crosshair');
+  const [previewTool, setPreviewTool] = useState<'crosshair' | 'hand'>(
+    isSingleColorDesign ? 'hand' : 'crosshair',
+  );
+  const previewToolRef = useRef<'crosshair' | 'hand'>(
+    isSingleColorDesign ? 'hand' : 'crosshair',
+  );
   const [isPanning, setIsPanning] = useState(false);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -631,6 +643,7 @@ export function ConfigureView({
   };
 
   const placeCustomPoint = (pos: { xCm: number; yCm: number }) => {
+    if (isSingleColorDesign) return;
     const before = captureCrossState();
     const aligned = alignPointToGuides(pos);
     const newPt: CrossPoint = {
@@ -707,6 +720,7 @@ export function ConfigureView({
       setAlignmentGuides({});
       return;
     }
+    if (isSingleColorDesign) return;
     if ((e.target as Element).closest('[data-cross-point="true"]')) return;
     if (zoom > 100 && e.pointerType !== 'touch' && e.button === 1) {
       const viewport = viewportRef.current;
@@ -740,6 +754,7 @@ export function ConfigureView({
   };
 
   const handleCanvasKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
+    if (isSingleColorDesign) return;
     if (
       previewToolRef.current !== 'crosshair' ||
       e.defaultPrevented ||
@@ -1120,6 +1135,7 @@ export function ConfigureView({
                   className={`btn btn-sm crosshair-tool ${previewTool === 'crosshair' ? 'btn-primary' : 'btn-secondary'}`}
                   aria-label={`Alat pratinjau: ${previewTool === 'crosshair' ? 'Crosshair' : 'Tangan'}`}
                   aria-pressed={previewTool === 'crosshair'}
+                  disabled={isSingleColorDesign}
                   onClick={() => selectPreviewTool(previewTool === 'crosshair' ? 'hand' : 'crosshair')}
                 >
                   <Crosshair size={15} />
@@ -1128,6 +1144,7 @@ export function ConfigureView({
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
+                  disabled={isSingleColorDesign}
                   onClick={resetCrosses}
                 >
                   <RotateCcw size={12} />
@@ -1144,12 +1161,14 @@ export function ConfigureView({
               <CrossSizeField
                 key={crossConfig.sizeCm}
                 sizeCm={crossConfig.sizeCm}
+                disabled={isSingleColorDesign}
                 onChange={(sizeCm) => onChangeCrossConfig({ ...crossConfig, sizeCm })}
               />
 
               <CrossStrokeField
                 key={crossConfig.strokeMm}
                 strokeMm={crossConfig.strokeMm}
+                disabled={isSingleColorDesign}
                 onChange={(strokeMm) => onChangeCrossConfig({ ...crossConfig, strokeMm })}
               />
             </div>
