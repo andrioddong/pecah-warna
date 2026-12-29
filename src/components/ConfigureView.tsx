@@ -187,6 +187,7 @@ export function ConfigureView({
 }: ConfigureViewProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(100);
   const zoomRef = useRef(100);
@@ -194,12 +195,6 @@ export function ConfigureView({
   const previewToolRef = useRef<'crosshair' | 'hand'>('crosshair');
   const [isPanning, setIsPanning] = useState(false);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
-  const pendingZoomAnchorRef = useRef<{
-    clientX: number;
-    clientY: number;
-    xRatio: number;
-    yRatio: number;
-  } | null>(null);
   const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pointerInteractionRef = useRef(false);
   const pinchRef = useRef<{ startDistance: number; startZoom: number } | null>(null);
@@ -308,55 +303,23 @@ export function ConfigureView({
   }, []);
 
   useLayoutEffect(() => {
-    const anchor = pendingZoomAnchorRef.current;
     const viewport = viewportRef.current;
-    const sheet = sheetRef.current;
-    if (!anchor || !viewport || !sheet) return;
-    const viewportRect = viewport.getBoundingClientRect();
-    const sheetRect = sheet.getBoundingClientRect();
-    const contentLeft =
-      sheetRect.left - viewportRect.left - viewport.clientLeft + viewport.scrollLeft;
-    const contentTop =
-      sheetRect.top - viewportRect.top - viewport.clientTop + viewport.scrollTop;
-    viewport.scrollLeft =
-      contentLeft + anchor.xRatio * sheetRect.width -
-      (anchor.clientX - viewportRect.left - viewport.clientLeft);
-    viewport.scrollTop =
-      contentTop + anchor.yRatio * sheetRect.height -
-      (anchor.clientY - viewportRect.top - viewport.clientTop);
-    pendingZoomAnchorRef.current = null;
-  }, [zoom, renderedWidth, renderedHeight]);
+    const workspace = workspaceRef.current;
+    if (!viewport || !workspace) return;
+    viewport.scrollLeft = Math.max(0, (workspace.offsetWidth - viewport.clientWidth) / 2);
+    viewport.scrollTop = Math.max(0, (workspace.offsetHeight - viewport.clientHeight) / 2);
+  }, [zoom, workspaceWidth, workspaceHeight]);
 
   const setZoomAroundPoint = (nextZoom: number) => {
     const next = Math.max(50, Math.min(300, Math.round(nextZoom)));
     if (next === zoomRef.current) return;
-    if (next === 100) {
-      pendingZoomAnchorRef.current = null;
-      zoomRef.current = 100;
-      setZoom(100);
-      viewportRef.current?.scrollTo({ left: 0, top: 0 });
-      return;
-    }
-    const viewport = viewportRef.current;
-    const sheet = sheetRef.current;
-    if (viewport && sheet) {
-      const viewportRect = viewport.getBoundingClientRect();
-      pendingZoomAnchorRef.current = {
-        clientX: viewportRect.left + viewport.clientLeft + viewport.clientWidth / 2,
-        clientY: viewportRect.top + viewport.clientTop + viewport.clientHeight / 2,
-        xRatio: 0.5,
-        yRatio: 0.5,
-      };
-    }
     zoomRef.current = next;
     setZoom(next);
   };
 
   const resetPreviewZoom = () => {
-    pendingZoomAnchorRef.current = null;
     zoomRef.current = 100;
     setZoom(100);
-    viewportRef.current?.scrollTo({ left: 0, top: 0 });
   };
 
   useEffect(() => {
@@ -1319,6 +1282,7 @@ export function ConfigureView({
             onPointerCancel={handlePreviewPointerCancel}
           >
             <div
+              ref={workspaceRef}
               className="canvas-workspace"
               style={{ width: workspaceWidth, height: workspaceHeight }}
             >
@@ -1327,6 +1291,7 @@ export function ConfigureView({
                 className="artboard-sheet"
                 style={{
                   width: renderedWidth,
+                  height: renderedHeight,
                   backgroundColor:
                     shirtBgColor === TRANSPARENT_BACKGROUND ? 'transparent' : shirtBgColor,
                 }}
