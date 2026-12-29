@@ -645,16 +645,6 @@ export function ReviewView({
                 {designWidthCm.toFixed(1)} × {designHeightCm.toFixed(1)} cm
               </strong>
             </span>
-            <span>·</span>
-            <span>
-              1 baris PDF
-              {colorReferenceLayers.length > 0
-                ? ` (jarak referensi ${COLOR_REFERENCE_GAP_CM} cm): `
-                : ': '}
-              <strong className="mono">
-                {pdfSingleRowLayout.pageWidthCm.toFixed(1)} × {pdfSingleRowLayout.pageHeightCm.toFixed(1)} cm
-              </strong>
-            </span>
           </div>
         </div>
 

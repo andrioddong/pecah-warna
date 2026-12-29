@@ -530,8 +530,14 @@ export function App() {
           designHeightCm,
         );
       }
-      setOriginalLayers(reviewLayers);
-      setLayers(reviewLayers);
+      const defaultWhiteContourMm = designWidthCm < 10 ? -0.2 : -0.3;
+      const processedLayers = reviewLayers.map((layer) =>
+        layer.kind === 'white-underbase' || isPureWhiteColor(layer.color)
+          ? { ...layer, contourMm: defaultWhiteContourMm }
+          : layer,
+      );
+      setOriginalLayers(processedLayers);
+      setLayers(processedLayers);
       setHasProcessed(true);
       handleSelectStep('review');
       scrollToTop();
