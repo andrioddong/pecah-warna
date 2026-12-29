@@ -617,6 +617,7 @@ button {
 .design-card-actions {
   display: flex;
   align-items: stretch;
+  justify-content: space-between;
   gap: 7px;
 }
 
@@ -3927,6 +3928,10 @@ body {
   min-width: 0;
 }
 
+.design-card-heading .palette-dots {
+  justify-content: flex-start;
+}
+
 .design-title {
   min-width: 0;
   overflow: hidden;
@@ -3966,8 +3971,10 @@ body {
 .color-count-tag {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 3px;
   flex: 0 0 auto;
+  min-height: 36px;
   padding: 3px 5px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.68);
@@ -3988,6 +3995,28 @@ body {
 .design-card-footer .btn {
   min-height: 36px;
   border-radius: 9px;
+}
+
+.design-card-download {
+  border: 1px solid transparent;
+  background: linear-gradient(0deg, rgba(255, 125, 0, 1) 0%, rgba(255, 95, 109, 1) 100%);
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(255, 112, 52, 0.18);
+}
+
+.design-card-download:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.design-card-download:active:not(:disabled) {
+  background: linear-gradient(0deg, rgba(255, 125, 0, 1) 0%, rgba(255, 95, 109, 1) 100%);
+  border-color: transparent;
+  transform: scale(0.96);
+}
+
+.design-card-download.is-downloading {
+  background: linear-gradient(0deg, rgba(255, 125, 0, 1) 0%, rgba(255, 95, 109, 1) 100%);
+  border-color: transparent;
 }
 
 .admin-downloads-page {

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
   Circle,
   Check,
   Download,
@@ -638,11 +637,6 @@ export function GalleryView({
 
                 <div className="design-card-body">
                   <div className="design-card-heading">
-                    <h2 className="design-title">
-                      {design.catalogNumber === undefined
-                        ? design.title
-                        : String(design.catalogNumber).padStart(4, '0')}
-                    </h2>
                     <div className="palette-dots" role="img" aria-label={`Palet ${design.colorCount} warna`}>
                       {design.palette.slice(0, 8).map((hex, index) => (
                         <span
@@ -656,44 +650,40 @@ export function GalleryView({
                         <span className="palette-more">+{design.colorCount - 8}</span>
                       )}
                     </div>
+                    <h2 className="design-title">
+                      {design.catalogNumber === undefined
+                        ? design.title
+                        : String(design.catalogNumber).padStart(4, '0')}
+                    </h2>
                   </div>
 
                   <div className="design-card-footer">
                     <div className="design-card-actions">
-                      <button
-                        id={`select-design-${design.id}`}
-                        type="button"
-                        className={`btn btn-sm btn-full ${isBatchSelectionMode && isBatchSelected ? 'btn-secondary' : 'btn-primary'}`}
-                        onClick={() =>
-                          isBatchSelectionMode ? toggleBatchSelection(design) : onSelectDesign(design)
-                        }
-                        onPointerEnter={onPrefetchDesign}
-                        onFocus={onPrefetchDesign}
-                        disabled={
-                          !isBatchSelectionMode &&
-                          loadingDesignId !== null
-                        }
-                      >
-                        {isBatchSelectionMode
-                          ? isBatchSelected
-                            ? 'Dipilih'
-                            : 'Pilih untuk PDF'
-                          : 'Pilih'}
-                        {isBatchSelectionMode ? (
-                          isBatchSelected ? <Check size={15} aria-hidden="true" /> : <Layers3 size={15} aria-hidden="true" />
-                        ) : (
-                          <ArrowRight size={15} aria-hidden="true" />
-                        )}
-                      </button>
                       {!isBatchSelectionMode && (
                         <span className="color-count-tag">
                           <Layers3 size={13} aria-hidden="true" />
                           {design.colorCount} warna
                         </span>
                       )}
+                      {isBatchSelectionMode && (
+                        <button
+                          id={`select-design-${design.id}`}
+                          type="button"
+                          className={`btn btn-sm btn-full ${isBatchSelected ? 'btn-secondary' : 'btn-primary'}`}
+                          onClick={() => toggleBatchSelection(design)}
+                          disabled={loadingDesignId !== null}
+                        >
+                          {isBatchSelected ? 'Dipilih' : 'Pilih untuk PDF'}
+                          {isBatchSelected ? (
+                            <Check size={15} aria-hidden="true" />
+                          ) : (
+                            <Layers3 size={15} aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        className={`btn btn-secondary btn-sm design-card-download${isDownloading ? ' is-downloading' : ''}`}
+                        className={`btn btn-sm design-card-download${isDownloading ? ' is-downloading' : ''}`}
                         title={isDownloading ? 'Menyiapkan unduhan SVG…' : 'Unduh SVG master, lebar 6 cm'}
                         aria-label={isDownloading
                           ? `Menyiapkan unduhan SVG master ${design.title}`
