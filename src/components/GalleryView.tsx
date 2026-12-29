@@ -252,6 +252,10 @@ export function GalleryView({
         : [...selectedBatchDesigns, design],
     );
   };
+  const selectedBatchIdSet = useMemo(
+    () => new Set(selectedBatchDesigns.map((design) => design.id)),
+    [selectedBatchDesigns],
+  );
 
   const handleLoadMore = async () => {
     const request = requestId.current;
@@ -503,12 +507,12 @@ export function GalleryView({
         </div>
       ) : (
         <div className="gallery-grid">
-          {filtered.map((design) => {
+          {filtered.map((design, index) => {
             const isDeleting = deletingId === design.id;
             const isReplacing = replacingId === design.id;
             const isLoading = loadingDesignId === design.id;
             const isDownloading = downloadingIds.has(design.id);
-            const isBatchSelected = selectedBatchDesigns.some((selected) => selected.id === design.id);
+            const isBatchSelected = selectedBatchIdSet.has(design.id);
             return (
               <article
                 key={design.id}
@@ -543,7 +547,8 @@ export function GalleryView({
                       key={`${design.id}-${design.previewUrl}`}
                       src={design.previewUrl || svgStringToDataUrl(design.svgContent)}
                       alt={`Pratinjau desain ${design.title}`}
-                      loading="lazy"
+                      loading={index < 5 ? 'eager' : 'lazy'}
+                      fetchPriority={index < 2 ? 'high' : 'auto'}
                       decoding="async"
                       onLoad={(event) => {
                         event.currentTarget.style.visibility = '';

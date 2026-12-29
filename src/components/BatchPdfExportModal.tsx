@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowRight, Undo2, X } from 'lucide-react';
 import { LoadingAnimation } from './LoadingAnimation';
+import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
   mergeColorLayersWithKnockout,
   renderColorLayersMarkup,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
 import { isPureWhiteColor } from '../lib/colorNames';
-import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
   calculateBatchPdfLayout,
   exportBatchMonochromePdf,
@@ -68,6 +68,14 @@ export function BatchPdfExportView({
   const [layerUndoHistory, setLayerUndoHistory] = useState<Record<string, ColorLayer[][]>>({});
   const [mergingDesignIds, setMergingDesignIds] = useState<string[]>([]);
   const downloadHandlerRef = useRef<() => void>(() => undefined);
+  const previewObjectUrlsRef = useRef(new Set<string>());
+  useEffect(
+    () => () => {
+      previewObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      previewObjectUrlsRef.current.clear();
+    },
+    [],
+  );
   const hasMultiColorDesigns = items.some((item) => item.sourceLayers.length > 1);
   const exportDesigns = useMemo(
     () =>
@@ -103,14 +111,15 @@ export function BatchPdfExportView({
           3,
           async (catalogDesign): Promise<BatchDesignSetup> => {
             const design = await designStore.fetchDesignSvg(catalogDesign);
-            const separated = svgProcessor.separateSvgColors(design.svgContent);
-            const whiteUnderbaseDisabled = svgProcessor.isWhiteUnderbaseDisabled(design.svgContent);
+            const parsed = svgProcessor.parseDesignSvgDocument(design.svgContent);
+            const separated = svgProcessor.separateSvgColorsFromDocument(parsed);
+            const whiteUnderbaseDisabled = parsed.whiteUnderbaseDisabled;
             const whiteLayerIndex = separated.layers.findIndex(
               (layer) =>
                 layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
             );
-            const viewBox = svgProcessor.getSvgArtworkBounds(
-              design.svgContent,
+            const viewBox = svgProcessor.getSvgArtworkBoundsFromElement(
+              parsed.svg,
               separated.viewBox,
             );
             const aspectRatio = viewBox.width / viewBox.height;
@@ -131,7 +140,13 @@ export function BatchPdfExportView({
             }
             return {
               design,
-              previewSrc: svgStringToDataUrl(design.svgContent),
+              previewSrc: (() => {
+                const url = URL.createObjectURL(
+                  new Blob([design.svgContent], { type: 'image/svg+xml' }),
+                );
+                previewObjectUrlsRef.current.add(url);
+                return url;
+              })(),
               title: design.title,
               fileName: design.fileName,
               sourceLayers: separated.layers,

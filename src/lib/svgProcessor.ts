@@ -61,6 +61,11 @@ export function sanitizeSvg(rawSvg: string): string {
     throw new Error('Elemen <svg> tidak ditemukan di dalam file.');
   }
 
+  sanitizeSvgElement(svg);
+  return new XMLSerializer().serializeToString(svg);
+}
+
+function sanitizeSvgElement(svg: SVGSVGElement): void {
   // Strip unsafe elements
   svg.querySelectorAll('script, foreignObject, iframe, object, embed, audio, video').forEach((el) => {
     el.remove();
@@ -90,8 +95,6 @@ export function sanitizeSvg(rawSvg: string): string {
   if (!svg.getAttribute('viewBox')) {
     svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
   }
-
-  return new XMLSerializer().serializeToString(svg);
 }
 
 export function extractViewBox(svg: SVGSVGElement): {
@@ -129,7 +132,13 @@ export function getSvgArtworkBounds(
   const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
   const sourceSvg = doc.querySelector('svg');
   if (!sourceSvg) throw new Error('Elemen <svg> tidak ditemukan di dalam file.');
+  return getSvgArtworkBoundsFromElement(sourceSvg, fallback);
+}
 
+export function getSvgArtworkBoundsFromElement(
+  sourceSvg: SVGSVGElement,
+  fallback: { x: number; y: number; width: number; height: number },
+): { x: number; y: number; width: number; height: number } {
   const ns = 'http://www.w3.org/2000/svg';
   const measuringSvg = document.createElementNS(ns, 'svg');
   measuringSvg.setAttribute('viewBox', `${fallback.x} ${fallback.y} ${fallback.width} ${fallback.height}`);
@@ -278,6 +287,31 @@ export function prepareSvgForInlinePreview(
   return new XMLSerializer().serializeToString(svg);
 }
 
+export function prepareScopedInlineSvg(
+  rawSvg: string,
+  bounds: { x: number; y: number; width: number; height: number },
+  width: number,
+  height: number,
+): string {
+  const document = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+  if (document.querySelector('parsererror')) {
+    throw new Error('File SVG tidak valid atau rusak.');
+  }
+  const svg = document.querySelector('svg');
+  if (!svg) throw new Error('Elemen <svg> tidak ditemukan di dalam file.');
+
+  sanitizeSvgElement(svg);
+  svg.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`);
+  svg.setAttribute('x', '0');
+  svg.setAttribute('y', '0');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('data-pecahwarna-artwork', 'true');
+  scopeSvgStyles(svg, '[data-pecahwarna-artwork="true"]');
+  return new XMLSerializer().serializeToString(svg);
+}
+
 /**
  * Parses basic CSS rules from <style> blocks (common in CorelDRAW & Illustrator exports).
  */
@@ -378,6 +412,14 @@ export function extractSvgPrimitivesAndMeta(rawSvg: string): {
     throw new Error('SVG tidak valid.');
   }
 
+  return extractSvgPrimitivesAndMetaFromElement(svg);
+}
+
+function extractSvgPrimitivesAndMetaFromElement(svg: SVGSVGElement): {
+  meta: ParsedSvgMeta;
+  primitivesByColor: Map<string, SvgPrimitive[]>;
+  orderedColors: string[];
+} {
   const viewBox = extractViewBox(svg);
   const styleRules = parseStyleRules(svg);
   const primitivesByColor = new Map<string, SvgPrimitive[]>();
@@ -508,24 +550,27 @@ export function extractSvgPrimitivesAndMeta(rawSvg: string): {
   };
 }
 
-export function analyzeSvgMetadata(rawSvg: string): ParsedSvgMeta {
-  const { meta } = extractSvgPrimitivesAndMeta(rawSvg);
-  return meta;
+export interface ParsedDesignSvgDocument {
+  document: XMLDocument;
+  svg: SVGSVGElement;
+  meta: ParsedSvgMeta;
+  primitivesByColor: Map<string, SvgPrimitive[]>;
+  orderedColors: string[];
+  savedNames: Record<string, string>;
+  whiteUnderbaseColor: string | null;
+  whiteUnderbaseDisabled: boolean;
 }
 
-/**
- * Splits an SVG into editable ColorLayer objects ready for review, merging & PDF export.
- */
-export function separateSvgColors(rawSvg: string): {
-  viewBox: { x: number; y: number; width: number; height: number };
-  layers: ColorLayer[];
-} {
-  const { meta, primitivesByColor, orderedColors } = extractSvgPrimitivesAndMeta(rawSvg);
-  const parsedSvg = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
-  const namesMetadata = parsedSvg.querySelector('metadata#pecahwarna-color-names');
-  const whiteUnderbaseColor = normalizeColor(
-    parsedSvg.querySelector('metadata#pecahwarna-white-underbase-color')?.textContent,
-  );
+export function parseDesignSvgDocument(rawSvg: string): ParsedDesignSvgDocument {
+  const document = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+  if (document.querySelector('parsererror')) {
+    throw new Error('File SVG tidak valid atau rusak.');
+  }
+  const svg = document.querySelector('svg');
+  if (!svg) throw new Error('Elemen <svg> tidak ditemukan di dalam file.');
+
+  const extracted = extractSvgPrimitivesAndMetaFromElement(svg);
+  const namesMetadata = svg.querySelector('metadata#pecahwarna-color-names');
   let savedNames: Record<string, string> = {};
   if (namesMetadata?.textContent) {
     let parsedNames: unknown;
@@ -549,6 +594,41 @@ export function separateSvgColors(rawSvg: string): {
     savedNames = parsedNames as Record<string, string>;
   }
 
+  const whiteUnderbaseMetadata = svg.querySelector(
+    'metadata#pecahwarna-white-underbase-color',
+  );
+  const whiteUnderbaseDisabledMetadata =
+    svg.querySelector('metadata#pecahwarna-white-underbase') ??
+    svg.querySelector('metadata#pecahwarna-base-block');
+  return {
+    document,
+    svg,
+    ...extracted,
+    savedNames,
+    whiteUnderbaseColor: normalizeColor(whiteUnderbaseMetadata?.textContent),
+    whiteUnderbaseDisabled:
+      whiteUnderbaseDisabledMetadata?.textContent?.trim() === 'disabled',
+  };
+}
+
+export function analyzeSvgMetadata(rawSvg: string): ParsedSvgMeta {
+  return extractSvgPrimitivesAndMeta(rawSvg).meta;
+}
+
+/**
+ * Splits an SVG into editable ColorLayer objects ready for review, merging & PDF export.
+ */
+export function separateSvgColors(rawSvg: string): {
+  viewBox: { x: number; y: number; width: number; height: number };
+  layers: ColorLayer[];
+} {
+  return separateSvgColorsFromDocument(parseDesignSvgDocument(rawSvg));
+}
+
+export function separateSvgColorsFromDocument(
+  parsed: ParsedDesignSvgDocument,
+): { viewBox: { x: number; y: number; width: number; height: number }; layers: ColorLayer[] } {
+  const { meta, primitivesByColor, orderedColors, savedNames, whiteUnderbaseColor } = parsed;
   // Deduplicate Indonesian names if two distinct shades map to the same name
   const nameCounts = new Map<string, number>();
   const layers: ColorLayer[] = orderedColors.map((hex, idx) => {
@@ -595,11 +675,7 @@ export function separateSvgColors(rawSvg: string): {
 }
 
 export function isWhiteUnderbaseDisabled(rawSvg: string): boolean {
-  const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
-  const metadata =
-    doc.querySelector('metadata#pecahwarna-white-underbase') ??
-    doc.querySelector('metadata#pecahwarna-base-block');
-  return metadata?.textContent?.trim() === 'disabled';
+  return parseDesignSvgDocument(rawSvg).whiteUnderbaseDisabled;
 }
 
 export async function buildWhiteUnderbaseLayer(

@@ -28,6 +28,7 @@ import type {
   DesignRecord,
   ParsedSvgMeta,
 } from './types';
+import type { ParsedDesignSvgDocument } from './lib/svgProcessor';
 
 interface ToastState {
   message: string;
@@ -220,6 +221,8 @@ export function App() {
   const [hasUnsavedColorChanges, setHasUnsavedColorChanges] = useState(false);
   const [isSavingColorChanges, setIsSavingColorChanges] = useState(false);
   const [hasProcessed, setHasProcessed] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [skipAutomaticWhiteUnderbase, setSkipAutomaticWhiteUnderbase] = useState(false);
 
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -251,6 +254,8 @@ export function App() {
     setHasUnsavedColorChanges(false);
     setIsSavingColorChanges(false);
     setHasProcessed(false);
+    setIsProcessing(false);
+    setSkipAutomaticWhiteUnderbase(false);
   }, []);
 
   useEffect(() => {
@@ -354,6 +359,7 @@ export function App() {
     directProcessing?: {
       viewBox: { x: number; y: number; width: number; height: number };
       layers: ColorLayer[];
+      parsed: ParsedDesignSvgDocument;
     },
   ) => {
     setLoadingDesignId(directUpload ? 'direct-upload' : design.id);
@@ -365,8 +371,10 @@ export function App() {
       const loadedDesign = directUpload
         ? design
         : await import('./lib/designStore').then(({ fetchDesignSvg }) => fetchDesignSvg(design));
+      const parsed = directProcessing?.parsed ??
+        svgProcessor.parseDesignSvgDocument(loadedDesign.svgContent);
       const { viewBox: sourceViewBox, layers: extracted } =
-        directProcessing ?? svgProcessor.separateSvgColors(loadedDesign.svgContent);
+        directProcessing ?? svgProcessor.separateSvgColorsFromDocument(parsed);
       const primitiveCount = extracted.reduce(
         (total, layer) => total + layer.primitives.length,
         0,
@@ -385,34 +393,15 @@ export function App() {
       );
       const viewBox = directUpload
         ? sourceViewBox
-        : svgProcessor.getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
+        : svgProcessor.getSvgArtworkBoundsFromElement(parsed.svg, sourceViewBox);
       const skipAutomaticWhiteUnderbase =
         directUpload && (primitiveCount > 40 || geometryLength > 100_000);
       const whiteUnderbaseDisabled = directUpload
         ? skipAutomaticWhiteUnderbase
-        : svgProcessor.isWhiteUnderbaseDisabled(loadedDesign.svgContent);
-      const whiteLayerIndex = extracted.findIndex(
-        (layer) =>
-          layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
-      );
+        : parsed.whiteUnderbaseDisabled;
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
-      const reviewLayers = [...extracted];
-      if (
-        extracted.length > 1 &&
-        whiteLayerIndex >= 0 &&
-        !whiteUnderbaseDisabled
-      ) {
-        reviewLayers[whiteLayerIndex] =
-          await svgProcessor.buildWhiteUnderbaseLayer(
-            extracted,
-            viewBox,
-            defaultW,
-            defaultH,
-          );
-      }
-
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         setIsStageLeaving(true);
         await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
@@ -424,14 +413,17 @@ export function App() {
       setDesignHeightCm(defaultH);
       setLockRatio(true);
       setCrossConfig(createDefaultCrossConfig());
-      setOriginalLayers(reviewLayers);
-      setLayers(reviewLayers);
+      setOriginalLayers(extracted);
+      setLayers(extracted);
+      setSkipAutomaticWhiteUnderbase(whiteUnderbaseDisabled);
       setHasUnsavedColorChanges(false);
       setHasProcessed(false);
       handleSelectStep('configure');
       scrollToTop('instant');
       setIsStageLeaving(false);
-      if (skipAutomaticWhiteUnderbase && whiteLayerIndex >= 0) {
+      if (skipAutomaticWhiteUnderbase && extracted.some(
+        (layer) => layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
+      )) {
         showToast(
           'Mode langsung memprioritaskan responsivitas; layer putih gabungan tidak dibuat otomatis.',
         );
@@ -448,9 +440,11 @@ export function App() {
     setLoadingDesignId('direct-upload');
     try {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-      const { sanitizeSvg, separateSvgColors } = await import('./lib/svgProcessor');
+      const { sanitizeSvg, parseDesignSvgDocument, separateSvgColorsFromDocument } =
+        await import('./lib/svgProcessor');
       const svgContent = sanitizeSvg(await file.text());
-      const processed = separateSvgColors(svgContent);
+      const parsed = parseDesignSvgDocument(svgContent);
+      const processed = separateSvgColorsFromDocument(parsed);
       if (processed.layers.length === 0) {
         throw new Error('Tidak ditemukan warna solid (fill/stroke) pada SVG.');
       }
@@ -464,7 +458,7 @@ export function App() {
         palette: processed.layers.map((layer) => layer.color).slice(0, 12),
         createdAt: new Date().toISOString(),
       };
-      await handleSelectDesign(design, true, processed);
+      await handleSelectDesign(design, true, { ...processed, parsed });
     } catch (error) {
       setLoadingDesignId(null);
       throw error;
@@ -488,16 +482,45 @@ export function App() {
     });
   };
 
-  const handleProcess = () => {
+  const handleProcess = async () => {
     if (!selectedDesign) return;
     if (layers.length === 0) {
       showToast('Tidak ada warna solid di dalam SVG ini.', 'error');
       return;
     }
-    setHasProcessed(true);
-    handleSelectStep('review');
-    scrollToTop();
-    showToast(`Berhasil memecah ${layers.length} warna solid.`, 'success');
+    setIsProcessing(true);
+    try {
+      const reviewLayers = [...originalLayers];
+      const whiteLayerIndex = reviewLayers.findIndex(
+        (layer) => layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
+      );
+      if (
+        !skipAutomaticWhiteUnderbase &&
+        reviewLayers.length > 1 &&
+        whiteLayerIndex >= 0
+      ) {
+        const { buildWhiteUnderbaseLayer } = await import('./lib/svgProcessor');
+        reviewLayers[whiteLayerIndex] = await buildWhiteUnderbaseLayer(
+          originalLayers,
+          svgViewBox,
+          designWidthCm,
+          designHeightCm,
+        );
+      }
+      setOriginalLayers(reviewLayers);
+      setLayers(reviewLayers);
+      setHasProcessed(true);
+      handleSelectStep('review');
+      scrollToTop();
+      showToast(`Berhasil memecah ${reviewLayers.length} warna solid.`, 'success');
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Gagal menyiapkan layer putih gabungan.',
+        'error',
+      );
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleMergeSelected = async (ids: string[]) => {
@@ -834,6 +857,7 @@ export function App() {
               onChangeShirtBg={setShirtBgColor}
               onBackToGallery={() => handleSelectStep('gallery')}
               onProcess={handleProcess}
+              isProcessing={isProcessing}
               />
             </Suspense>
           )}

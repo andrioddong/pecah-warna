@@ -137,7 +137,10 @@ export function ReviewView({
 
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
-  const colorReferenceLayers = sourceLayers.length > 1 ? sourceLayers : [];
+  const colorReferenceLayers = useMemo(
+    () => (sourceLayers.length > 1 ? sourceLayers : []),
+    [sourceLayers],
+  );
   const hasMergedLayers = layers.some((layer) => layer.originalColors.length > 1);
   const previewReferenceLayers = hasMergedLayers
     ? layers.filter((layer) => layer.kind !== 'white-underbase')
@@ -155,21 +158,36 @@ export function ReviewView({
     [contourResults, layers],
   );
   const listedLayers = layersWithContours;
-  const objectTargetLayers = layers.filter((layer) => layer.kind !== 'white-underbase');
+  const objectTargetLayers = useMemo(
+    () => layers.filter((layer) => layer.kind !== 'white-underbase'),
+    [layers],
+  );
   const effectiveTargetLayerId = objectTargetLayers.some((layer) => layer.id === targetLayerId)
     ? targetLayerId
     : objectTargetLayers[0]?.id ?? '';
-  const selectedPrimitives = layers.flatMap((layer) =>
-    layer.primitives
-      .filter((primitive) => selectedPrimitiveIds.includes(primitive.id))
-      .map((primitive) => ({ layer, primitive })),
+  const selectedPrimitiveIdSet = useMemo(
+    () => new Set(selectedPrimitiveIds),
+    [selectedPrimitiveIds],
   );
-  const orderedPrimitives = layers
-    .filter((layer) => layer.kind !== 'white-underbase')
-    .flatMap((layer) =>
-      layer.primitives.map((primitive) => ({ layer, primitive })),
-    )
-    .sort((a, b) => a.primitive.order - b.primitive.order);
+  const selectedPrimitives = useMemo(
+    () =>
+      layers.flatMap((layer) =>
+        layer.primitives
+          .filter((primitive) => selectedPrimitiveIdSet.has(primitive.id))
+          .map((primitive) => ({ layer, primitive })),
+      ),
+    [layers, selectedPrimitiveIdSet],
+  );
+  const orderedPrimitives = useMemo(
+    () =>
+      layers
+        .filter((layer) => layer.kind !== 'white-underbase')
+        .flatMap((layer) =>
+          layer.primitives.map((primitive) => ({ layer, primitive })),
+        )
+        .sort((a, b) => a.primitive.order - b.primitive.order),
+    [layers],
+  );
   const finalLayers = useMemo(
     () => layersWithContours.filter((layer) => layer.visible),
     [layersWithContours],
@@ -471,14 +489,31 @@ export function ReviewView({
     [crossConfig]
   );
 
-  const renderPlateSvg = (layer: ColorLayer, mode: 'color' | 'bw') => {
-    const layerMarkup = renderLayerPrimitivesMarkup(layer, mode);
-    const crosses = mode === 'bw' ? crossBwSvg : crossColorSvg;
-    return `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${layerMarkup}</g><g>${crosses}</g>`;
-  };
-
-  const renderColorReferenceSvg = () =>
-    `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderColorLayersMarkup(previewReferenceLayers)}</g><g>${crossColorSvg}</g>`;
+  const plateMarkupById = useMemo(
+    () =>
+      new Map(
+        finalLayers.map((layer) => [
+          layer.id,
+          {
+            color: `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderLayerPrimitivesMarkup(layer, 'color')}</g><g>${crossColorSvg}</g>`,
+            bw: `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderLayerPrimitivesMarkup(layer, 'bw')}</g><g>${crossBwSvg}</g>`,
+          },
+        ]),
+      ),
+    [crossBwSvg, crossColorSvg, finalLayers, scaleX, scaleY, viewBox.x, viewBox.y],
+  );
+  const colorReferenceSvgMarkup = useMemo(
+    () =>
+      `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderColorLayersMarkup(previewReferenceLayers)}</g><g>${crossColorSvg}</g>`,
+    [
+      crossColorSvg,
+      previewReferenceLayers,
+      scaleX,
+      scaleY,
+      viewBox.x,
+      viewBox.y,
+    ],
+  );
 
   const handlePrimitiveKeyDown = (
     event: KeyboardEvent<SVGElement>,
@@ -828,7 +863,7 @@ export function ReviewView({
                       <svg
                         viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
                         style={{ width: '100%', height: 'auto', display: 'block' }}
-                        dangerouslySetInnerHTML={{ __html: renderColorReferenceSvg() }}
+                        dangerouslySetInnerHTML={{ __html: colorReferenceSvgMarkup }}
                       />
                     </div>
                     <div className="strip-item-label">
@@ -867,7 +902,9 @@ export function ReviewView({
                       viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
                       style={{ width: '100%', height: 'auto', display: 'block' }}
                       dangerouslySetInnerHTML={{
-                        __html: renderPlateSvg(layer, viewFilter === 'bw' ? 'bw' : 'color'),
+                        __html: plateMarkupById.get(layer.id)?.[
+                          viewFilter === 'bw' ? 'bw' : 'color'
+                        ] ?? '',
                       }}
                     />
                   </div>
@@ -1166,23 +1203,8 @@ export function ReviewView({
                   shirtBgColor === TRANSPARENT_BACKGROUND ||
                   (isLightColor(layer.color) && shirtBgColor.toUpperCase() === '#FFFFFF');
                 const colorPanelBg = useTransparentBackdrop ? 'transparent' : shirtBgColor;
-                const colorPanelCross = getCrossStrokeForBg(shirtBgColor);
-                const colorSvgMarkup = `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderLayerPrimitivesMarkup(
-                  layer,
-                  'color'
-                )}</g><g>${crossConfig.points
-                  .map((pt) =>
-                    renderCrossMarkSvg(
-                      pt,
-                      crossConfig.shape,
-                      crossConfig.sizeCm,
-                      crossConfig.strokeMm,
-                      colorPanelCross
-                    )
-                  )
-                  .join('')}</g>`;
-
-                const bwSvgMarkup = renderPlateSvg(layer, 'bw');
+                const colorSvgMarkup = plateMarkupById.get(layer.id)?.color ?? '';
+                const bwSvgMarkup = plateMarkupById.get(layer.id)?.bw ?? '';
 
                 return (
                   <article key={`plate-${layer.id}`} className="plate-card">
@@ -1295,7 +1317,7 @@ export function ReviewView({
                 viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
                 role="img"
                 aria-label={`Gambar asli ${design.title}`}
-                dangerouslySetInnerHTML={{ __html: renderColorReferenceSvg() }}
+                dangerouslySetInnerHTML={{ __html: colorReferenceSvgMarkup }}
               />
             </div>
           </div>
