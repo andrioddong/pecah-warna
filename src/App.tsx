@@ -18,6 +18,7 @@ import {
   createDefaultCrossConfig,
   resizeCrossPairs,
 } from './lib/crossMarks';
+import { isPureWhiteColor } from './lib/colorNames';
 import type {
   AppStep,
   AuthSessionState,
@@ -385,27 +386,32 @@ export function App() {
       const viewBox = directUpload
         ? sourceViewBox
         : svgProcessor.getSvgArtworkBounds(loadedDesign.svgContent, sourceViewBox);
-      const skipAutomaticBaseBlock =
+      const skipAutomaticWhiteUnderbase =
         directUpload && (primitiveCount > 40 || geometryLength > 100_000);
-      const baseBlockDisabled = directUpload
-        ? skipAutomaticBaseBlock
-        : svgProcessor.isBaseBlockDisabled(loadedDesign.svgContent);
+      const whiteUnderbaseDisabled = directUpload
+        ? skipAutomaticWhiteUnderbase
+        : svgProcessor.isWhiteUnderbaseDisabled(loadedDesign.svgContent);
+      const whiteLayerIndex = extracted.findIndex(
+        (layer) =>
+          layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
+      );
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
-      const reviewLayers =
+      const reviewLayers = [...extracted];
+      if (
         extracted.length > 1 &&
-        !baseBlockDisabled
-          ? [
-              await svgProcessor.buildBaseBlockLayer(
-                extracted,
-                viewBox,
-                defaultW,
-                defaultH,
-              ),
-              ...extracted,
-            ]
-          : extracted;
+        whiteLayerIndex >= 0 &&
+        !whiteUnderbaseDisabled
+      ) {
+        reviewLayers[whiteLayerIndex] =
+          await svgProcessor.buildWhiteUnderbaseLayer(
+            extracted,
+            viewBox,
+            defaultW,
+            defaultH,
+          );
+      }
 
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         setIsStageLeaving(true);
@@ -425,9 +431,9 @@ export function App() {
       handleSelectStep('configure');
       scrollToTop('instant');
       setIsStageLeaving(false);
-      if (skipAutomaticBaseBlock) {
+      if (skipAutomaticWhiteUnderbase && whiteLayerIndex >= 0) {
         showToast(
-          'Mode langsung memprioritaskan responsivitas; siluet BLOK tidak dibuat otomatis.',
+          'Mode langsung memprioritaskan responsivitas; layer putih gabungan tidak dibuat otomatis.',
         );
       }
     } catch (err) {
@@ -516,15 +522,13 @@ export function App() {
 
   const handleAutoMerge = async (threshold: number) => {
     try {
-      const [{ autoMergeSimilarLayersWithKnockout }, { isPureWhiteColor }] = await Promise.all([
-        import('./lib/svgProcessor'),
-        import('./lib/colorNames'),
-      ]);
+      const { autoMergeSimilarLayersWithKnockout } = await import('./lib/svgProcessor');
       const mergeableLayers = layers.filter(
-        (layer) => !isPureWhiteColor(layer.color),
+        (layer) =>
+          layer.kind !== 'white-underbase' && !isPureWhiteColor(layer.color),
       );
       const hiddenWhiteLayers = layers.filter((layer) =>
-        isPureWhiteColor(layer.color),
+        layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
       );
       const mergedLayers = await autoMergeSimilarLayersWithKnockout(
         mergeableLayers,
@@ -593,47 +597,6 @@ export function App() {
     } finally {
       setIsSavingColorChanges(false);
     }
-  };
-
-  const handleToggleBaseBlockFillHoles = async (fillHoles: boolean) => {
-    if (!selectedDesign) return;
-    const { buildBaseBlockLayer } = await import('./lib/svgProcessor');
-    const currentBlock = layers.find((layer) => layer.kind === 'base-block');
-    const originalBlock = originalLayers.find((layer) => layer.kind === 'base-block');
-    const sourceLayers = layers.filter((layer) => layer.kind !== 'base-block');
-    const originalSourceLayers = originalLayers.filter((layer) => layer.kind !== 'base-block');
-    const [rebuiltBlock, rebuiltOriginalBlock] = await Promise.all([
-      buildBaseBlockLayer(
-        sourceLayers.length > 0 ? sourceLayers : originalSourceLayers,
-        svgViewBox,
-        designWidthCm,
-        designHeightCm,
-        currentBlock?.color ?? '#f0f0f0',
-        fillHoles,
-      ),
-      buildBaseBlockLayer(
-        originalSourceLayers,
-        svgViewBox,
-        designWidthCm,
-        designHeightCm,
-        originalBlock?.color ?? '#f0f0f0',
-        fillHoles,
-      ),
-    ]);
-    setLayers(
-      layers.map((layer) =>
-        layer.kind === 'base-block'
-          ? { ...layer, fillHoles, primitives: rebuiltBlock.primitives }
-          : layer,
-      ),
-    );
-    setOriginalLayers(
-      originalLayers.map((layer) =>
-        layer.kind === 'base-block'
-          ? { ...layer, fillHoles, primitives: rebuiltOriginalBlock.primitives }
-          : layer,
-      ),
-    );
   };
 
   const handleAdminLogin = async (email: string, password: string) => {
@@ -889,7 +852,7 @@ export function App() {
               designHeightCm={designHeightCm}
               crossConfig={crossConfig}
               shirtBgColor={shirtBgColor}
-              sourceLayers={originalLayers.filter((layer) => layer.kind !== 'base-block')}
+              sourceLayers={originalLayers.filter((layer) => layer.kind !== 'white-underbase')}
               layers={layers}
               enableObjectEditing={isDirectUpload}
               isAdmin={auth.isAdmin && !isDirectUpload}
@@ -899,7 +862,6 @@ export function App() {
               onPersistableLayerChange={handlePersistableLayerChange}
               onDeleteLayer={handleDeleteLayer}
               onSaveColorChanges={() => void handleSaveColorChanges()}
-              onToggleBaseBlockFillHoles={handleToggleBaseBlockFillHoles}
               onMergeSelected={handleMergeSelected}
               onAutoMerge={(threshold) => void handleAutoMerge(threshold)}
               onResetLayers={handleResetLayers}
@@ -1020,7 +982,7 @@ export function App() {
           </div>
         }>
           <PdfExportModal
-            sourceLayers={originalLayers.filter((layer) => layer.kind !== 'base-block')}
+            sourceLayers={originalLayers.filter((layer) => layer.kind !== 'white-underbase')}
             layers={layers.filter((layer) => layer.visible)}
             viewBox={svgViewBox}
             designWidthCm={designWidthCm}
