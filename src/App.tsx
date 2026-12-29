@@ -223,6 +223,8 @@ export function App() {
   const [hasProcessed, setHasProcessed] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [skipAutomaticWhiteUnderbase, setSkipAutomaticWhiteUnderbase] = useState(false);
+  const mainContainerRef = useRef<HTMLElement | null>(null);
+  const previousScreenRef = useRef({ step, showDownloadHistory });
 
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -232,6 +234,27 @@ export function App() {
       setToast((prev) => (prev?.message === message ? null : prev));
     }, 3200);
   }, []);
+
+  useEffect(() => {
+    const previous = previousScreenRef.current;
+    if (previous.step === step && previous.showDownloadHistory === showDownloadHistory) return;
+    previousScreenRef.current = { step, showDownloadHistory };
+
+    const main = mainContainerRef.current;
+    if (!main || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const animation = main.animate(
+      [
+        { opacity: 0, transform: 'translateY(12px) scale(0.995)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+      ],
+      {
+        duration: 420,
+        easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+      },
+    );
+    return () => animation.cancel();
+  }, [showDownloadHistory, step]);
 
   const handleBatchPdfDownloadReady = useCallback((handler: (() => void) | null) => {
     batchPdfDownloadRef.current = handler;
@@ -790,6 +813,7 @@ export function App() {
         </aside>
 
         <main
+          ref={mainContainerRef}
           id="main-content"
           className={`main-container ${step === 'review' && isDirectUpload ? 'main-container--object-editor' : ''} ${isStageLeaving ? 'is-stage-leaving' : ''}`}
           tabIndex={-1}
