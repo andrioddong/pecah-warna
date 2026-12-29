@@ -20,6 +20,7 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { isLightColor, isPureWhiteColor } from '../lib/colorNames';
 import {
@@ -111,6 +112,7 @@ export function ReviewView({
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
   const [objectSelectionMode, setObjectSelectionMode] = useState<'single' | 'multiple'>('single');
   const [contourDrafts, setContourDrafts] = useState<Record<string, string>>({});
+  const [showSourcePreview, setShowSourcePreview] = useState(false);
   const [selectedPrimitiveIds, setSelectedPrimitiveIds] = useState<string[]>([]);
   const [targetLayerId, setTargetLayerId] = useState('');
   const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
@@ -127,6 +129,15 @@ export function ReviewView({
     dragged: boolean;
     clickedPrimitiveId: string | null;
   } | null>(null);
+
+  useEffect(() => {
+    if (!showSourcePreview) return;
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setShowSourcePreview(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showSourcePreview]);
 
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
@@ -167,7 +178,6 @@ export function ReviewView({
     ),
     [layersWithContours],
   );
-  const hasMergedLayers = layers.some((layer) => layer.originalColors.length > 1);
   const pendingContourLayers = layers.filter(
     (layer) =>
       layer.contourMm &&
@@ -814,27 +824,34 @@ export function ReviewView({
           <div className="strip-scroll" ref={stripScrollRef}>
             {colorReferenceLayers.length > 0 && (
               <div className="strip-column" key="strip-source-color">
-                <div className="strip-item">
-                  <div
-                    className="strip-item-canvas"
-                    style={{
-                      background:
-                        shirtBgColor === TRANSPARENT_BACKGROUND
-                          ? 'transparent'
-                          : shirtBgColor,
-                    }}
-                  >
-                    <svg
-                      viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
-                      style={{ width: '100%', height: 'auto', display: 'block' }}
-                      dangerouslySetInnerHTML={{ __html: renderColorReferenceSvg() }}
-                    />
+                <button
+                  type="button"
+                  className="strip-source-preview-button"
+                  aria-label={`Buka pratinjau gambar asli ${design.title}`}
+                  onClick={() => setShowSourcePreview(true)}
+                >
+                  <div className="strip-item">
+                    <div
+                      className="strip-item-canvas"
+                      style={{
+                        background:
+                          shirtBgColor === TRANSPARENT_BACKGROUND
+                            ? 'transparent'
+                            : shirtBgColor,
+                      }}
+                    >
+                      <svg
+                        viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
+                        style={{ width: '100%', height: 'auto', display: 'block' }}
+                        dangerouslySetInnerHTML={{ __html: renderColorReferenceSvg() }}
+                      />
+                    </div>
+                    <div className="strip-item-label">
+                      <span className="palette-dot" style={{ background: '#8b5cf6', width: 10, height: 10 }} />
+                      <span>Warna Asli</span>
+                    </div>
                   </div>
-                  <div className="strip-item-label">
-                    <span className="palette-dot" style={{ background: '#8b5cf6', width: 10, height: 10 }} />
-                    <span>Warna Asli</span>
-                  </div>
-                </div>
+                </button>
                 {finalLayers.length > 0 && (
                   <span className="strip-gap-indicator">{COLOR_REFERENCE_GAP_CM} cm</span>
                 )}
@@ -1168,38 +1185,6 @@ export function ReviewView({
 
         {/* Right Review Panels */}
         <div className="review-detail-rail">
-          {hasMergedLayers && (
-            <article className="plate-card">
-              <div className="plate-header">
-                <div className="plate-header-left">
-                  <span className="plate-name">Pratinjau hasil gabungan</span>
-                </div>
-                <span className="mono" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                  {finalLayers.length} warna
-                </span>
-              </div>
-              <div className="plate-body cols-1">
-                <div className="plate-panel">
-                  <div
-                    className="plate-artboard"
-                    style={{
-                      background:
-                        shirtBgColor === TRANSPARENT_BACKGROUND ? 'transparent' : shirtBgColor,
-                    }}
-                  >
-                    <svg
-                      viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
-                      role="img"
-                      aria-label="Pratinjau desain penuh setelah warna digabung"
-                      dangerouslySetInnerHTML={{
-                        __html: `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderColorLayersMarkup(finalLayers)}</g>`,
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </article>
-          )}
           {/* Detailed Plate Cards */}
           {finalLayers.length === 0 ? (
             <div className="empty-state">
@@ -1306,6 +1291,48 @@ export function ReviewView({
         </div>
         </div>
       </div>
+      {showSourcePreview && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowSourcePreview(false)}
+        >
+          <div
+            className="modal-card source-preview-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="source-preview-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <h2 className="modal-title" id="source-preview-title">
+                Pratinjau Warna Asli — {design.title}
+              </h2>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon"
+                onClick={() => setShowSourcePreview(false)}
+                aria-label="Tutup pratinjau"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div
+              className="source-preview-artboard"
+              style={{
+                background:
+                  shirtBgColor === TRANSPARENT_BACKGROUND ? 'transparent' : shirtBgColor,
+              }}
+            >
+              <svg
+                viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
+                role="img"
+                aria-label={`Gambar asli ${design.title}`}
+                dangerouslySetInnerHTML={{ __html: renderColorReferenceSvg() }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -1652,6 +1652,47 @@ button {
   gap: 6px;
 }
 
+.strip-source-preview-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: zoom-in;
+}
+
+.strip-source-preview-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.strip-source-preview-button:hover .strip-item-canvas {
+  border-color: var(--accent);
+}
+
+.source-preview-modal {
+  max-width: 900px;
+}
+
+.source-preview-artboard {
+  display: grid;
+  min-height: 240px;
+  max-height: 76vh;
+  place-items: center;
+  margin: 18px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+
+.source-preview-artboard svg {
+  display: block;
+  width: 100%;
+  max-height: calc(76vh - 48px);
+}
+
 .strip-item.is-focused .strip-item-canvas {
   outline: 3px solid #155eef;
   outline-offset: 2px;
