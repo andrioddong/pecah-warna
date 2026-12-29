@@ -1124,6 +1124,47 @@ button {
   margin-left: auto;
 }
 
+.preview-tool-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.preview-tool-button {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+}
+
+.preview-tool-button[data-tooltip]::after {
+  position: absolute;
+  z-index: 20;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  background: rgba(25, 42, 70, 0.94);
+  box-shadow: 0 4px 12px rgba(25, 42, 70, 0.2);
+  color: #fff;
+  content: attr(data-tooltip);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 3px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  white-space: nowrap;
+}
+
+.preview-tool-button[data-tooltip]:hover::after,
+.preview-tool-button[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
 .canvas-zoom-bar .btn:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
@@ -1150,6 +1191,15 @@ button {
   position: relative;
 }
 
+.canvas-viewport.is-zoomed {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.canvas-viewport.is-zoomed::-webkit-scrollbar {
+  display: none;
+}
+
 .artboard-sheet.transparent-preview {
   background-image: conic-gradient(var(--bg-subtle) 25%, #fff 0 50%, var(--bg-subtle) 0 75%, #fff 0);
   background-size: 16px 16px;
@@ -1161,6 +1211,23 @@ button {
 
 .canvas-viewport.hand-tool.is-panning {
   cursor: grabbing;
+}
+
+.cross-hover-hint {
+  position: absolute;
+  z-index: 5;
+  max-width: calc(100% - 16px);
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  background: rgba(25, 42, 70, 0.94);
+  box-shadow: 0 4px 12px rgba(25, 42, 70, 0.2);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .canvas-workspace {
@@ -4964,6 +5031,38 @@ body {
 }
 
 @media (min-width: 901px) {
+  .app-workspace--configure .main-container {
+    display: flex;
+    height: calc(100dvh - var(--header-h));
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 12px;
+  }
+
+  .app-workspace--configure .main-container > section {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .app-workspace--configure .workbench {
+    min-height: 0;
+    flex: 1;
+    align-items: stretch;
+  }
+
+  .app-workspace--configure .canvas-stage-card {
+    min-height: 0;
+  }
+
+  .app-workspace--configure .canvas-viewport {
+    height: auto;
+    min-height: 0;
+    flex: 1;
+  }
+
   .app-workspace--review .main-container {
     display: flex;
     height: calc(100dvh - var(--header-h));
