@@ -142,6 +142,10 @@ export function ReviewView({
   const scaleX = designWidthCm / viewBox.width;
   const scaleY = designHeightCm / viewBox.height;
   const colorReferenceLayers = sourceLayers.length > 1 ? sourceLayers : [];
+  const hasMergedLayers = layers.some((layer) => layer.originalColors.length > 1);
+  const previewReferenceLayers = hasMergedLayers
+    ? layers.filter((layer) => layer.kind !== 'base-block')
+    : colorReferenceLayers;
   const layersWithContours = useMemo(
     () =>
       layers.map((layer) => {
@@ -493,7 +497,7 @@ export function ReviewView({
   };
 
   const renderColorReferenceSvg = () =>
-    `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderColorLayersMarkup(colorReferenceLayers)}</g><g>${crossColorSvg}</g>`;
+    `<g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">${renderColorLayersMarkup(previewReferenceLayers)}</g><g>${crossColorSvg}</g>`;
 
   const handlePrimitiveKeyDown = (
     event: KeyboardEvent<SVGElement>,
@@ -848,7 +852,7 @@ export function ReviewView({
                     </div>
                     <div className="strip-item-label">
                       <span className="palette-dot" style={{ background: '#8b5cf6', width: 10, height: 10 }} />
-                      <span>Warna Asli</span>
+                      <span>{hasMergedLayers ? 'Warna Gabungan' : 'Warna Asli'}</span>
                     </div>
                   </div>
                 </button>
@@ -1305,7 +1309,7 @@ export function ReviewView({
           >
             <div className="modal-header">
               <h2 className="modal-title" id="source-preview-title">
-                Pratinjau Warna Asli — {design.title}
+                Pratinjau {hasMergedLayers ? 'Warna Gabungan' : 'Warna Asli'} — {design.title}
               </h2>
               <button
                 type="button"
