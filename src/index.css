@@ -3101,6 +3101,10 @@ body {
   outline-offset: 3px;
 }
 
+.main-container:focus-visible {
+  outline: none;
+}
+
 .app-header {
   height: var(--header-h);
   flex: 0 0 var(--header-h);
