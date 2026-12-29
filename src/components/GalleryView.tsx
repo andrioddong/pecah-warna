@@ -673,7 +673,7 @@ export function GalleryView({
                           onClick={() => toggleBatchSelection(design)}
                           disabled={loadingDesignId !== null}
                         >
-                          {isBatchSelected ? 'Dipilih' : 'Pilih untuk PDF'}
+                          {isBatchSelected ? 'Dipilih' : 'Pilih'}
                           {isBatchSelected ? (
                             <Check size={15} aria-hidden="true" />
                           ) : (
