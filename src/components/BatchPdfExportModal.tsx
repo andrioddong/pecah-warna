@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowRight, Download, Undo2, X } from 'lucide-react';
+import { ArrowRight, Undo2, X } from 'lucide-react';
 import { LoadingAnimation } from './LoadingAnimation';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -536,7 +536,13 @@ export function BatchPdfExportView({
                             <ArrowRight size={15} aria-hidden="true" />
                           </button>
                         </div>
-                        <div className="batch-pdf-design-controls">
+                        <div
+                          className={`batch-pdf-design-controls ${
+                            item.layers.some((layer) => layer.kind === 'white-underbase')
+                              ? 'has-white-contour'
+                              : ''
+                          }`}
+                        >
                           <label className="batch-pdf-width">
                             <span>Lebar</span>
                             <span className="input-unit-wrap">
@@ -556,9 +562,7 @@ export function BatchPdfExportView({
                           <div className="batch-pdf-height">
                             Tinggi <strong>{item.designHeightCm.toFixed(1)} cm</strong>
                           </div>
-                        </div>
-                        {item.layers.find((layer) => layer.kind === 'white-underbase') && (
-                          <>
+                          {item.layers.find((layer) => layer.kind === 'white-underbase') && (
                             <label className="batch-pdf-white-contour">
                               <span>Kontur BLOK (mm)</span>
                               <input
@@ -608,8 +612,8 @@ export function BatchPdfExportView({
                                 }}
                               />
                             </label>
-                          </>
-                        )}
+                          )}
+                        </div>
                         <div
                           className={`batch-pdf-layer-editor ${editorLayers.length >= 7 ? 'has-two-columns' : ''}`}
                         >
@@ -755,15 +759,6 @@ export function BatchPdfExportView({
                     ? 'Warna asli desain multiwarna disertakan di sebelah kiri, lengkap dengan cross.'
                     : 'PDF hanya berisi hasil pecah warna beserta cross.'}
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-full batch-pdf-download"
-                  disabled={!canExport}
-                  onClick={() => void handleDownload()}
-                >
-                  <Download size={16} aria-hidden="true" />
-                  {exporting ? 'Membuat PDF massal…' : 'Unduh PDF Massal'}
-                </button>
               </div>
 
             </>

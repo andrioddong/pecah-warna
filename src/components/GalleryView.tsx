@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Circle,
   Check,
-  Clock3,
   Download,
   Layers3,
   LoaderCircle,
@@ -76,7 +75,7 @@ export function GalleryView({
   onResetSamples,
 }: GalleryViewProps) {
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<DesignCatalogFilter>('newest');
+  const [filter, setFilter] = useState<DesignCatalogFilter>('all');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [replacingId, setReplacingId] = useState<string | null>(null);
   const [downloadingIds, setDownloadingIds] = useState<Set<string>>(() => new Set());
@@ -85,6 +84,7 @@ export function GalleryView({
   const [pageError, setPageError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const requestId = useRef(0);
+  const pageFilter = filter === 'all' ? 'newest' : filter;
 
   useEffect(() => {
     const request = ++requestId.current;
@@ -92,7 +92,7 @@ export function GalleryView({
     const timer = window.setTimeout(() => {
       onLoadingChange(true);
       setPageError(null);
-      void onFetchPage(0, query.trim(), filter)
+      void onFetchPage(0, query.trim(), pageFilter)
         .then((page) => {
           if (!active || request !== requestId.current) return;
           onReplaceDesigns(page.designs);
@@ -113,7 +113,7 @@ export function GalleryView({
       window.clearTimeout(timer);
     };
   }, [
-    filter,
+    pageFilter,
     onFetchPage,
     onLoadingChange,
     onReplaceDesigns,
@@ -127,7 +127,10 @@ export function GalleryView({
     const q = query.trim().toLowerCase();
     const results = designs.filter((design) => {
       const matchesQuery =
-        !q || design.title.toLowerCase().includes(q) || design.fileName.toLowerCase().includes(q);
+        !q ||
+        String(design.catalogNumber ?? '').padStart(4, '0').includes(q) ||
+        design.title.toLowerCase().includes(q) ||
+        design.fileName.toLowerCase().includes(q);
       const matchesColorFilter =
         filter === 'black-and-white'
           ? design.colorCount === 1
@@ -138,8 +141,12 @@ export function GalleryView({
       return matchesQuery && matchesColorFilter;
     });
 
-    if (filter === 'newest') {
-      return results.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    if (filter === 'all' || filter === 'newest') {
+      return results.sort(
+        (a, b) =>
+          Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+          (b.catalogNumber ?? 0) - (a.catalogNumber ?? 0),
+      );
     }
     return results.sort((a, b) => a.title.localeCompare(b.title, 'id', { numeric: true }));
   }, [designs, filter, query]);
@@ -243,7 +250,7 @@ export function GalleryView({
 
   const clearFilters = () => {
     setQuery('');
-    setFilter('newest');
+    setFilter('all');
   };
   const toggleBatchSelection = (design: DesignRecord) => {
     onBatchSelectionChange(
@@ -262,7 +269,7 @@ export function GalleryView({
     setLoadingMore(true);
     setPageError(null);
     try {
-      const page = await onFetchPage(designs.length, query.trim(), filter);
+      const page = await onFetchPage(designs.length, query.trim(), pageFilter);
       if (request !== requestId.current) return;
       onAppendDesigns(page.designs);
       onTotalChange(page.total);
@@ -375,19 +382,6 @@ export function GalleryView({
             disabled={isBatchSelectionMode}
           >
             <Layers3 size={17} aria-hidden="true" /> Gambar Semua
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${filter === 'newest' ? 'active' : ''}`}
-            aria-pressed={filter === 'newest'}
-            onClick={() => setFilter('newest')}
-            disabled={isBatchSelectionMode}
-          >
-            <Clock3 size={17} aria-hidden="true" />
-            <span className="filter-chip-label">
-              <span className="filter-chip-label-desktop">Gambar </span>
-              <span>Terbaru</span>
-            </span>
           </button>
           <button
             type="button"

@@ -2332,6 +2332,11 @@ button {
   gap: 10px;
 }
 
+.batch-pdf-design-controls.has-white-contour {
+  width: min(100%, 390px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .batch-pdf-height {
   min-width: 0;
 }
@@ -2426,12 +2431,18 @@ button {
 
 .batch-pdf-white-contour {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 10px 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
   color: var(--ink-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
+}
+
+.batch-pdf-white-contour .input {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding-block: 6px;
 }
 
 .batch-pdf-layer-swatch {
@@ -2490,10 +2501,6 @@ button {
 .batch-pdf-summary strong {
   color: var(--ink-primary);
   font-size: 13px;
-}
-
-.batch-pdf-download {
-  margin-top: 6px;
 }
 
 .batch-pdf-option {
