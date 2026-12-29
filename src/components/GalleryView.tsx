@@ -440,7 +440,7 @@ export function GalleryView({
         </div>
       </div>
 
-      {loading ? (
+      {loading && filtered.length === 0 ? (
         <div className="gallery-grid" aria-label="Memuat desain" aria-busy="true">
           {Array.from({ length: 5 }, (_, index) => (
             <div className="design-card skeleton-card" key={`skeleton-${index}`} aria-hidden="true">
@@ -467,7 +467,7 @@ export function GalleryView({
             Coba lagi
           </button>
         </div>
-      ) : designs.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="empty-state gallery-empty-state" role="status">
           <span className="empty-state-icon" aria-hidden="true"><Search size={25} /></span>
           <h2>Belum ada desain yang cocok</h2>
