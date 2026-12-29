@@ -18,11 +18,10 @@ import {
   Merge,
   MousePointer2,
   RotateCcw,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
-import { isLightColor, isPureWhiteColor } from '../lib/colorNames';
+import { isLightColor } from '../lib/colorNames';
 import {
   computeArtboardBounds,
   getCrossStrokeForBg,
@@ -30,7 +29,6 @@ import {
 } from '../lib/crossMarks';
 import { calculatePdfLayout, COLOR_REFERENCE_GAP_CM } from '../lib/pdfExporter';
 import {
-  autoMergeSimilarLayers,
   buildLayerContourPrimitives,
   renderColorLayersMarkup,
   renderLayerPrimitivesMarkup,
@@ -61,7 +59,6 @@ interface ReviewViewProps {
   onDeleteLayer: (layer: ColorLayer, nextLayers: ColorLayer[]) => void;
   onSaveColorChanges: () => void;
   onMergeSelected: (ids: string[]) => void;
-  onAutoMerge: (threshold: number) => void;
   onResetLayers: () => void;
   onBackToConfigure: () => void;
   onOpenPdfModal: () => void;
@@ -94,7 +91,6 @@ export function ReviewView({
   onDeleteLayer,
   onSaveColorChanges,
   onMergeSelected,
-  onAutoMerge,
   onResetLayers,
   onBackToConfigure,
   onOpenPdfModal,
@@ -102,7 +98,6 @@ export function ReviewView({
 }: ReviewViewProps) {
   const [viewFilter, setViewFilter] = useState<ReviewViewFilter>('both');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [autoThreshold, setAutoThreshold] = useState(48);
   const [contourResults, setContourResults] = useState<Record<string, LayerContourResult>>({});
   const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
@@ -285,18 +280,6 @@ export function ReviewView({
     [colorReferenceLayers.length, crossConfig, finalLayers, previewLayoutOptions]
   );
 
-  const autoMergePreviewCount = useMemo(
-    () =>
-      autoMergeSimilarLayers(
-        layers.filter(
-          (layer) =>
-            layer.kind !== 'white-underbase' && !isPureWhiteColor(layer.color),
-        ),
-        autoThreshold,
-      ).length,
-    [autoThreshold, layers]
-  );
-
   const selectPrimitive = (primitiveId: string) => {
     setSelectedPrimitiveIds((current) => {
       if (objectSelectionMode === 'single') return [primitiveId];
@@ -398,11 +381,6 @@ export function ReviewView({
   const handleMergeClick = () => {
     if (selectedIds.length < 2) return;
     onMergeSelected(selectedIds);
-    setSelectedIds([]);
-  };
-
-  const handleAutoMerge = () => {
-    onAutoMerge(autoThreshold);
     setSelectedIds([]);
   };
 
@@ -1136,37 +1114,6 @@ export function ReviewView({
               </div>
             )}
 
-            <div className="auto-merge-box">
-              <div className="slider-head">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <Sparkles size={13} color="var(--accent)" />
-                  Gabung Otomatis Warna Mirip
-                </span>
-                <span className="mono">{autoThreshold}</span>
-              </div>
-              <input
-                type="range"
-                min="10"
-                max="120"
-                step="2"
-                className="range-input"
-                value={autoThreshold}
-                onChange={(e) => setAutoThreshold(parseInt(e.target.value, 10))}
-              />
-              <button
-                id="auto-merge-btn"
-                type="button"
-                className="btn btn-secondary btn-sm btn-full"
-                style={{ marginTop: 8 }}
-                disabled={autoMergePreviewCount >= layers.length}
-                onClick={handleAutoMerge}
-              >
-                <Merge size={13} />
-                {autoMergePreviewCount < layers.length
-                  ? `Gabung Jadi ${autoMergePreviewCount} Warna`
-                  : 'Tidak Ada Warna Mirip'}
-              </button>
-            </div>
           </div>
 
         </aside>

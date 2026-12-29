@@ -572,36 +572,6 @@ export function App() {
     }
   };
 
-  const handleAutoMerge = async (threshold: number) => {
-    try {
-      const { autoMergeSimilarLayersWithKnockout } = await import('./lib/svgProcessor');
-      const mergeableLayers = layers.filter(
-        (layer) =>
-          layer.kind !== 'white-underbase' && !isPureWhiteColor(layer.color),
-      );
-      const hiddenWhiteLayers = layers.filter((layer) =>
-        layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
-      );
-      const mergedLayers = await autoMergeSimilarLayersWithKnockout(
-        mergeableLayers,
-        threshold,
-        svgViewBox,
-        designWidthCm,
-        designHeightCm,
-      );
-      const nextLayers = [...mergedLayers, ...hiddenWhiteLayers];
-      if (nextLayers.length < layers.length) {
-        handlePersistableLayerChange(nextLayers);
-        showToast('Warna mirip berhasil digabung.', 'success');
-      }
-    } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : 'Gagal menggabungkan warna.',
-        'error',
-      );
-    }
-  };
-
   const handleResetLayers = () => {
     setLayers(originalLayers);
     setHasUnsavedColorChanges(false);
@@ -917,7 +887,6 @@ export function App() {
               onDeleteLayer={handleDeleteLayer}
               onSaveColorChanges={() => void handleSaveColorChanges()}
               onMergeSelected={handleMergeSelected}
-              onAutoMerge={(threshold) => void handleAutoMerge(threshold)}
               onResetLayers={handleResetLayers}
               onBackToConfigure={() => handleSelectStep('configure')}
               onOpenPdfModal={() => setShowPdfModal(true)}
