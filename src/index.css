@@ -3923,7 +3923,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -3946,6 +3946,7 @@ body {
 
 .palette-dots {
   min-width: 0;
+  justify-content: flex-end;
   flex-wrap: nowrap;
   overflow: hidden;
   gap: 3px;
@@ -3967,13 +3968,17 @@ body {
   align-items: center;
   gap: 3px;
   flex: 0 0 auto;
-  padding: 3px 6px;
+  padding: 3px 5px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.68);
   color: #66748b;
   font-size: 9px;
   font-weight: 650;
   white-space: nowrap;
+}
+
+.design-card-actions .color-count-tag {
+  align-self: center;
 }
 
 .design-card-footer {

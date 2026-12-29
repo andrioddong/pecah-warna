@@ -42,6 +42,7 @@ interface GalleryViewProps {
   selectedBatchDesigns: DesignRecord[];
   onBatchSelectionChange: (designs: DesignRecord[]) => void;
   onPrefetchDesign: () => void;
+  onPrefetchUpload: () => void;
   onOpenUpload: () => void;
   onReplaceDesign: (design: DesignRecord, file: File) => Promise<void>;
   onDeleteDesign: (design: DesignRecord) => Promise<void>;
@@ -69,6 +70,7 @@ export function GalleryView({
   selectedBatchDesigns,
   onBatchSelectionChange,
   onPrefetchDesign,
+  onPrefetchUpload,
   onOpenUpload,
   onReplaceDesign,
   onDeleteDesign,
@@ -330,6 +332,8 @@ export function GalleryView({
                 id="gallery-upload-btn"
                 type="button"
                 className="btn btn-primary gallery-upload-btn"
+                onPointerEnter={onPrefetchUpload}
+                onFocus={onPrefetchUpload}
                 onClick={onOpenUpload}
                 disabled={isBatchSelectionMode}
               >
@@ -508,7 +512,14 @@ export function GalleryView({
               </button>
             )}
             {auth.isAdmin && (
-              <button type="button" className="btn btn-primary" onClick={onOpenUpload} disabled={isBatchSelectionMode}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onPointerEnter={onPrefetchUpload}
+                onFocus={onPrefetchUpload}
+                onClick={onOpenUpload}
+                disabled={isBatchSelectionMode}
+              >
                 <Upload size={16} aria-hidden="true" />
                 Upload SVG
               </button>
@@ -632,13 +643,6 @@ export function GalleryView({
                         ? design.title
                         : String(design.catalogNumber).padStart(4, '0')}
                     </h2>
-                    <span className="color-count-tag">
-                      <Layers3 size={13} aria-hidden="true" />
-                      {design.colorCount} warna
-                    </span>
-                  </div>
-
-                  <div className="design-card-details">
                     <div className="palette-dots" role="img" aria-label={`Palet ${design.colorCount} warna`}>
                       {design.palette.slice(0, 8).map((hex, index) => (
                         <span
@@ -674,13 +678,19 @@ export function GalleryView({
                           ? isBatchSelected
                             ? 'Dipilih'
                             : 'Pilih untuk PDF'
-                          : 'Pilih desain'}
+                          : 'Pilih'}
                         {isBatchSelectionMode ? (
                           isBatchSelected ? <Check size={15} aria-hidden="true" /> : <Layers3 size={15} aria-hidden="true" />
                         ) : (
                           <ArrowRight size={15} aria-hidden="true" />
                         )}
                       </button>
+                      {!isBatchSelectionMode && (
+                        <span className="color-count-tag">
+                          <Layers3 size={13} aria-hidden="true" />
+                          {design.colorCount} warna
+                        </span>
+                      )}
                       <button
                         type="button"
                         className={`btn btn-secondary btn-sm design-card-download${isDownloading ? ' is-downloading' : ''}`}

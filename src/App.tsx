@@ -342,6 +342,9 @@ export function App() {
   const prefetchPdfExport = useCallback(() => {
     void Promise.allSettled([import('./components/PdfExportModal')]);
   }, []);
+  const prefetchUploadModal = useCallback(() => {
+    void Promise.allSettled([import('./components/UploadModal')]);
+  }, []);
 
   useEffect(() => {
     try {
@@ -838,6 +841,7 @@ export function App() {
                 scrollToTop('instant');
               }}
               onPrefetchDesign={prefetchDesignTools}
+              onPrefetchUpload={prefetchUploadModal}
               onOpenUpload={() => setShowUploadModal(true)}
               onReplaceDesign={handleReplaceDesign}
               onDeleteDesign={handleDelete}
@@ -980,7 +984,14 @@ export function App() {
       )}
 
       {showUploadModal && (
-        <Suspense fallback={<div className="modal-backdrop"><div className="admin-downloads-state" role="status">Memuat formulir upload…</div></div>}>
+        <Suspense fallback={
+          <div className="modal-backdrop">
+            <div className="workflow-loading workflow-loading--modal" role="status">
+              <LoadingAnimation small />
+              <span>Menyiapkan formulir upload…</span>
+            </div>
+          </div>
+        }>
           <UploadModal
             nextDesignNumber={Math.max(
               catalogDesignCount,
