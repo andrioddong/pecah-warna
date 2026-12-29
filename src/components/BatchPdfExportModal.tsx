@@ -498,18 +498,26 @@ export function BatchPdfExportView({
                     }))
                   : [];
                 const combinedPreview = !focusedLayer && combinedPreviewLayers.length >= 2;
+                const hasMergeUndo = (layerUndoHistory[item.design.id] ?? []).length > 0;
+                const mergedStatePreview =
+                  !focusedLayer && !combinedPreview && hasMergeUndo
+                    ? renderColorLayersMarkup(
+                        editorLayers.filter(
+                          (layer) => layer.visible && layer.kind !== 'base-block',
+                        ),
+                      )
+                    : null;
                 const previewMarkup = focusedLayer
                   ? renderLayerPrimitivesMarkup(focusedLayer, 'color')
                   : combinedPreview
                     ? renderColorLayersMarkup(combinedPreviewLayers)
-                    : null;
+                    : mergedStatePreview;
                 const previewSrc = previewMarkup
                   ? svgStringToDataUrl(
                       `<svg xmlns="http://www.w3.org/2000/svg" width="${item.viewBox.width}" height="${item.viewBox.height}" viewBox="${item.viewBox.x} ${item.viewBox.y} ${item.viewBox.width} ${item.viewBox.height}">${previewMarkup}</svg>`,
                     )
                   : item.previewSrc;
                 const isMerging = mergingDesignIds.includes(item.design.id);
-                const hasMergeUndo = (layerUndoHistory[item.design.id] ?? []).length > 0;
                 return (
                   <div
                     className="batch-pdf-design-grid batch-pdf-sheet-panel"
@@ -520,13 +528,15 @@ export function BatchPdfExportView({
                   >
                     <div className="batch-pdf-design-row">
                       <div
-                        className={`batch-pdf-design-preview ${focusedLayer || combinedPreview ? 'is-color-focused' : ''}`}
+                        className={`batch-pdf-design-preview ${focusedLayer || combinedPreview || mergedStatePreview ? 'is-color-focused' : ''}`}
                         role="img"
                         aria-label={
                           focusedLayer
                             ? `Preview ${item.title}, fokus warna ${focusedLayer.name}`
                             : combinedPreview
                               ? `Preview ${item.title}, gabungan ${selectedEditorLayers.length} warna`
+                              : mergedStatePreview
+                                ? `Preview ${item.title}, hasil penggabungan warna`
                             : `Preview desain ${item.title}`
                         }
                       >
