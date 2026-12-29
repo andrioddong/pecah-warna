@@ -2311,8 +2311,8 @@ button {
 
 .batch-pdf-layer-editor-heading {
   display: flex;
-  height: 30px;
-  flex: 0 0 30px;
+  min-height: 30px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
@@ -2326,10 +2326,9 @@ button {
 
 .batch-pdf-layer-editor-actions {
   display: flex;
-  height: 30px;
-  flex: 0 0 30px;
+  flex: 0 0 auto;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 6px;
 }
