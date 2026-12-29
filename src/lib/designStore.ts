@@ -181,8 +181,8 @@ export function markUploadReportDownloaded(designIds: string[]): void {
 
 function openLocalDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 2);
-    req.onupgradeneeded = () => {
+    const req = indexedDB.open(DB_NAME, 3);
+    req.onupgradeneeded = (event) => {
       const db = req.result;
       const store = db.objectStoreNames.contains(DB_STORE)
         ? req.transaction?.objectStore(DB_STORE)
@@ -195,6 +195,30 @@ function openLocalDb(): Promise<IDBDatabase> {
       }
       if (store && !store.indexNames.contains('colorCount')) {
         store.createIndex('colorCount', 'colorCount', { unique: false });
+      }
+      if (store && event.oldVersion < 3) {
+        const recordsRequest = store.getAll();
+        recordsRequest.onsuccess = () => {
+          const records = recordsRequest.result as DesignRecord[];
+          const occupied = new Set(
+            records
+              .map((record) => record.catalogNumber)
+              .filter((number): number is number => typeof number === 'number' && Number.isInteger(number) && number > 0),
+          );
+          const unnumbered = records
+            .filter((record) => !Number.isInteger(record.catalogNumber) || (record.catalogNumber ?? 0) < 1)
+            .sort(
+              (a, b) =>
+                Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id),
+            );
+          let candidate = 1;
+          for (const record of unnumbered) {
+            while (occupied.has(candidate)) candidate += 1;
+            store.put({ ...record, catalogNumber: candidate });
+            occupied.add(candidate);
+            candidate += 1;
+          }
+        };
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -225,6 +249,7 @@ async function seedLocalSamplesIfNeeded(): Promise<void> {
     const record: DesignRecord = {
       id: sample.id,
       title: sample.title,
+      catalogNumber: SAMPLE_DESIGNS.length - idx,
       fileName: sample.fileName,
       svgContent: sanitized,
       colorCount: meta.colors.length,
@@ -329,10 +354,15 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
     const client = supabase;
     const { data, error } = await client
       .from(SUPABASE_TABLE)
-      .select('id, title, file_name, storage_path, preview_path, color_count, aspect_ratio, palette, created_at')
+      .select('id, title, catalog_number, file_name, storage_path, preview_path, color_count, aspect_ratio, palette, created_at')
       .order('created_at', { ascending: false });
 
     if (error) {
+      if (error.message.includes('catalog_number')) {
+        throw new Error(
+          'Penomoran katalog belum disiapkan di Supabase. Jalankan supabase/catalog_performance.sql, lalu muat ulang halaman.',
+        );
+      }
       throw new Error(`Gagal memuat galeri Supabase: ${error.message}`);
     }
 
@@ -347,6 +377,7 @@ export async function fetchAllDesigns(): Promise<DesignRecord[]> {
       return {
         id: row.id as string,
         title: row.title as string,
+        catalogNumber: row.catalog_number as number,
         fileName: row.file_name as string,
         storagePath: row.storage_path as string,
         previewUrl: previewUrl.publicUrl,
@@ -401,6 +432,7 @@ async function fetchLocalDesignPage(
       const design = cursor.value as DesignRecord;
       const matchesSearch =
         !normalizedSearch ||
+        String(design.catalogNumber ?? '').padStart(4, '0').includes(normalizedSearch) ||
         design.title.toLocaleLowerCase().includes(normalizedSearch) ||
         design.fileName.toLocaleLowerCase().includes(normalizedSearch);
       const matchesColor =
@@ -416,9 +448,13 @@ async function fetchLocalDesignPage(
   });
 
   if (filter === 'newest') {
-    records.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    records.sort(
+      (a, b) =>
+        Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+        (b.catalogNumber ?? 0) - (a.catalogNumber ?? 0),
+    );
   } else {
-    records.sort((a, b) => a.title.localeCompare(b.title, 'id', { numeric: true }));
+    records.sort((a, b) => (a.catalogNumber ?? Number.MAX_SAFE_INTEGER) - (b.catalogNumber ?? Number.MAX_SAFE_INTEGER));
   }
 
   return {
@@ -458,6 +494,11 @@ export async function fetchDesignPage(
           'Kolom pratinjau belum disiapkan di Supabase. Jalankan supabase/catalog_performance.sql, lalu muat ulang halaman.',
         );
       }
+      if (error.message.includes('catalog_number')) {
+        throw new Error(
+          'Penomoran katalog belum disiapkan di Supabase. Jalankan supabase/catalog_performance.sql, lalu muat ulang halaman.',
+        );
+      }
       throw new Error(`Gagal memuat halaman galeri: ${error.message}`);
     }
 
@@ -476,6 +517,7 @@ export async function fetchDesignPage(
     const rows = responsePage.designs as Array<{
       id: string;
       title: string;
+      catalog_number: number;
       file_name: string;
       storage_path: string;
       preview_path: string | null;
@@ -496,6 +538,7 @@ export async function fetchDesignPage(
         return {
           id: row.id,
           title: row.title,
+          catalogNumber: row.catalog_number,
           fileName: row.file_name,
           storagePath: row.storage_path,
           previewUrl: previewUrl.publicUrl,
@@ -966,7 +1009,7 @@ export async function uploadDesignSvg(
         aspect_ratio: Number(meta.aspectRatio.toFixed(4)),
         palette: meta.colors.slice(0, 12),
       })
-      .select('id, title, file_name, storage_path, preview_path, color_count, aspect_ratio, palette, created_at')
+      .select('id, title, catalog_number, file_name, storage_path, preview_path, color_count, aspect_ratio, palette, created_at')
       .single();
 
     if (insertErr || !data) {
@@ -975,12 +1018,18 @@ export async function uploadDesignSvg(
         : [storagePath];
       const { error: cleanupError } = await client.storage.from(SUPABASE_BUCKET).remove(pathsToRemove);
       const cleanupDetail = cleanupError ? ` File sementara gagal dibersihkan: ${cleanupError.message}` : '';
+      if (insertErr?.message.includes('catalog_number')) {
+        throw new Error(
+          `Penomoran katalog belum disiapkan di Supabase. Jalankan supabase/catalog_performance.sql, lalu muat ulang halaman.${cleanupDetail}`,
+        );
+      }
       throw new Error(`Simpan metadata gagal: ${insertErr?.message ?? 'Unknown error'}.${cleanupDetail}`);
     }
 
     const record: DesignRecord = {
       id: data.id as string,
       title: data.title as string,
+      catalogNumber: data.catalog_number as number,
       fileName: data.file_name as string,
       storagePath: data.storage_path as string,
       previewUrl: previewUploaded
@@ -999,24 +1048,47 @@ export async function uploadDesignSvg(
     return record;
   }
 
-  const record: DesignRecord = {
-    id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    title: cleanTitle,
-    fileName,
-    svgContent: sanitizedSvg,
-    colorCount: meta.colors.length,
-    aspectRatio: meta.aspectRatio,
-    palette: meta.colors.slice(0, 12),
-    createdAt: new Date().toISOString(),
-  };
-
   const db = await openLocalDb();
+  let record: DesignRecord | undefined;
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).put(record);
-    tx.oncomplete = () => resolve();
+    const store = tx.objectStore(DB_STORE);
+    const request = store.getAll();
+    request.onsuccess = () => {
+      const occupied = new Set(
+        (request.result as DesignRecord[])
+          .map((design) => design.catalogNumber)
+          .filter((number): number is number => typeof number === 'number' && Number.isInteger(number) && number > 0),
+      );
+      let catalogNumber = 1;
+      while (occupied.has(catalogNumber)) catalogNumber += 1;
+      record = {
+        id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: cleanTitle,
+        catalogNumber,
+        fileName,
+        svgContent: sanitizedSvg,
+        colorCount: meta.colors.length,
+        aspectRatio: meta.aspectRatio,
+        palette: meta.colors.slice(0, 12),
+        createdAt: new Date().toISOString(),
+      };
+      store.put(record);
+    };
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => {
+      if (!record) {
+        reject(new Error('Nomor katalog gagal ditetapkan untuk desain baru.'));
+        return;
+      }
+      resolve();
+    };
     tx.onerror = () => reject(tx.error);
   });
+
+  if (!record) {
+    throw new Error('Nomor katalog gagal ditetapkan untuk desain baru.');
+  }
 
   invalidateDesignCaches();
   cacheSvg(record, sanitizedSvg);

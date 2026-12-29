@@ -10,6 +10,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { AdminModal } from './components/AdminModal';
+import { DirectSvgUploadModal } from './components/DirectSvgUploadModal';
 import { GalleryView } from './components/GalleryView';
 import { Header } from './components/Header';
 import { LoadingAnimation } from './components/LoadingAnimation';
@@ -55,12 +56,6 @@ const BatchPdfExportView = lazy(() =>
 const UploadModal = lazy(() =>
   import('./components/UploadModal').then((module) => ({ default: module.UploadModal })),
 );
-const DirectSvgUploadModal = lazy(() =>
-  import('./components/DirectSvgUploadModal').then((module) => ({
-    default: module.DirectSvgUploadModal,
-  })),
-);
-
 const APP_HISTORY_KEY = 'pecahWarnaStep';
 
 function isAppStep(value: unknown): value is AppStep {
@@ -983,16 +978,10 @@ export function App() {
       )}
 
       {showDirectSvgUploadModal && (
-        <Suspense fallback={
-          <div className="modal-backdrop">
-            <div className="admin-downloads-state" role="status">Memuat upload SVG langsung…</div>
-          </div>
-        }>
-          <DirectSvgUploadModal
-            onClose={() => setShowDirectSvgUploadModal(false)}
-            onSelectFile={handleDirectFile}
-          />
-        </Suspense>
+        <DirectSvgUploadModal
+          onClose={() => setShowDirectSvgUploadModal(false)}
+          onSelectFile={handleDirectFile}
+        />
       )}
 
       {showPdfModal && selectedDesign && (

@@ -630,7 +630,11 @@ export function GalleryView({
 
                 <div className="design-card-body">
                   <div className="design-card-heading">
-                    <h2 className="design-title">{design.title}</h2>
+                    <h2 className="design-title">
+                      {design.catalogNumber === undefined
+                        ? design.title
+                        : String(design.catalogNumber).padStart(4, '0')}
+                    </h2>
                     <span className="color-count-tag">
                       <Layers3 size={13} aria-hidden="true" />
                       {design.colorCount} warna

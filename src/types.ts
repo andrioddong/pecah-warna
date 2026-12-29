@@ -43,6 +43,7 @@ export interface CrossConfig {
 export interface DesignRecord {
   id: string;
   title: string;
+  catalogNumber?: number;
   fileName: string;
   svgContent: string;
   previewUrl?: string;
