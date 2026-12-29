@@ -3685,6 +3685,23 @@ body {
   box-shadow: 0 0.3em 1em -0.5em #bf5800;
 }
 
+.process-separation-btn {
+  border: 2px solid #ff7d00;
+  background: linear-gradient(0deg, rgba(255, 125, 0, 1) 0%, rgba(255, 95, 109, 1) 100%);
+  color: #fff;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.process-separation-btn:hover:not(:disabled) {
+  border-color: #fff;
+  box-shadow: 0 0.5em 1.5em -0.5em #bf5800;
+}
+
+.process-separation-btn:active:not(:disabled) {
+  box-shadow: 0 0.3em 1em -0.5em #bf5800;
+}
+
 .gallery-grid {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: stretch;

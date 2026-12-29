@@ -1158,7 +1158,7 @@ export function ConfigureView({
           <button
             id="process-separation-btn"
             type="button"
-            className="btn btn-primary btn-lg btn-full"
+            className="btn btn-lg btn-full process-separation-btn"
             onClick={onProcess}
             disabled={isProcessing}
             aria-busy={isProcessing}
