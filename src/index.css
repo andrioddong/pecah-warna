@@ -3037,6 +3037,20 @@ button {
 }
 
 @media (max-width: 520px) {
+  .workbench,
+  .panel-rail {
+    gap: 12px;
+  }
+
+  .pdf-strip-card {
+    margin-bottom: 0;
+  }
+
+  .strip-scroll,
+  .strip-column {
+    gap: 8px;
+  }
+
   .review-topbar {
     padding: 12px;
   }
