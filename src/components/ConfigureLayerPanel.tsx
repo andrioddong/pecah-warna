@@ -158,23 +158,6 @@ export function ConfigureLayerPanel({
                     }
                   />
                 </div>
-                <label className="configure-layer-contour">
-                  <input
-                    type="number"
-                    step="0.1"
-                    className="input layer-contour-input"
-                    value={layer.contourMm ?? 0}
-                    aria-label={`Kontur warna ${layer.name} dalam milimeter`}
-                    onChange={(event) => {
-                      const raw = event.target.value;
-                      if (raw.trim() === '') return;
-                      const contourMm = Number(raw);
-                      if (!Number.isFinite(contourMm)) return;
-                      updateLayer(layer.id, { contourMm });
-                    }}
-                  />
-                  <span aria-hidden="true">mm</span>
-                </label>
                 {!isSingleColorDesign && (
                   <input
                     type="text"
@@ -207,6 +190,23 @@ export function ConfigureLayerPanel({
                   </button>
                 </div>
               </div>
+              <label className="configure-layer-contour">
+                <span>Kontur (mm)</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  className="input layer-contour-input"
+                  value={layer.contourMm ?? 0}
+                  aria-label={`Kontur warna ${layer.name} dalam milimeter`}
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    if (raw.trim() === '') return;
+                    const contourMm = Number(raw);
+                    if (!Number.isFinite(contourMm)) return;
+                    updateLayer(layer.id, { contourMm });
+                  }}
+                />
+              </label>
             </article>
           );
         })}

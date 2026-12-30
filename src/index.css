@@ -733,15 +733,15 @@ button {
 
 .configure-layer-row {
   min-width: 0;
-  padding: 4px 6px;
-  gap: 0;
+  padding: 5px 8px;
+  gap: 4px;
 }
 
 .configure-layer-row-top {
   display: grid;
-  grid-template-columns: 18px 18px 24px minmax(0, 1fr) 78px auto;
+  grid-template-columns: 20px 20px 26px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .configure-layer-number {
@@ -755,43 +755,42 @@ button {
 .configure-layer-row .layer-name-input {
   grid-column: 4;
   grid-row: 1;
-  padding: 2px 3px;
-  font-size: 12px;
+  min-width: 0;
+  padding: 3px 4px;
+  font-size: 13px;
 }
 
 .configure-layer-row .layer-row-actions {
-  grid-column: 6;
+  grid-column: 5;
   grid-row: 1;
-  gap: 2px;
+  gap: 4px;
 }
 
 .configure-layer-row .layer-row-actions .btn-icon {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
 }
 
 .configure-layer-contour {
   display: flex;
-  grid-column: 5;
-  grid-row: 1;
   align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
+  justify-content: space-between;
+  gap: 8px;
   color: var(--ink-secondary);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .configure-layer-contour .layer-contour-input {
-  width: 58px;
-  height: 28px;
-  min-height: 28px;
-  padding: 2px 4px;
+  width: 76px;
+  height: 30px;
+  min-height: 30px;
+  padding: 3px 6px;
   font-size: 12px;
 }
 
 .configure-layer-row .layer-color-swatch {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
 }
 
 .contour-status-summary {
