@@ -1331,6 +1331,29 @@ button {
   padding: 7px;
 }
 
+.preview-tool-cross {
+  border-color: #ff7d00;
+  color: #ff7d00;
+}
+
+.preview-tool-cross:hover:not(:disabled) {
+  border-color: #ff7d00;
+  background: #fff3e8;
+  color: #e96b00;
+}
+
+.preview-tool-cross[aria-pressed="true"] {
+  border-color: #ff7d00;
+  background: linear-gradient(0deg, #ff7d00 0%, #ff5f6d 100%);
+  color: #fff;
+  box-shadow: none;
+}
+
+.preview-tool-cross[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: #fff;
+  box-shadow: 0 0.5em 1.5em -0.5em #bf5800;
+}
+
 .preview-tool-danger {
   color: #fff;
   background: var(--danger);
