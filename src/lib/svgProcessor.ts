@@ -1,4 +1,9 @@
-import { colorDistance, getColorNameId, normalizeColor } from './colorNames';
+import {
+  colorDistance,
+  getColorNameId,
+  normalizeColor,
+  WHITE_UNDERBASE_COLOR,
+} from './colorNames';
 import type { ColorLayer, ParsedSvgMeta, SvgPrimitive } from '../types';
 
 const SHAPE_TAGS = new Set([
@@ -643,7 +648,7 @@ export function separateSvgColorsFromDocument(
           : savedName === 'Merah tua' && currentColorName === 'Hitam'
             ? currentColorName
             : savedName,
-        color: hex,
+        color: isWhiteUnderbase ? WHITE_UNDERBASE_COLOR : hex,
         ...(isWhiteUnderbase
           ? { kind: 'white-underbase' as const, contourMm: -0.3 }
           : {}),
@@ -661,7 +666,7 @@ export function separateSvgColorsFromDocument(
     return {
       id: `layer-${idx}-${hex.replace('#', '')}`,
       name: isWhiteUnderbase ? 'BLOK' : displayName,
-      color: hex,
+      color: isWhiteUnderbase ? WHITE_UNDERBASE_COLOR : hex,
       ...(isWhiteUnderbase
         ? { kind: 'white-underbase' as const, contourMm: -0.3 }
         : {}),
@@ -765,7 +770,7 @@ export async function buildWhiteUnderbaseLayer(
 
     const attributes: Record<string, string> = {
       d: silhouette.pathData,
-      fill: '#F0F0F0',
+      fill: WHITE_UNDERBASE_COLOR,
       stroke: 'none',
     };
     if (silhouette.fillRule && silhouette.fillRule !== 'nonzero') {
@@ -778,7 +783,7 @@ export async function buildWhiteUnderbaseLayer(
       kind: 'white-underbase',
       contourMm: -0.3,
       name: 'BLOK',
-      color: '#F0F0F0',
+      color: WHITE_UNDERBASE_COLOR,
       originalColors: Array.from(
         new Set(sourceLayers.flatMap((layer) => layer.originalColors)),
       ),
@@ -789,7 +794,7 @@ export async function buildWhiteUnderbaseLayer(
           tagName: 'path',
           attributes,
           paintType: 'fill',
-          originalColor: '#F0F0F0',
+          originalColor: WHITE_UNDERBASE_COLOR,
           order: Math.min(
             ...sourceLayers.flatMap((layer) =>
               layer.primitives.map((primitive) => primitive.order),

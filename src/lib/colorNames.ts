@@ -4,6 +4,8 @@ export interface RGB {
   b: number;
 }
 
+export const WHITE_UNDERBASE_COLOR = '#F0F0F0';
+
 export function isPureWhiteColor(hex: string): boolean {
   return hex.trim().toUpperCase() === '#FFFFFF';
 }

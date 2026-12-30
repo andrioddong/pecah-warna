@@ -18,7 +18,7 @@ import {
   createDefaultCrossConfig,
   resizeCrossPairs,
 } from './lib/crossMarks';
-import { isPureWhiteColor } from './lib/colorNames';
+import { isPureWhiteColor, WHITE_UNDERBASE_COLOR } from './lib/colorNames';
 import type {
   AppStep,
   AuthSessionState,
@@ -373,13 +373,13 @@ export function App() {
         : await import('./lib/designStore').then(({ fetchDesignSvg }) => fetchDesignSvg(design));
       const parsed = directProcessing?.parsed ??
         svgProcessor.parseDesignSvgDocument(loadedDesign.svgContent);
-      const { viewBox: sourceViewBox, layers: extracted } =
+      const { viewBox: sourceViewBox, layers: sourceLayers } =
         directProcessing ?? svgProcessor.separateSvgColorsFromDocument(parsed);
-      const primitiveCount = extracted.reduce(
+      const primitiveCount = sourceLayers.reduce(
         (total, layer) => total + layer.primitives.length,
         0,
       );
-      const geometryLength = extracted.reduce(
+      const geometryLength = sourceLayers.reduce(
         (total, layer) =>
           total +
           layer.primitives.reduce(
@@ -399,6 +399,19 @@ export function App() {
       const whiteUnderbaseDisabled = directUpload
         ? skipAutomaticWhiteUnderbase
         : parsed.whiteUnderbaseDisabled;
+      const layers = sourceLayers.map((layer) =>
+        !parsed.whiteUnderbaseDisabled &&
+        sourceLayers.length > 1 &&
+        isPureWhiteColor(layer.color)
+          ? {
+              ...layer,
+              kind: 'white-underbase' as const,
+              name: 'BLOK',
+              color: WHITE_UNDERBASE_COLOR,
+              contourMm: layer.contourMm ?? -0.3,
+            }
+          : layer,
+      );
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
@@ -413,15 +426,15 @@ export function App() {
       setDesignHeightCm(defaultH);
       setLockRatio(true);
       setCrossConfig(createDefaultCrossConfig());
-      setOriginalLayers(extracted);
-      setLayers(extracted);
+      setOriginalLayers(layers);
+      setLayers(layers);
       setSkipAutomaticWhiteUnderbase(whiteUnderbaseDisabled);
       setHasUnsavedColorChanges(false);
       setHasProcessed(false);
       handleSelectStep('configure');
       scrollToTop('instant');
       setIsStageLeaving(false);
-      if (skipAutomaticWhiteUnderbase && extracted.some(
+      if (skipAutomaticWhiteUnderbase && layers.some(
         (layer) => layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
       )) {
         showToast(
