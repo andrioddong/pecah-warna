@@ -11,10 +11,10 @@ import {
 import {
   ArrowRight,
   Crosshair,
-  Eraser,
   Hand,
   Lock,
   Maximize2,
+  RotateCcw,
   Trash2,
   Undo2,
   Unlock,
@@ -1088,7 +1088,7 @@ export function ConfigureView({
     setSelectedPointId(null);
     setFocusedPointId(null);
     setAlignmentGuides({});
-    setLiveAnnouncement('Cross direset. Klik preview untuk memasang cross baru.');
+    setLiveAnnouncement('Warna dan cross direset.');
     onChangeCrossConfig({
       ...crossConfig,
       shape: 'crosshair',
@@ -1212,7 +1212,6 @@ export function ConfigureView({
             onPersistableLayerChange={onPersistableLayerChange}
             onDeleteLayer={onDeleteLayer}
             onMergeSelected={onMergeSelected}
-            onResetLayers={onResetLayers}
             onSaveColorChanges={onSaveColorChanges}
           />
 
@@ -1267,12 +1266,14 @@ export function ConfigureView({
                 <button
                   type="button"
                   className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                  aria-label="Reset semua cross"
-                  data-tooltip="Hapus semua cross"
-                  disabled={isSingleColorDesign || crossConfig.points.length === 0}
-                  onClick={resetCrosses}
+                  aria-label="Reset warna dan cross"
+                  data-tooltip="Reset semua warna dan cross"
+                  onClick={() => {
+                    resetCrosses();
+                    onResetLayers();
+                  }}
                 >
-                  <Eraser size={15} />
+                  <RotateCcw size={15} />
                 </button>
                 <div className="preview-tool-controls" role="group" aria-label="Alat pratinjau">
                   <button

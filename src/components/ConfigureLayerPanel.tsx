@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { Eye, EyeOff, Merge, RotateCcw, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Merge, Trash2 } from 'lucide-react';
 import type { ColorLayer } from '../types';
 
 interface ConfigureLayerPanelProps {
@@ -12,7 +12,6 @@ interface ConfigureLayerPanelProps {
   onPersistableLayerChange: (next: ColorLayer[]) => void;
   onDeleteLayer: (layer: ColorLayer, next: ColorLayer[]) => void;
   onMergeSelected: (ids: string[]) => void;
-  onResetLayers: () => void;
   onSaveColorChanges: () => void;
 }
 
@@ -26,7 +25,6 @@ export function ConfigureLayerPanel({
   onPersistableLayerChange,
   onDeleteLayer,
   onMergeSelected,
-  onResetLayers,
   onSaveColorChanges,
 }: ConfigureLayerPanelProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -86,18 +84,6 @@ export function ConfigureLayerPanel({
           Warna ({layers.length})
         </h2>
         <div className="layer-header-actions">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              setSelectedIds([]);
-              onResetLayers();
-            }}
-            title="Kembalikan warna asli SVG"
-          >
-            <RotateCcw size={12} />
-            Reset
-          </button>
           {isAdmin && hasUnsavedColorChanges && (
             <button
               type="button"

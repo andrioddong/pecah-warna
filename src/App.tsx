@@ -597,7 +597,7 @@ export function App() {
   const handleResetLayers = () => {
     setLayers(originalLayers);
     setHasUnsavedColorChanges(false);
-    showToast('Layer dikembalikan ke warna asli SVG.');
+    showToast('Warna dikembalikan ke SVG asli dan semua cross dihapus.');
   };
 
   const handlePersistableLayerChange = (nextLayers: ColorLayer[]) => {
