@@ -56,30 +56,6 @@ function getContourDraftKey(designId: string, layerId: string) {
   return `${designId}:${layerId}`;
 }
 
-function renderBatchPreviewLayersMarkup(
-  layers: ColorLayer[],
-  item: BatchDesignSetup,
-  getOpacity: (layer: ColorLayer) => number = () => 1,
-  applyContourPreview = true,
-) {
-  return layers
-    .filter((layer) => layer.visible)
-    .map((layer, index) => {
-      const contourMm = applyContourPreview ? layer.contourMm ?? 0 : 0;
-      const filterId = `batch-contour-preview-${index}`;
-      const radiusX =
-        (Math.abs(contourMm) / 10) * (item.viewBox.width / item.designWidthCm);
-      const radiusY =
-        (Math.abs(contourMm) / 10) * (item.viewBox.height / item.designHeightCm);
-      const filterMarkup = contourMm === 0
-        ? ''
-        : `<defs><filter id="${filterId}" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="${contourMm > 0 ? 'dilate' : 'erode'}" radius="${radiusX} ${radiusY}" result="contour-shape"/><feFlood flood-color="${layer.color}" result="contour-color"/><feComposite in="contour-color" in2="contour-shape" operator="in"/></filter></defs>`;
-      const filterAttribute = contourMm === 0 ? '' : ` filter="url(#${filterId})"`;
-      return `${filterMarkup}<g opacity="${getOpacity(layer)}"${filterAttribute}>${renderLayerPrimitivesMarkup(layer, 'color')}</g>`;
-    })
-    .join('');
-}
-
 function clampPreviewPan(
   pan: { x: number; y: number },
   preview: HTMLDivElement,
@@ -179,6 +155,7 @@ export function BatchPdfExportView({
     startPanY: number;
   } | null>(null);
   const contourResultsRef = useRef<Record<string, BatchContourResult>>({});
+  const contourRenderRequestRef = useRef(0);
   const inspectionRequestRef = useRef(0);
   const layerDragRef = useRef<{
     pointerId: number;
@@ -319,6 +296,72 @@ export function BatchPdfExportView({
       active = false;
     };
   }, [designs]);
+
+  useEffect(() => {
+    const requestId = ++contourRenderRequestRef.current;
+    const timer = window.setTimeout(() => {
+      const jobs = items
+        .filter((item) => item.design.id === activeDesignId)
+        .flatMap((item) =>
+        item.layers
+          .filter((layer) => layer.contourMm)
+          .map((layer) => ({ item, layer })),
+      );
+      void mapWithConcurrency(jobs, 2, async ({ item, layer }) => {
+        if (requestId !== contourRenderRequestRef.current) return;
+        const key = `${item.design.id}:${layer.id}`;
+        const contourMm = layer.contourMm ?? 0;
+        const cachedResult = contourResultsRef.current[key];
+        if (
+          cachedResult &&
+          cachedResult.contourMm === contourMm &&
+          cachedResult.sourcePrimitives === layer.primitives &&
+          cachedResult.designWidthCm === item.designWidthCm &&
+          cachedResult.designHeightCm === item.designHeightCm
+        ) {
+          return;
+        }
+        let result: BatchContourResult;
+        try {
+          result = {
+            contourMm,
+            sourcePrimitives: layer.primitives,
+            designWidthCm: item.designWidthCm,
+            designHeightCm: item.designHeightCm,
+            primitives: await buildLayerContourPrimitives(
+              layer,
+              item.viewBox,
+              item.designWidthCm,
+              item.designHeightCm,
+              contourMm,
+            ),
+          };
+        } catch (renderError) {
+          result = {
+            contourMm,
+            sourcePrimitives: layer.primitives,
+            designWidthCm: item.designWidthCm,
+            designHeightCm: item.designHeightCm,
+            primitives: layer.primitives,
+            error: renderError instanceof Error
+              ? renderError.message
+              : 'Gagal membuat kontur.',
+          };
+        }
+        if (requestId !== contourRenderRequestRef.current) return;
+        contourResultsRef.current = {
+          ...contourResultsRef.current,
+          [key]: result,
+        };
+        setContourResults((current) => ({ ...current, [key]: result }));
+      });
+    }, 90);
+
+    return () => {
+      window.clearTimeout(timer);
+      contourRenderRequestRef.current += 1;
+    };
+  }, [activeDesignId, items]);
 
   const updateWidth = (index: number, nextWidth: number) => {
     if (!Number.isFinite(nextWidth) || nextWidth < 1 || nextWidth > 120) return;
@@ -953,7 +996,9 @@ export function BatchPdfExportView({
                 const selectedEditorLayers = editorLayers.filter((layer) =>
                   (selectedLayerIds[item.design.id] ?? []).includes(layer.id),
                 );
-                const selectedPreviewLayers = selectedEditorLayers;
+                const selectedPreviewLayers = selectedEditorLayers.map((layer) =>
+                  getPreviewLayer(item, layer),
+                );
                 const dominantSelectedLayer = [...selectedEditorLayers].sort(
                   (left, right) => right.primitives.length - left.primitives.length,
                 )[0];
@@ -969,7 +1014,10 @@ export function BatchPdfExportView({
                 const hasLayerUndo = Boolean(latestLayerChange);
                 const editedLayerPreview =
                   !focusedLayer && !combinedPreview && hasLayerUndo
-                      ? renderBatchPreviewLayersMarkup(item.layers, item)
+                      ? previewLayers
+                          .filter((layer) => layer.visible)
+                          .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
+                          .join('')
                     : null;
                 const isInspectionEnabled = Boolean(inspectionDesignIds[item.design.id]);
                 const focusedLayerIndex = focusedSourceLayer
@@ -1009,40 +1057,46 @@ export function BatchPdfExportView({
                   ? inspectionResult?.primitives ?? []
                   : [];
                 const inspectionBaseMarkup = isInspectionEnabled && focusedLayer
-                  ? renderBatchPreviewLayersMarkup(
-                      previewLayers,
-                      item,
-                      (layer) => {
+                  ? previewLayers
+                      .filter((layer) => layer.visible)
+                      .map((layer) => {
                         const layerIndex = item.layers.findIndex((entry) => entry.id === layer.id);
-                        return layer.id === focusedLayer.id
+                        const opacity = layer.id === focusedLayer.id
                           ? 1
                           : layerIndex > focusedLayerIndex
                             ? 0.18
                             : 0.08;
-                      },
-                      false,
-                    )
+                        return `<g opacity="${opacity}">${renderLayerPrimitivesMarkup(layer, 'color')}</g>`;
+                      })
+                      .join('')
                   : null;
                 const focusedPreviewMarkup = focusedLayer
-                  ? renderBatchPreviewLayersMarkup(
-                      item.layers,
-                      item,
-                      (layer) => (layer.id === focusedLayer.id ? 1 : 0.16),
-                    )
+                  ? previewLayers
+                      .filter((layer) => layer.visible)
+                      .map((layer) => {
+                        const opacity = layer.id === focusedLayer.id ? 1 : 0.16;
+                        return `<g opacity="${opacity}">${renderLayerPrimitivesMarkup(layer, 'color')}</g>`;
+                      })
+                      .join('')
                   : null;
                 const allContourPreview =
                   !focusedLayer &&
                   !combinedPreview &&
                   !editedLayerPreview &&
                   item.layers.some((layer) => layer.contourMm)
-                    ? renderBatchPreviewLayersMarkup(item.layers, item)
+                    ? previewLayers
+                        .filter((layer) => layer.visible)
+                        .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
+                        .join('')
                     : null;
                 const previewMarkup = isInspectionEnabled && focusedLayer
                   ? `${inspectionBaseMarkup ?? ''}${inspectionOverlay.map((primitive) => renderLayerPrimitivesMarkup({ ...focusedLayer, color: primitive.originalColor, primitives: [primitive] }, 'color')).join('')}`
                   : focusedLayer
                   ? focusedPreviewMarkup
                   : combinedPreview
-                    ? renderBatchPreviewLayersMarkup(combinedPreviewLayers, item)
+                    ? combinedPreviewLayers
+                        .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
+                        .join('')
                     : editedLayerPreview ?? allContourPreview;
                 const previewSrc = previewMarkup
                   ? (() => {

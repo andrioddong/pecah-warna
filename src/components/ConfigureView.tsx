@@ -52,6 +52,13 @@ const MM_PER_PT = 25.4 / 72;
 const MIN_STROKE_MM = 0.15;
 const MAX_STROKE_MM = 1.0;
 type PreviewTool = 'crosshair' | 'cursor' | 'hand';
+type ConfigureContourResult = {
+  contourMm: number;
+  sourcePrimitives: ColorLayer['primitives'];
+  geometryKey: string;
+  primitives: ColorLayer['primitives'];
+  error?: string;
+};
 type ContourInspectionResult = {
   layerId: string;
   contourMm: number;
@@ -302,6 +309,11 @@ export function ConfigureView({
     useState<ContourInspectionInput | null>(null);
   const [contourInspectionResult, setContourInspectionResult] =
     useState<ContourInspectionResult | null>(null);
+  const [contourPreviewResults, setContourPreviewResults] = useState<
+    Record<string, ConfigureContourResult>
+  >({});
+  const contourPreviewResultsRef = useRef(contourPreviewResults);
+  const contourPreviewRequestRef = useRef(0);
   const contourInspectionRequestRef = useRef(0);
   const historyRef = useRef<UndoHistoryEntry[]>([]);
   const [undoCount, setUndoCount] = useState(0);
@@ -348,6 +360,66 @@ export function ConfigureView({
       ...(needsCustomPreset ? { customMode: 'mirror' as const, points: [] } : {}),
     });
   }, [crossConfig, onChangeCrossConfig]);
+
+  useEffect(() => {
+    const requestId = ++contourPreviewRequestRef.current;
+    const timer = window.setTimeout(() => {
+      const pending = layers.filter((layer) => {
+        const result = contourPreviewResultsRef.current[layer.id];
+        return layer.contourMm &&
+          (result?.contourMm !== layer.contourMm ||
+            result.sourcePrimitives !== layer.primitives ||
+            result.geometryKey !== contourGeometryKey);
+      });
+      void Promise.all(
+        pending.map(async (layer) => {
+          const contourMm = layer.contourMm ?? 0;
+          let result: ConfigureContourResult;
+          try {
+            const primitives = await buildLayerContourPrimitives(
+              layer,
+              viewBox,
+              designWidthCm,
+              designHeightCm,
+              contourMm,
+            );
+            result = {
+              contourMm,
+              sourcePrimitives: layer.primitives,
+              geometryKey: contourGeometryKey,
+              primitives,
+            };
+          } catch (error) {
+            result = {
+              contourMm,
+              sourcePrimitives: layer.primitives,
+              geometryKey: contourGeometryKey,
+              primitives: layer.primitives,
+              error: error instanceof Error
+                ? error.message
+                : 'Gagal membuat kontur preview.',
+            };
+          }
+          if (requestId !== contourPreviewRequestRef.current) return;
+          setContourPreviewResults((current) => {
+            const next = { ...current, [layer.id]: result };
+            contourPreviewResultsRef.current = next;
+            return next;
+          });
+        }),
+      );
+    }, 80);
+    return () => {
+      window.clearTimeout(timer);
+      contourPreviewRequestRef.current += 1;
+    };
+  }, [
+    contourGeometryKey,
+    designHeightCm,
+    designWidthCm,
+    layers,
+    viewBox,
+  ]);
 
   useEffect(() => {
     if (contourInspectionRequest === 0 || !contourInspectionInput) return;
@@ -1375,6 +1447,16 @@ export function ConfigureView({
   const contourInspectionPrimitives = inspectionMatchesFocusedLayer && contourInspectionResult
     ? contourInspectionResult.primitives
     : [];
+  const contourPreviewErrors = layers.flatMap((layer) => {
+    const result = contourPreviewResults[layer.id];
+    return layer.contourMm &&
+      result?.contourMm === layer.contourMm &&
+      result.sourcePrimitives === layer.primitives &&
+      result.geometryKey === contourGeometryKey &&
+      result.error
+      ? [`${layer.name}: ${result.error}`]
+      : [];
+  });
   const previewScaleX = designWidthCm / viewBox.width;
   const previewScaleY = designHeightCm / viewBox.height;
 
@@ -1494,6 +1576,11 @@ export function ConfigureView({
 
         {/* Right Live Artboard */}
         <div className="canvas-stage-card">
+          {contourPreviewErrors.length > 0 && (
+            <div className="alert-box alert-error" role="alert">
+              Gagal memperbarui kontur preview: {contourPreviewErrors.join('; ')}
+            </div>
+          )}
           <div className="canvas-zoom-bar">
             <div className="shirt-picker" role="group" aria-label="Warna latar pratinjau">
               <span>Warna kain:</span>
@@ -1825,37 +1912,6 @@ export function ConfigureView({
                 <g
                   transform={`translate(${-viewBox.x * previewScaleX}, ${-viewBox.y * previewScaleY}) scale(${previewScaleX}, ${previewScaleY})`}
                 >
-                  <defs>
-                    {layers.map((layer, layerIndex) => {
-                      const contourMm = layer.contourMm ?? 0;
-                      if (!layer.visible || contourMm === 0) return null;
-                      const radiusCm = Math.abs(contourMm) / 10;
-                      return (
-                        <filter
-                          key={layer.id}
-                          id={`configure-contour-preview-${layerIndex}`}
-                          x="-100%"
-                          y="-100%"
-                          width="300%"
-                          height="300%"
-                          colorInterpolationFilters="sRGB"
-                        >
-                          <feMorphology
-                            in="SourceAlpha"
-                            operator={contourMm > 0 ? 'dilate' : 'erode'}
-                            radius={`${radiusCm} ${radiusCm}`}
-                            result="contour-shape"
-                          />
-                          <feFlood floodColor={layer.color} result="contour-color" />
-                          <feComposite
-                            in="contour-color"
-                            in2="contour-shape"
-                            operator="in"
-                          />
-                        </filter>
-                      );
-                    })}
-                  </defs>
                   {layers.map((layer, layerIndex) => {
                     if (!layer.visible) return null;
                     const dimInspectionLayer =
@@ -1865,18 +1921,21 @@ export function ConfigureView({
                       : focusedLayerId && focusedLayerId !== layer.id
                         ? 0.16
                         : undefined;
-                    const primitives = [...layer.primitives].sort(
+                    const result = contourPreviewResults[layer.id];
+                    const primitives =
+                      layer.contourMm &&
+                      result?.contourMm === layer.contourMm &&
+                      result.sourcePrimitives === layer.primitives &&
+                      result.geometryKey === contourGeometryKey &&
+                      !result.error
+                        ? result.primitives
+                        : layer.primitives;
+                    const orderedPrimitives = [...primitives].sort(
                       (a, b) => a.order - b.order,
                     );
-                    const filterId = `configure-contour-preview-${layerIndex}`;
-                    const contourRadiusCm = Math.abs(layer.contourMm ?? 0) / 10;
                     return (
-                      <g
-                        key={layer.id}
-                        filter={contourRadiusCm > 0 ? `url(#${filterId})` : undefined}
-                        opacity={layerOpacity}
-                      >
-                        {primitives.map((primitive) =>
+                      <g key={layer.id} opacity={layerOpacity}>
+                        {orderedPrimitives.map((primitive) =>
                           createElement(primitive.tagName, {
                             ...toReactSvgAttributes(primitive.attributes),
                             key: primitive.id,
