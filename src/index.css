@@ -5913,8 +5913,21 @@ body {
   }
 
   .app-workspace--batch .batch-pdf-page-card {
+    display: flex;
     min-height: 0;
     flex: 1;
+    flex-direction: column;
+  }
+
+  .app-workspace--batch .batch-pdf-page-card > .modal-body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .app-workspace--batch .batch-pdf-page-card > .modal-body > * {
+    flex-shrink: 0;
   }
 
   .app-workspace--review .main-container {

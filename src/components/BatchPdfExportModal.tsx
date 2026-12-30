@@ -154,7 +154,7 @@ export function BatchPdfExportView({
     startPanX: number;
     startPanY: number;
   } | null>(null);
-  const contourRequestRef = useRef(0);
+  const contourResultsRef = useRef<Record<string, BatchContourResult>>({});
   const inspectionRequestRef = useRef(0);
   const layerDragRef = useRef<{
     pointerId: number;
@@ -191,63 +191,6 @@ export function BatchPdfExportView({
     return () =>
       document.removeEventListener('pointerdown', clearPreviewFocusOnPointerDown, true);
   }, []);
-  useEffect(() => {
-    const requestId = ++contourRequestRef.current;
-    const pending = items.flatMap((item) =>
-      item.layers
-        .filter((layer) => layer.contourMm)
-        .map((layer) => ({ item, layer })),
-    );
-    if (pending.length === 0) return;
-
-    void Promise.all(
-      pending.map(async ({ item, layer }): Promise<[string, BatchContourResult]> => {
-        const contourMm = layer.contourMm ?? 0;
-        const key = `${item.design.id}:${layer.id}`;
-        try {
-          const primitives = await buildLayerContourPrimitives(
-            layer,
-            item.viewBox,
-            item.designWidthCm,
-            item.designHeightCm,
-            contourMm,
-          );
-          return [
-            key,
-            {
-              contourMm,
-              sourcePrimitives: layer.primitives,
-              designWidthCm: item.designWidthCm,
-              designHeightCm: item.designHeightCm,
-              primitives,
-            },
-          ];
-        } catch (error) {
-          return [
-            key,
-            {
-              contourMm,
-              sourcePrimitives: layer.primitives,
-              designWidthCm: item.designWidthCm,
-              designHeightCm: item.designHeightCm,
-              primitives: layer.primitives,
-              error: error instanceof Error ? error.message : 'Gagal membuat preview kontur.',
-            },
-          ];
-        }
-      }),
-    ).then((results) => {
-      if (requestId !== contourRequestRef.current) return;
-      setContourResults((current) => ({
-        ...current,
-        ...Object.fromEntries(results),
-      }));
-    });
-
-    return () => {
-      contourRequestRef.current += 1;
-    };
-  }, [items]);
   const hasMultiColorDesigns = items.some((item) => item.sourceLayers.length > 1);
   const exportDesigns = useMemo(
     () =>
@@ -419,10 +362,21 @@ export function BatchPdfExportView({
     return result && !result.error ? result : undefined;
   }, [getContourEntry]);
 
+  const getLatestPreviewContourResult = useCallback((item: BatchDesignSetup, layer: ColorLayer) => {
+    const result = contourResults[`${item.design.id}:${layer.id}`];
+    return result &&
+      result.sourcePrimitives === layer.primitives &&
+      result.designWidthCm === item.designWidthCm &&
+      result.designHeightCm === item.designHeightCm &&
+      !result.error
+      ? result
+      : undefined;
+  }, [contourResults]);
+
   const getPreviewLayer = useCallback((item: BatchDesignSetup, layer: ColorLayer) => {
-    const result = getContourResult(item, layer);
+    const result = getLatestPreviewContourResult(item, layer);
     return result ? { ...layer, primitives: result.primitives } : layer;
-  }, [getContourResult]);
+  }, [getLatestPreviewContourResult]);
 
   const toggleLayerSelection = (designId: string, layerId: string) => {
     setSelectedLayerIds((current) => {
@@ -602,9 +556,6 @@ export function BatchPdfExportView({
     }
 
     const contourResult = getContourResult(item, layer);
-    if (!contourResult) {
-      return;
-    }
     const coveringLayers = item.layers.slice(layerIndex + 1).map((coveringLayer) =>
       getPreviewLayer(item, coveringLayer),
     );
@@ -613,15 +564,27 @@ export function BatchPdfExportView({
     const coveringSourcePrimitives = coveringLayers.map(
       (coveringLayer) => coveringLayer.primitives,
     );
-    void buildContourInspectionPrimitives(
-      layer,
-      contourResult.primitives,
-      coveringLayers,
-      item.viewBox,
-      item.designWidthCm,
-      item.designHeightCm,
-      layer.contourMm,
-    )
+    const contourPrimitives = contourResult
+      ? Promise.resolve(contourResult.primitives)
+      : buildLayerContourPrimitives(
+          layer,
+          item.viewBox,
+          item.designWidthCm,
+          item.designHeightCm,
+          layer.contourMm,
+        );
+    void contourPrimitives
+      .then((primitives) =>
+        buildContourInspectionPrimitives(
+          layer,
+          primitives,
+          coveringLayers,
+          item.viewBox,
+          item.designWidthCm,
+          item.designHeightCm,
+          layer.contourMm ?? 0,
+        ),
+      )
       .then((primitives) => {
         if (requestId !== inspectionRequestRef.current) return;
         setInspectionResult({
@@ -806,10 +769,51 @@ export function BatchPdfExportView({
     setExporting(true);
     setError(null);
     try {
+      const renderedResults: Record<string, BatchContourResult> = {};
+      const renderedItems = await mapWithConcurrency(items, 2, async (item) => {
+        const layers = await Promise.all(item.layers.map(async (layer) => {
+          const key = `${item.design.id}:${layer.id}`;
+          const contourMm = layer.contourMm ?? 0;
+          const cachedResult = contourResultsRef.current[key];
+          const result = cachedResult &&
+            cachedResult.contourMm === contourMm &&
+            cachedResult.sourcePrimitives === layer.primitives &&
+            cachedResult.designWidthCm === item.designWidthCm &&
+            cachedResult.designHeightCm === item.designHeightCm
+            ? cachedResult
+            : {
+                contourMm,
+                sourcePrimitives: layer.primitives,
+                designWidthCm: item.designWidthCm,
+                designHeightCm: item.designHeightCm,
+                primitives: await buildLayerContourPrimitives(
+                  layer,
+                  item.viewBox,
+                  item.designWidthCm,
+                  item.designHeightCm,
+                  contourMm,
+                ),
+              };
+          renderedResults[key] = result;
+          return { ...layer, primitives: result.primitives };
+        }));
+        return { ...item, layers };
+      });
+      contourResultsRef.current = {
+        ...contourResultsRef.current,
+        ...renderedResults,
+      };
+      setContourResults((current) => ({ ...current, ...renderedResults }));
+
+      const renderedExportDesigns = exportDesigns.map((design, index) => ({
+        ...design,
+        layers: renderedItems[index].layers.filter((layer) => layer.visible),
+      }));
       const result = await exportBatchMonochromePdf(
-        exportDesigns,
+        renderedExportDesigns,
         gapCm,
         includeFileNames,
+        true,
       );
       triggerBlobDownload(result.blob, result.fileName);
       onExported(result.fileName, items.map((item) => item.design));
@@ -1051,9 +1055,6 @@ export function BatchPdfExportView({
                     })()
                   : item.previewSrc;
                 const isMerging = mergingDesignIds.includes(item.design.id);
-                const contourCalculationPending = item.layers.some(
-                  (layer) => layer.contourMm && !getContourEntry(item, layer),
-                );
                 const contourCalculationErrors = item.layers.flatMap((layer) => {
                   const result = getContourEntry(item, layer);
                   return result?.error ? [`${layer.name}: ${result.error}`] : [];
@@ -1426,15 +1427,6 @@ export function BatchPdfExportView({
                                 </div>
                               ))}
                             </div>
-                            <p className="batch-pdf-layer-help">
-                              Atur kontur setiap layer. Klik swatch untuk fokus preview atau
-                              inspeksi kontur; centang minimal dua warna untuk preview gabungan.
-                              Gunakan ikon tempat sampah untuk menghapus warna; penghapusan dapat
-                              diurungkan.
-                              Seret ikon titik di sisi kiri untuk mengubah susunan layer; urutan ini
-                              juga menjadi susunan hasil di PDF.
-                              {contourCalculationPending && ' Menghitung preview kontur…'}
-                            </p>
                             {contourCalculationErrors.length > 0 && (
                               <div className="alert-box alert-error" role="alert">
                                 {contourCalculationErrors.join(' ')}

@@ -23,7 +23,6 @@ import {
 import { getDesignDisplayName } from '../lib/designLabels';
 import { calculatePdfLayout, COLOR_REFERENCE_GAP_CM } from '../lib/pdfExporter';
 import {
-  buildLayerContourPrimitives,
   renderColorLayersMarkup,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
@@ -54,13 +53,6 @@ interface ReviewViewProps {
 }
 
 type ReviewViewFilter = 'both' | 'bw';
-type LayerContourResult = {
-  contourMm: number;
-  sourcePrimitives: ColorLayer['primitives'];
-  primitives: ColorLayer['primitives'];
-  error?: string;
-};
-
 export function ReviewView({
   design,
   viewBox,
@@ -81,13 +73,11 @@ export function ReviewView({
   const [viewFilter, setViewFilter] = useState<ReviewViewFilter>(
     isSingleColorDesign ? 'bw' : 'both',
   );
-  const [contourResults, setContourResults] = useState<Record<string, LayerContourResult>>({});
   const [objectSelectionMode, setObjectSelectionMode] = useState<'single' | 'multiple'>('single');
   const [showSourcePreview, setShowSourcePreview] = useState(false);
   const [selectedPrimitiveIds, setSelectedPrimitiveIds] = useState<string[]>([]);
   const [targetLayerId, setTargetLayerId] = useState('');
   const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
-  const contourRequestRef = useRef(0);
   const selectionDragRef = useRef<{
     pointerId: number;
     startClientX: number;
@@ -117,18 +107,6 @@ export function ReviewView({
   const previewReferenceLayers = hasMergedLayers
     ? layers.filter((layer) => layer.kind !== 'white-underbase')
     : colorReferenceLayers;
-  const layersWithContours = useMemo(
-    () =>
-      layers.map((layer) => {
-        const result = contourResults[layer.id];
-        return layer.contourMm &&
-          result?.contourMm === layer.contourMm &&
-          result.sourcePrimitives === layer.primitives
-          ? { ...layer, primitives: result.primitives }
-          : layer;
-      }),
-    [contourResults, layers],
-  );
   const objectTargetLayers = useMemo(
     () => layers.filter((layer) => layer.kind !== 'white-underbase'),
     [layers],
@@ -163,25 +141,7 @@ export function ReviewView({
         ),
     [layers],
   );
-  const finalLayers = useMemo(
-    () => layersWithContours.filter((layer) => layer.visible),
-    [layersWithContours],
-  );
-  const pendingContourLayers = layers.filter(
-    (layer) =>
-      layer.contourMm &&
-      (contourResults[layer.id]?.contourMm !== layer.contourMm ||
-        contourResults[layer.id]?.sourcePrimitives !== layer.primitives),
-  );
-  const contourErrors = layers.flatMap((layer) => {
-    const result = contourResults[layer.id];
-    return layer.contourMm &&
-      result?.contourMm === layer.contourMm &&
-      result.sourcePrimitives === layer.primitives &&
-      result.error
-      ? [`${layer.name}: ${result.error}`]
-      : [];
-  });
+  const finalLayers = useMemo(() => layers.filter((layer) => layer.visible), [layers]);
 
   const contourPadCm =
     Math.max(0, ...layers.map((layer) => layer.contourMm ?? 0)) / 10;
@@ -189,53 +149,6 @@ export function ReviewView({
     () => computeArtboardBounds(designWidthCm, designHeightCm, crossConfig, 0.25 + contourPadCm),
     [contourPadCm, designHeightCm, designWidthCm, crossConfig],
   );
-
-  useEffect(() => {
-    const requestId = ++contourRequestRef.current;
-    const pending = layers.filter(
-      (layer) =>
-        layer.contourMm &&
-        (contourResults[layer.id]?.contourMm !== layer.contourMm ||
-          contourResults[layer.id]?.sourcePrimitives !== layer.primitives),
-    );
-    if (pending.length === 0) return;
-
-    void Promise.all(
-      pending.map(async (layer): Promise<[string, LayerContourResult]> => {
-        const contourMm = layer.contourMm ?? 0;
-        try {
-          const primitives = await buildLayerContourPrimitives(
-            layer,
-            viewBox,
-            designWidthCm,
-            designHeightCm,
-            contourMm,
-          );
-          return [layer.id, { contourMm, sourcePrimitives: layer.primitives, primitives }];
-        } catch (error) {
-          return [
-            layer.id,
-            {
-              contourMm,
-              sourcePrimitives: layer.primitives,
-              primitives: layer.primitives,
-              error: error instanceof Error ? error.message : 'Gagal membuat kontur.',
-            },
-          ];
-        }
-      }),
-    ).then((results) => {
-      if (requestId !== contourRequestRef.current) return;
-      setContourResults((current) => ({
-        ...current,
-        ...Object.fromEntries(results),
-      }));
-    });
-
-    return () => {
-      contourRequestRef.current += 1;
-    };
-  }, [contourResults, designHeightCm, designWidthCm, layers, viewBox]);
 
   const previewLayoutOptions: PdfExportOptions = useMemo(
     () => ({
@@ -563,7 +476,7 @@ export function ReviewView({
             id="open-pdf-export-btn"
             type="button"
             className="btn btn-primary btn-lg review-pdf-export-btn"
-            disabled={finalLayers.length === 0 || pendingContourLayers.length > 0 || contourErrors.length > 0}
+            disabled={finalLayers.length === 0}
             onPointerEnter={onPrefetchPdfModal}
             onFocus={onPrefetchPdfModal}
             onClick={onOpenPdfModal}
@@ -801,20 +714,6 @@ export function ReviewView({
               </div>
             ))}
           </div>
-          {(pendingContourLayers.length > 0 || contourErrors.length > 0) && (
-            <div className="contour-status-summary">
-            {pendingContourLayers.length > 0 && (
-              <p className="layer-contour-status" role="status">
-                Menghitung kontur vektor...
-              </p>
-            )}
-            {contourErrors.length > 0 && (
-              <div className="alert-box alert-error" role="alert">
-                {contourErrors.join(' ')}
-              </div>
-            )}
-            </div>
-          )}
         </div>
 
         {/* Right Review Panels */}

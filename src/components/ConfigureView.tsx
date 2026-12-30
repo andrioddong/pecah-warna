@@ -52,13 +52,6 @@ const MM_PER_PT = 25.4 / 72;
 const MIN_STROKE_MM = 0.15;
 const MAX_STROKE_MM = 1.0;
 type PreviewTool = 'crosshair' | 'cursor' | 'hand';
-type ConfigureContourResult = {
-  contourMm: number;
-  sourcePrimitives: ColorLayer['primitives'];
-  geometryKey: string;
-  primitives: ColorLayer['primitives'];
-  error?: string;
-};
 type ContourInspectionResult = {
   layerId: string;
   contourMm: number;
@@ -69,6 +62,14 @@ type ContourInspectionResult = {
   geometryKey: string;
   primitives: ColorLayer['primitives'];
   error?: string;
+};
+type ContourInspectionInput = {
+  layers: ColorLayer[];
+  viewBox: { x: number; y: number; width: number; height: number };
+  designWidthCm: number;
+  designHeightCm: number;
+  contourGeometryKey: string;
+  focusedLayerId: string | null;
 };
 
 function isValidCrossSize(raw: string) {
@@ -296,10 +297,9 @@ export function ConfigureView({
     y?: number;
   }>({});
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
-  const [contourPreviewResults, setContourPreviewResults] = useState<
-    Record<string, ConfigureContourResult>
-  >({});
-  const contourPreviewRequestRef = useRef(0);
+  const [contourInspectionRequest, setContourInspectionRequest] = useState(0);
+  const [contourInspectionInput, setContourInspectionInput] =
+    useState<ContourInspectionInput | null>(null);
   const [contourInspectionResult, setContourInspectionResult] =
     useState<ContourInspectionResult | null>(null);
   const contourInspectionRequestRef = useRef(0);
@@ -319,7 +319,6 @@ export function ConfigureView({
     designWidthCm,
     designHeightCm,
   ]);
-
   useEffect(() => {
     const clearLayerFocusOutsideControls = (event: globalThis.PointerEvent) => {
       const target = event.target;
@@ -351,120 +350,63 @@ export function ConfigureView({
   }, [crossConfig, onChangeCrossConfig]);
 
   useEffect(() => {
-    const requestId = ++contourPreviewRequestRef.current;
-    const pending = layers.filter(
-      (layer) =>
-        layer.contourMm &&
-        (contourPreviewResults[layer.id]?.contourMm !== layer.contourMm ||
-          contourPreviewResults[layer.id]?.sourcePrimitives !== layer.primitives ||
-          contourPreviewResults[layer.id]?.geometryKey !== contourGeometryKey),
-    );
-    if (pending.length === 0) return;
-
-    void Promise.all(
-      pending.map(async (layer): Promise<[string, ConfigureContourResult]> => {
-        const contourMm = layer.contourMm ?? 0;
-        try {
-          const primitives = await buildLayerContourPrimitives(
-            layer,
-            viewBox,
-            designWidthCm,
-            designHeightCm,
-            contourMm,
-          );
-          return [
-            layer.id,
-            {
-              contourMm,
-              sourcePrimitives: layer.primitives,
-              geometryKey: contourGeometryKey,
-              primitives,
-            },
-          ];
-        } catch (error) {
-          return [
-            layer.id,
-            {
-              contourMm,
-              sourcePrimitives: layer.primitives,
-              geometryKey: contourGeometryKey,
-              primitives: layer.primitives,
-              error: error instanceof Error ? error.message : 'Gagal membuat kontur preview.',
-            },
-          ];
-        }
-      }),
-    ).then((results) => {
-      if (requestId !== contourPreviewRequestRef.current) return;
-      setContourPreviewResults((current) => ({
-        ...current,
-        ...Object.fromEntries(results),
-      }));
-    });
-
-    return () => {
-      contourPreviewRequestRef.current += 1;
-    };
-  }, [contourGeometryKey, contourPreviewResults, designHeightCm, designWidthCm, layers, viewBox]);
-
-  useEffect(() => {
+    if (contourInspectionRequest === 0 || !contourInspectionInput) return;
     const requestId = ++contourInspectionRequestRef.current;
-    const layerIndex = layers.findIndex((layer) => layer.id === focusedLayerId);
-    const layer = layers[layerIndex];
+    const {
+      layers: currentLayers,
+      viewBox: currentViewBox,
+      designWidthCm: currentDesignWidthCm,
+      designHeightCm: currentDesignHeightCm,
+      contourGeometryKey: currentGeometryKey,
+      focusedLayerId: currentFocusedLayerId,
+    } = contourInspectionInput;
+    const layerIndex = currentLayers.findIndex(
+      (layer) => layer.id === currentFocusedLayerId,
+    );
+    const layer = currentLayers[layerIndex];
     if (!isContourInspection || !layer || !layer.visible || !layer.contourMm) return;
+    const layerContourMm = layer.contourMm;
 
-    const coveringLayers = layers.slice(layerIndex + 1);
+    const coveringLayers = currentLayers.slice(layerIndex + 1);
     const coveringLayerIds = coveringLayers.map((coveringLayer) => coveringLayer.id);
     const coveringContourMm = coveringLayers.map((coveringLayer) => coveringLayer.contourMm);
     const coveringSourcePrimitives = coveringLayers.map(
       (coveringLayer) => coveringLayer.primitives,
     );
-    const currentResult = contourInspectionResult;
-    if (
-      currentResult?.layerId === layer.id &&
-      currentResult.contourMm === layer.contourMm &&
-      currentResult.sourcePrimitives === layer.primitives &&
-      currentResult.coveringLayerIds.join('|') === coveringLayerIds.join('|') &&
-      currentResult.coveringContourMm?.every(
-        (contourMm, index) => contourMm === coveringContourMm[index],
-      ) === true &&
-      currentResult.coveringSourcePrimitives.every(
-        (primitives, index) => primitives === coveringSourcePrimitives[index],
-      ) &&
-      currentResult.geometryKey === contourGeometryKey
-    ) {
-      return;
-    }
-
-    const contourResult = contourPreviewResults[layer.id];
-    if (
-      contourResult?.contourMm !== layer.contourMm ||
-      contourResult.sourcePrimitives !== layer.primitives ||
-      contourResult.geometryKey !== contourGeometryKey ||
-      contourResult.error
-    ) {
-      return;
-    }
-
-    const effectiveCoveringLayers = coveringLayers.map((coveringLayer) => {
-      const result = contourPreviewResults[coveringLayer.id];
-      return coveringLayer.contourMm &&
-        result?.contourMm === coveringLayer.contourMm &&
-        result.sourcePrimitives === coveringLayer.primitives &&
-        result.geometryKey === contourGeometryKey &&
-        !result.error
-        ? { ...coveringLayer, primitives: result.primitives }
-        : coveringLayer;
-    });
-    void buildContourInspectionPrimitives(
-      layer,
-      contourResult.primitives,
-      effectiveCoveringLayers,
-      viewBox,
-      designWidthCm,
-      designHeightCm,
-      layer.contourMm,
-    )
+    void (async () => {
+      const contourPrimitives = await buildLayerContourPrimitives(
+        layer,
+        currentViewBox,
+        currentDesignWidthCm,
+        currentDesignHeightCm,
+        layerContourMm,
+      );
+      const effectiveCoveringLayers = await Promise.all(
+        coveringLayers.map(async (coveringLayer) =>
+          coveringLayer.contourMm
+            ? {
+                ...coveringLayer,
+                primitives: await buildLayerContourPrimitives(
+                  coveringLayer,
+                  currentViewBox,
+                  currentDesignWidthCm,
+                  currentDesignHeightCm,
+                  coveringLayer.contourMm,
+                ),
+              }
+            : coveringLayer,
+        ),
+      );
+      return buildContourInspectionPrimitives(
+        layer,
+        contourPrimitives,
+        effectiveCoveringLayers,
+        currentViewBox,
+        currentDesignWidthCm,
+        currentDesignHeightCm,
+        layerContourMm,
+      );
+    })()
       .then((primitives) => {
         if (requestId !== contourInspectionRequestRef.current) return;
         setContourInspectionResult({
@@ -474,7 +416,7 @@ export function ConfigureView({
           coveringLayerIds,
           coveringContourMm,
           coveringSourcePrimitives,
-          geometryKey: contourGeometryKey,
+          geometryKey: currentGeometryKey,
           primitives,
         });
       })
@@ -487,7 +429,7 @@ export function ConfigureView({
           coveringLayerIds,
           coveringContourMm,
           coveringSourcePrimitives,
-          geometryKey: contourGeometryKey,
+          geometryKey: currentGeometryKey,
           primitives: [],
           error: error instanceof Error
             ? error.message
@@ -498,17 +440,7 @@ export function ConfigureView({
     return () => {
       contourInspectionRequestRef.current += 1;
     };
-  }, [
-    contourGeometryKey,
-    contourInspectionResult,
-    contourPreviewResults,
-    designHeightCm,
-    designWidthCm,
-    focusedLayerId,
-    isContourInspection,
-    layers,
-    viewBox,
-  ]);
+  }, [contourInspectionInput, contourInspectionRequest, isContourInspection]);
 
   // Keep the custom canvas viewBox independent of cross positions so dragging marks
   // never zooms or shifts the artwork preview.
@@ -1428,35 +1360,14 @@ export function ConfigureView({
       layers
         .flatMap((layer, layerIndex) => {
           if (!layer.visible) return [];
-          const result = contourPreviewResults[layer.id];
-          const matchingGeometry =
-            result?.sourcePrimitives === layer.primitives &&
-            result.geometryKey === contourGeometryKey &&
-            !result.error;
-          const primitives =
-            !layer.contourMm
-              ? layer.primitives
-              : matchingGeometry
-                ? result.primitives
-                : layer.primitives;
-          return primitives.map((primitive) => ({ layer, layerIndex, primitive }));
+          return layer.primitives.map((primitive) => ({ layer, layerIndex, primitive }));
         })
         .sort(
           (a, b) =>
             a.layerIndex - b.layerIndex || a.primitive.order - b.primitive.order,
         ),
-    [contourGeometryKey, contourPreviewResults, layers],
+    [layers],
   );
-  const contourPreviewErrors = layers.flatMap((layer) => {
-    const result = contourPreviewResults[layer.id];
-    return layer.contourMm &&
-      result?.contourMm === layer.contourMm &&
-      result.sourcePrimitives === layer.primitives &&
-      result.geometryKey === contourGeometryKey &&
-      result.error
-      ? [`${layer.name}: ${result.error}`]
-      : [];
-  });
   const focusedLayerIndex = layers.findIndex((layer) => layer.id === focusedLayerId);
   const coveringLayers = focusedLayerIndex >= 0 ? layers.slice(focusedLayerIndex + 1) : [];
   const inspectionMatchesFocusedLayer =
@@ -1596,11 +1507,6 @@ export function ConfigureView({
 
         {/* Right Live Artboard */}
         <div className="canvas-stage-card">
-          {contourPreviewErrors.length > 0 && (
-            <div className="alert-box alert-error" role="alert">
-              Gagal memperbarui kontur preview: {contourPreviewErrors.join('; ')}
-            </div>
-          )}
           <div className="canvas-zoom-bar">
             <div className="shirt-picker" role="group" aria-label="Warna latar pratinjau">
               <span>Warna kain:</span>
@@ -1643,7 +1549,23 @@ export function ConfigureView({
                   data-tooltip="Tampilkan bagian kontur yang terbuka dan tertutup"
                   aria-pressed={isContourInspection}
                   disabled={!focusedLayer || !focusedLayer.visible}
-                  onClick={() => setIsContourInspection((active) => !active)}
+                  onClick={() => {
+                    if (isContourInspection) {
+                      setIsContourInspection(false);
+                      return;
+                    }
+                    setContourInspectionInput({
+                      layers,
+                      viewBox,
+                      designWidthCm,
+                      designHeightCm,
+                      contourGeometryKey,
+                      focusedLayerId,
+                    });
+                    setContourInspectionResult(null);
+                    setContourInspectionRequest((request) => request + 1);
+                    setIsContourInspection(true);
+                  }}
                 >
                   <Eye size={15} />
                 </button>
@@ -1807,7 +1729,11 @@ export function ConfigureView({
                   ) : !focusedLayer.contourMm ? (
                     <span>Layer ini belum memiliki kontur</span>
                   ) : !inspectionMatchesFocusedLayer ? (
-                    <span>Menghitung area kontur…</span>
+                    <span>
+                      {contourInspectionResult
+                        ? 'Pengaturan berubah. Aktifkan ulang inspeksi untuk memperbarui.'
+                        : 'Menghitung area kontur…'}
+                    </span>
                   ) : (
                     <>
                       <span>

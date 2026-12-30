@@ -467,6 +467,7 @@ export async function exportBatchMonochromePdf(
   designs: BatchPdfDesign[],
   gapCm = 1,
   includeFileNames = true,
+  contoursAlreadyRendered = false,
 ): Promise<{ blob: Blob; fileName: string; pageWidthCm: number; pageHeightCm: number }> {
   if (designs.length < 2) {
     throw new Error('Pilih minimal dua desain untuk ekspor PDF massal.');
@@ -493,6 +494,7 @@ export async function exportBatchMonochromePdf(
       );
       const layers = await Promise.all(
         design.layers.map(async (layer) => {
+          if (contoursAlreadyRendered) return layer;
           const contourMm = layer.contourMm ?? 0;
           return contourMm === 0
             ? layer
