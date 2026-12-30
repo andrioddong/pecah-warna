@@ -1197,8 +1197,6 @@ export function ConfigureView({
               </div>
             </div>
 
-            <h2 className="panel-title configure-settings-subtitle">Penempatan Cross</h2>
-
             <span className="sr-only" aria-live="polite">
               {liveAnnouncement}
             </span>

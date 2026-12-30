@@ -734,12 +734,6 @@ button {
   margin-bottom: 12px;
 }
 
-.configure-settings-subtitle {
-  margin: 16px 0 12px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(124, 151, 190, 0.24);
-}
-
 .layer-header-actions {
   display: flex;
   align-items: center;
