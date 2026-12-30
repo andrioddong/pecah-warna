@@ -1,5 +1,5 @@
-import { useState, type DragEvent } from 'react';
-import { Eye, EyeOff, Merge, Trash2 } from 'lucide-react';
+import { useRef, useState, type PointerEvent } from 'react';
+import { ChevronDown, ChevronUp, Merge } from 'lucide-react';
 import type { ColorLayer } from '../types';
 
 interface ConfigureLayerPanelProps {
@@ -8,9 +8,12 @@ interface ConfigureLayerPanelProps {
   isAdmin: boolean;
   hasUnsavedColorChanges: boolean;
   isSavingColorChanges: boolean;
+  selectedLayerIds: string[];
+  onSelectedLayerIdsChange: (ids: string[]) => void;
+  focusedLayerId: string | null;
+  onFocusedLayerChange: (id: string) => void;
   onChangeLayers: (next: ColorLayer[]) => void;
   onPersistableLayerChange: (next: ColorLayer[]) => void;
-  onDeleteLayer: (layer: ColorLayer, next: ColorLayer[]) => void;
   onMergeSelected: (ids: string[]) => void;
   onSaveColorChanges: () => void;
 }
@@ -21,15 +24,35 @@ export function ConfigureLayerPanel({
   isAdmin,
   hasUnsavedColorChanges,
   isSavingColorChanges,
+  selectedLayerIds,
+  onSelectedLayerIdsChange,
+  focusedLayerId,
+  onFocusedLayerChange,
   onChangeLayers,
   onPersistableLayerChange,
-  onDeleteLayer,
   onMergeSelected,
   onSaveColorChanges,
 }: ConfigureLayerPanelProps) {
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
+  const [dragPreview, setDragPreview] = useState<{
+    layerId: string;
+    left: number;
+    top: number;
+    width: number;
+  } | null>(null);
+  const [contourDrafts, setContourDrafts] = useState<Record<string, string>>({});
+  const layerDragRef = useRef<{
+    pointerId: number;
+    sourceId: string;
+    targetId: string;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+    width: number;
+    started: boolean;
+  } | null>(null);
 
   const updateLayer = (id: string, patch: Partial<ColorLayer>) => {
     const nextLayers = layers.map((layer) =>
@@ -46,35 +69,96 @@ export function ConfigureLayerPanel({
     }
   };
 
-  const handleLayerDrop = (event: DragEvent<HTMLElement>, targetId: string) => {
-    event.preventDefault();
-    const sourceId = event.dataTransfer.getData('text/plain') || draggedLayerId;
-    setDragOverLayerId(null);
-    setDraggedLayerId(null);
-    if (!sourceId || sourceId === targetId) return;
+  const adjustContour = (layer: ColorLayer, amount: number) => {
+    const current = Number(contourDrafts[layer.id]);
+    const base = Number.isFinite(current) ? current : layer.contourMm ?? 0;
+    const contourMm = Number((base + amount).toFixed(1));
+    setContourDrafts((drafts) => ({ ...drafts, [layer.id]: String(contourMm) }));
+    updateLayer(layer.id, { contourMm });
+  };
 
-    const sourceIndex = layers.findIndex((layer) => layer.id === sourceId);
-    const targetIndex = layers.findIndex((layer) => layer.id === targetId);
-    if (sourceIndex < 0 || targetIndex < 0) return;
-
+  const moveLayer = (id: string, targetIndex: number) => {
+    const sourceIndex = layers.findIndex((layer) => layer.id === id);
+    if (sourceIndex < 0 || targetIndex < 0 || targetIndex >= layers.length) return;
     const nextLayers = [...layers];
-    [nextLayers[sourceIndex], nextLayers[targetIndex]] = [
-      nextLayers[targetIndex],
-      nextLayers[sourceIndex],
-    ];
+    const [layer] = nextLayers.splice(sourceIndex, 1);
+    if (!layer) return;
+    nextLayers.splice(targetIndex, 0, layer);
     onChangeLayers(nextLayers);
   };
 
-  const deleteLayer = (layer: ColorLayer) => {
-    if (!window.confirm(`Hapus warna "${layer.name}" dari preview dan PDF?`)) return;
-    onDeleteLayer(layer, layers.filter((item) => item.id !== layer.id));
-    setSelectedIds((current) => current.filter((id) => id !== layer.id));
+  const handleLayerPointerDown = (
+    event: PointerEvent<HTMLElement>,
+    layerId: string,
+  ) => {
+    if (event.button !== 0 || event.target instanceof Element &&
+      event.target.closest('button, input, select, textarea')) return;
+    event.preventDefault();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    layerDragRef.current = {
+      pointerId: event.pointerId,
+      sourceId: layerId,
+      targetId: layerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: event.clientX - bounds.left,
+      offsetY: event.clientY - bounds.top,
+      width: bounds.width,
+      started: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleLayerPointerMove = (event: PointerEvent<HTMLElement>) => {
+    const drag = layerDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (
+      !drag.started &&
+      Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5
+    ) {
+      return;
+    }
+
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('.configure-layer-row');
+    drag.targetId = target?.dataset.layerId ?? drag.targetId;
+    drag.started = true;
+    setDraggedLayerId(drag.sourceId);
+    setDragOverLayerId(drag.targetId);
+    setDragPreview({
+      layerId: drag.sourceId,
+      left: event.clientX - drag.offsetX,
+      top: event.clientY - drag.offsetY,
+      width: drag.width,
+    });
+    event.preventDefault();
+  };
+
+  const handleLayerPointerUp = (event: PointerEvent<HTMLElement>) => {
+    const drag = layerDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.started && drag.sourceId !== drag.targetId) {
+      const targetIndex = layers.findIndex((layer) => layer.id === drag.targetId);
+      moveLayer(drag.sourceId, targetIndex);
+    }
+    layerDragRef.current = null;
+    setDraggedLayerId(null);
+    setDragOverLayerId(null);
+    setDragPreview(null);
+  };
+
+  const handleLayerPointerCancel = () => {
+    layerDragRef.current = null;
+    setDraggedLayerId(null);
+    setDragOverLayerId(null);
+    setDragPreview(null);
   };
 
   const handleMergeClick = () => {
-    if (selectedIds.length < 2) return;
-    onMergeSelected(selectedIds);
-    setSelectedIds([]);
+    if (selectedLayerIds.length < 2) return;
+    onMergeSelected(selectedLayerIds);
+    onSelectedLayerIdsChange([]);
   };
 
   return (
@@ -94,49 +178,33 @@ export function ConfigureLayerPanel({
         </div>
       )}
 
-      <div className="configure-layer-list">
+      <div
+        className="configure-layer-list"
+        onPointerMove={handleLayerPointerMove}
+        onPointerUp={handleLayerPointerUp}
+        onPointerCancel={handleLayerPointerCancel}
+      >
         {layers.map((layer) => {
-          const isSelected = selectedIds.includes(layer.id);
+          const isSelected = selectedLayerIds.includes(layer.id);
           return (
             <article
               key={layer.id}
-              className={`layer-row configure-layer-row ${isSelected ? 'selected' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${draggedLayerId === layer.id ? 'dragging' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
-              draggable
-              onDragStart={(event) => {
-                const target = event.target;
-                if (
-                  !(target instanceof Element) ||
-                  target.closest('button, input, select, textarea')
-                ) {
-                  event.preventDefault();
-                  return;
-                }
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', layer.id);
-                setDraggedLayerId(layer.id);
-              }}
-              onDragEnd={() => {
-                setDraggedLayerId(null);
-                setDragOverLayerId(null);
-              }}
-              onDragOver={(event) => {
-                event.preventDefault();
-                if (draggedLayerId && draggedLayerId !== layer.id) {
-                  setDragOverLayerId(layer.id);
-                }
-              }}
-              onDrop={(event) => handleLayerDrop(event, layer.id)}
+              data-layer-id={layer.id}
+              className={`layer-row configure-layer-row ${isSelected ? 'selected' : ''} ${focusedLayerId === layer.id ? 'pdf-focused' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${draggedLayerId === layer.id ? 'dragging' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
+              onClick={() => onFocusedLayerChange(layer.id)}
+              onFocus={() => onFocusedLayerChange(layer.id)}
+              onPointerDown={(event) => handleLayerPointerDown(event, layer.id)}
             >
               <div className="configure-layer-row-top">
                 <input
                   type="checkbox"
                   checked={isSelected}
-                  aria-label={`Pilih warna ${layer.name} untuk digabung`}
+                  aria-label={`Pilih warna ${layer.name} untuk dihapus atau digabung`}
                   onChange={() =>
-                    setSelectedIds((current) =>
-                      current.includes(layer.id)
-                        ? current.filter((id) => id !== layer.id)
-                        : [...current, layer.id],
+                    onSelectedLayerIdsChange(
+                      selectedLayerIds.includes(layer.id)
+                        ? selectedLayerIds.filter((id) => id !== layer.id)
+                        : [...selectedLayerIds, layer.id],
                     )
                   }
                 />
@@ -159,61 +227,91 @@ export function ConfigureLayerPanel({
                   <input
                     type="text"
                     className="layer-name-input"
+                    size={Math.max(layer.name.length, 1)}
                     value={layer.name}
                     aria-label={`Nama warna ${layer.name}`}
                     onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
                   />
                 )}
-                <div className="layer-row-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    aria-label={layer.visible ? `Sembunyikan ${layer.name}` : `Tampilkan ${layer.name}`}
-                    title={layer.visible ? 'Sembunyikan layer' : 'Tampilkan layer'}
-                    onClick={() => updateLayer(layer.id, { visible: !layer.visible })}
-                  >
-                    {layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    style={{ color: 'var(--danger)' }}
-                    aria-label={`Hapus warna ${layer.name}`}
-                    title={`Hapus warna ${layer.name}`}
-                    onClick={() => deleteLayer(layer)}
-                    disabled={isSavingColorChanges}
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                <div className="layer-contour-stepper">
+                  <input
+                    id={`layer-contour-${layer.id}`}
+                    type="text"
+                    inputMode="decimal"
+                    className="input layer-contour-input"
+                    value={contourDrafts[layer.id] ?? String(layer.contourMm ?? 0)}
+                    aria-label={`Kontur warna ${layer.name} dalam milimeter`}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      setContourDrafts((current) => ({ ...current, [layer.id]: raw }));
+                      if (raw.trim() === '' || raw === '-') return;
+                      const contourMm = Number(raw);
+                      if (!Number.isFinite(contourMm)) return;
+                      updateLayer(layer.id, { contourMm });
+                    }}
+                    onBlur={() =>
+                      setContourDrafts((current) => {
+                        const next = { ...current };
+                        delete next[layer.id];
+                        return next;
+                      })
+                    }
+                  />
+                  <span className="layer-contour-stepper-buttons">
+                    <button
+                      type="button"
+                      aria-label={`Tambah kontur warna ${layer.name}`}
+                      onClick={() => adjustContour(layer, 0.1)}
+                    >
+                      <ChevronUp size={10} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Kurangi kontur warna ${layer.name}`}
+                      onClick={() => adjustContour(layer, -0.1)}
+                    >
+                      <ChevronDown size={10} />
+                    </button>
+                  </span>
                 </div>
-              </div>
-              <div className="configure-layer-contour">
-                <label htmlFor={`layer-contour-${layer.id}`}>Kontur (mm)</label>
-                <input
-                  id={`layer-contour-${layer.id}`}
-                  type="number"
-                  step="0.1"
-                  className="input layer-contour-input"
-                  value={layer.contourMm ?? 0}
-                  aria-label={`Kontur warna ${layer.name} dalam milimeter`}
-                  onChange={(event) => {
-                    const raw = event.target.value;
-                    if (raw.trim() === '') return;
-                    const contourMm = Number(raw);
-                    if (!Number.isFinite(contourMm)) return;
-                    updateLayer(layer.id, { contourMm });
-                  }}
-                />
               </div>
             </article>
           );
         })}
       </div>
 
-      {selectedIds.length >= 2 && (
+      {dragPreview &&
+        (() => {
+          const layer = layers.find((item) => item.id === dragPreview.layerId);
+          if (!layer) return null;
+          return (
+          <article
+            className={`layer-row configure-layer-row layer-drag-preview ${!layer.visible ? 'hidden-layer' : ''}`}
+            aria-hidden="true"
+            style={{
+              left: dragPreview.left,
+              top: dragPreview.top,
+              width: dragPreview.width,
+            }}
+          >
+            <div className="configure-layer-row-top">
+              <span className="layer-drag-checkbox" />
+              <span className="layer-color-swatch" style={{ background: layer.color }} />
+              {!isSingleColorDesign && (
+                <span className="layer-drag-name">{layer.name}</span>
+              )}
+              <span className="layer-drag-contour">
+                {contourDrafts[layer.id] ?? String(layer.contourMm ?? 0)}
+              </span>
+            </div>
+          </article>
+          );
+        })()}
+
+      {selectedLayerIds.length >= 2 && (
         <div className="merge-bar">
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent-hover)' }}>
-            {selectedIds.length} warna dipilih untuk digabung
+            {selectedLayerIds.length} warna dipilih untuk digabung
           </div>
           <div className="configure-layer-merge-actions">
             <button
@@ -228,7 +326,7 @@ export function ConfigureLayerPanel({
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => setSelectedIds([])}
+              onClick={() => onSelectedLayerIdsChange([])}
             >
               Batal
             </button>

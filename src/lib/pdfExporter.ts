@@ -28,6 +28,7 @@ export interface PdfLayoutSummary {
 export interface BatchPdfDesign {
   title: string;
   fileName: string;
+  catalogNumber?: number;
   sourceLayers: ColorLayer[];
   layers: ColorLayer[];
   viewBox: { x: number; y: number; width: number; height: number };
@@ -663,7 +664,7 @@ export async function exportBatchMonochromePdf(
     host.remove();
   }
 
-  const fileName = `pecah-warna-${prepared.length}-desain-hitam-putih.pdf`;
+  const fileName = 'pecah-warna-massal.pdf';
   return {
     blob: doc.output('blob'),
     fileName,

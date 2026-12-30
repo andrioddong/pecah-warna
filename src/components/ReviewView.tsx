@@ -20,6 +20,7 @@ import {
   getCrossStrokeForBg,
   renderCrossMarkSvg,
 } from '../lib/crossMarks';
+import { getDesignDisplayName } from '../lib/designLabels';
 import { calculatePdfLayout, COLOR_REFERENCE_GAP_CM } from '../lib/pdfExporter';
 import {
   buildLayerContourPrimitives,
@@ -76,6 +77,7 @@ export function ReviewView({
   onOpenPdfModal,
   onPrefetchPdfModal,
 }: ReviewViewProps) {
+  const designDisplayName = getDesignDisplayName(design);
   const [viewFilter, setViewFilter] = useState<ReviewViewFilter>(
     isSingleColorDesign ? 'bw' : 'both',
   );
@@ -150,11 +152,15 @@ export function ReviewView({
   const orderedPrimitives = useMemo(
     () =>
       layers
-        .filter((layer) => layer.kind !== 'white-underbase')
-        .flatMap((layer) =>
-          layer.primitives.map((primitive) => ({ layer, primitive })),
+        .flatMap((layer, layerIndex) =>
+          layer.kind === 'white-underbase'
+            ? []
+            : layer.primitives.map((primitive) => ({ layer, layerIndex, primitive })),
         )
-        .sort((a, b) => a.primitive.order - b.primitive.order),
+        .sort(
+          (a, b) =>
+            a.layerIndex - b.layerIndex || a.primitive.order - b.primitive.order,
+        ),
     [layers],
   );
   const finalLayers = useMemo(
@@ -241,9 +247,9 @@ export function ReviewView({
       shirtBgColor,
       designWidthCm,
       designHeightCm,
-      fileName: design.fileName,
+      fileName: `${designDisplayName}.svg`,
     }),
-    [design.fileName, designHeightCm, designWidthCm, isSingleColorDesign, shirtBgColor]
+    [designDisplayName, designHeightCm, designWidthCm, isSingleColorDesign, shirtBgColor]
   );
 
   const pdfSingleRowLayout = useMemo(
@@ -518,7 +524,7 @@ export function ReviewView({
               <ArrowLeft size={14} />
               {isSingleColorDesign ? 'Ubah Ukuran' : 'Ubah Ukuran/Cross'}
             </button>
-            <h1 className="review-summary-title">{design.title}</h1>
+            <h1 className="review-summary-title">{designDisplayName}</h1>
           </div>
           <div className="review-summary-meta">
             <span>
@@ -717,7 +723,7 @@ export function ReviewView({
                 <button
                   type="button"
                   className="strip-source-preview-button"
-                  aria-label={`Buka pratinjau gambar asli ${design.title}`}
+                  aria-label={`Buka pratinjau gambar asli ${designDisplayName}`}
                   onClick={() => setShowSourcePreview(true)}
                 >
                   <div className="strip-item">
@@ -738,7 +744,7 @@ export function ReviewView({
                     </div>
                     <div className="strip-item-label">
                       <span className="palette-dot" style={{ background: '#8b5cf6', width: 10, height: 10 }} />
-                      <span>{hasMergedLayers ? 'Warna Gabungan' : 'Warna Asli'}</span>
+                      <span>{hasMergedLayers ? 'Master' : 'Warna Asli'}</span>
                     </div>
                   </div>
                 </button>
@@ -922,7 +928,7 @@ export function ReviewView({
           >
             <div className="modal-header">
               <h2 className="modal-title" id="source-preview-title">
-                Pratinjau {hasMergedLayers ? 'Warna Gabungan' : 'Warna Asli'} — {design.title}
+                Pratinjau {hasMergedLayers ? 'Master' : 'Warna Asli'} — {designDisplayName}
               </h2>
               <button
                 type="button"
@@ -943,7 +949,7 @@ export function ReviewView({
               <svg
                 viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
                 role="img"
-                aria-label={`Gambar asli ${design.title}`}
+                aria-label={`Gambar asli ${designDisplayName}`}
                 dangerouslySetInnerHTML={{ __html: colorReferenceSvgMarkup }}
               />
             </div>

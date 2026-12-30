@@ -1292,3 +1292,127 @@ export async function buildLayerContourPrimitives(
     scope.remove();
   }
 }
+
+export async function buildContourInspectionPrimitives(
+  layer: ColorLayer,
+  contourPrimitives: SvgPrimitive[],
+  coveringLayers: ColorLayer[],
+  viewBox: { x: number; y: number; width: number; height: number },
+  designWidthCm: number,
+  designHeightCm: number,
+  contourMm: number,
+): Promise<SvgPrimitive[]> {
+  if (!Number.isFinite(contourMm)) {
+    throw new Error('Nilai kontur harus berupa angka yang valid.');
+  }
+
+  const { default: paper } = await import('paper');
+  const scope = new paper.PaperScope();
+  scope.setup(new scope.Size(1, 1));
+
+  try {
+    const scaleX = designWidthCm / viewBox.width;
+    const scaleY = designHeightCm / viewBox.height;
+    const paperUnitsPerCm = 96 / 2.54;
+    const toSilhouette = (sourceLayer: ColorLayer, primitives: SvgPrimitive[]) => {
+      const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" width="${designWidthCm}cm" height="${designHeightCm}cm" viewBox="0 0 ${designWidthCm} ${designHeightCm}">
+        <g transform="translate(${-viewBox.x * scaleX}, ${-viewBox.y * scaleY}) scale(${scaleX}, ${scaleY})">
+          ${renderLayerPrimitivesMarkup({ ...sourceLayer, primitives }, 'color')}
+        </g>
+      </svg>`;
+      const doc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+      const imported = scope.project.importSVG(doc.documentElement as unknown as SVGElement, {
+        insert: false,
+        applyMatrix: true,
+        expandShapes: true,
+      });
+      const paths = imported
+        .getItems({ class: scope.PathItem })
+        .filter((item) => !(item.parent instanceof scope.PathItem)) as paper.PathItem[];
+      let silhouette: paper.PathItem | null = null;
+      for (const item of paths) {
+        let shape: paper.PathItem | null = null;
+        if (item.fillColor) {
+          shape = item.clone({ insert: false });
+          shape.fillColor = '#000000';
+          shape.strokeColor = null;
+        } else if (item.strokeColor) {
+          shape = item.outline({
+            width: item.strokeWidth,
+            join: item.strokeJoin,
+            cap: item.strokeCap,
+            miterLimit: item.miterLimit,
+            insert: false,
+          });
+          shape.fillColor = '#000000';
+          shape.strokeColor = null;
+        }
+        if (!shape) continue;
+        silhouette = silhouette
+          ? silhouette.unite(shape, { insert: false })
+          : shape;
+      }
+      return silhouette;
+    };
+
+    scope.activate();
+    const baseSilhouette = toSilhouette(layer, layer.primitives);
+    const adjustedSilhouette = toSilhouette(layer, contourPrimitives);
+    if (!baseSilhouette || !adjustedSilhouette) return [];
+
+    const changedArea =
+      contourMm > 0
+        ? adjustedSilhouette.subtract(baseSilhouette, { insert: false })
+        : baseSilhouette.subtract(adjustedSilhouette, { insert: false });
+    if (changedArea.isEmpty()) return [];
+
+    let coveringSilhouette: paper.PathItem | null = null;
+    for (const coveringLayer of coveringLayers) {
+      if (!coveringLayer.visible) continue;
+      const silhouette = toSilhouette(coveringLayer, coveringLayer.primitives);
+      if (!silhouette) continue;
+      coveringSilhouette = coveringSilhouette
+        ? coveringSilhouette.unite(silhouette, { insert: false })
+        : silhouette;
+    }
+
+    const coveredArea = coveringSilhouette
+      ? changedArea.intersect(coveringSilhouette, { insert: false })
+      : null;
+    const exposedArea = coveringSilhouette
+      ? changedArea.subtract(coveringSilhouette, { insert: false })
+      : changedArea;
+    const toInspectionPrimitive = (
+      area: paper.PathItem | null,
+      id: string,
+      color: string,
+    ): SvgPrimitive | null => {
+      if (!area || area.isEmpty()) return null;
+      area.transform(
+        new scope.Matrix(
+          1 / (scaleX * paperUnitsPerCm),
+          0,
+          0,
+          1 / (scaleY * paperUnitsPerCm),
+          viewBox.x,
+          viewBox.y,
+        ),
+      );
+      return {
+        id: `${id}-${layer.id}`,
+        tagName: 'path',
+        attributes: { d: area.pathData, fill: color, stroke: 'none' },
+        paintType: 'fill',
+        originalColor: color,
+        order: Number.MAX_SAFE_INTEGER,
+      };
+    };
+
+    return [
+      toInspectionPrimitive(exposedArea, 'contour-inspection-exposed', '#f59e0b'),
+      toInspectionPrimitive(coveredArea, 'contour-inspection-covered', '#2563eb'),
+    ].filter((primitive): primitive is SvgPrimitive => primitive !== null);
+  } finally {
+    scope.remove();
+  }
+}

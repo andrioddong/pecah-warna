@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { svgStringToDataUrl } from '../lib/svgUtils';
+import { getDesignDisplayName } from '../lib/designLabels';
 import { LoadingAnimation } from './LoadingAnimation';
 import { DownloadCloudIcon } from './DownloadCloudIcon';
 import type { AuthSessionState, DesignCatalogFilter, DesignRecord } from '../types';
@@ -152,7 +153,7 @@ export function GalleryView({
     return results.sort((a, b) => a.title.localeCompare(b.title, 'id', { numeric: true }));
   }, [designs, filter, query]);
   const handleDelete = async (design: DesignRecord) => {
-    if (!window.confirm(`Hapus desain "${design.title}" dari galeri?`)) return;
+    if (!window.confirm(`Hapus desain "${getDesignDisplayName(design)}" dari galeri?`)) return;
     setDeletingId(design.id);
     try {
       await onDeleteDesign(design);
@@ -210,9 +211,7 @@ export function GalleryView({
       objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
-      link.download = design.fileName.toLowerCase().endsWith('.svg')
-        ? design.fileName
-        : `${design.fileName}.svg`;
+      link.download = `${getDesignDisplayName(design)}.svg`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -528,6 +527,7 @@ export function GalleryView({
       ) : (
         <div className="gallery-grid">
           {filtered.map((design, index) => {
+            const displayName = getDesignDisplayName(design);
             const isDeleting = deletingId === design.id;
             const isReplacing = replacingId === design.id;
             const isLoading = loadingDesignId === design.id;
@@ -546,7 +546,7 @@ export function GalleryView({
                         type="checkbox"
                         checked={isBatchSelected}
                         onChange={() => toggleBatchSelection(design)}
-                        aria-label={`${isBatchSelected ? 'Hapus' : 'Tambahkan'} ${design.title} ${isBatchSelected ? 'dari' : 'ke'} pilihan PDF`}
+                        aria-label={`${isBatchSelected ? 'Hapus' : 'Tambahkan'} ${displayName} ${isBatchSelected ? 'dari' : 'ke'} pilihan PDF`}
                       />
                       <span>{isBatchSelected && <Check size={14} aria-hidden="true" />}</span>
                     </label>
@@ -560,13 +560,13 @@ export function GalleryView({
                     onPointerEnter={onPrefetchDesign}
                     onFocus={onPrefetchDesign}
                     disabled={loadingDesignId !== null && !isBatchSelectionMode}
-                    aria-label={`Pilih desain ${design.title}`}
+                    aria-label={`Pilih desain ${displayName}`}
                   >
                     {design.isSample && <span className="design-sample-tag">Contoh</span>}
                     <img
                       key={`${design.id}-${design.previewUrl}`}
                       src={design.previewUrl || svgStringToDataUrl(design.svgContent)}
-                      alt={`Pratinjau desain ${design.title}`}
+                      alt={`Pratinjau desain ${displayName}`}
                       loading={index < 5 ? 'eager' : 'lazy'}
                       fetchPriority={index < 2 ? 'high' : 'auto'}
                       decoding="async"
@@ -598,7 +598,7 @@ export function GalleryView({
                         className="sr-only"
                         type="file"
                         accept=".svg,image/svg+xml"
-                        aria-label={`Pilih file revisi untuk ${design.title}`}
+                        aria-label={`Pilih file revisi untuk ${displayName}`}
                         disabled={isReplacing || isDeleting || isBatchSelectionMode}
                         onChange={(event) => {
                           const file = event.target.files?.[0];
@@ -609,7 +609,7 @@ export function GalleryView({
                       <button
                         type="button"
                         className="design-card-replace"
-                        aria-label={`Unggah revisi ${design.title}`}
+                        aria-label={`Unggah revisi ${displayName}`}
                         title={isReplacing ? 'Mengunggah revisi…' : 'Unggah revisi SVG'}
                         disabled={isReplacing || isDeleting || isBatchSelectionMode}
                         onClick={(event) => {
@@ -624,7 +624,7 @@ export function GalleryView({
                       <button
                         type="button"
                         className="design-card-delete"
-                        aria-label={`Hapus ${design.title}`}
+                        aria-label={`Hapus ${displayName}`}
                         title="Hapus desain"
                         disabled={isDeleting || isReplacing || isBatchSelectionMode}
                         onClick={() => void handleDelete(design)}
@@ -651,9 +651,7 @@ export function GalleryView({
                       )}
                     </div>
                     <h2 className="design-title">
-                      {design.catalogNumber === undefined
-                        ? design.title
-                        : String(design.catalogNumber).padStart(4, '0')}
+                      {displayName}
                     </h2>
                   </div>
 
@@ -686,8 +684,8 @@ export function GalleryView({
                         className={`btn btn-primary btn-sm design-card-download${isDownloading ? ' is-downloading' : ''}`}
                         title={isDownloading ? 'Menyiapkan unduhan SVG…' : 'Unduh SVG master, lebar 6 cm'}
                         aria-label={isDownloading
-                          ? `Menyiapkan unduhan SVG master ${design.title}`
-                          : `Unduh SVG master ${design.title}, lebar 6 cm`}
+                          ? `Menyiapkan unduhan SVG master ${displayName}`
+                          : `Unduh SVG master ${displayName}, lebar 6 cm`}
                         aria-busy={isDownloading}
                         disabled={isDownloading || isBatchSelectionMode}
                         onClick={() => void handleDownloadMasterSvg(design)}

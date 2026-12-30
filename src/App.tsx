@@ -20,6 +20,7 @@ import {
   resizeCrossPairs,
 } from './lib/crossMarks';
 import { isPureWhiteColor } from './lib/colorNames';
+import { getDesignDisplayName } from './lib/designLabels';
 import type {
   AppStep,
   AuthSessionState,
@@ -200,7 +201,6 @@ export function App() {
   // Selected design & configuration state
   const [selectedDesign, setSelectedDesign] = useState<DesignRecord | null>(null);
   const [loadingDesignId, setLoadingDesignId] = useState<string | null>(null);
-  const [isStageLeaving, setIsStageLeaving] = useState(false);
   const [svgViewBox, setSvgViewBox] = useState({ x: 0, y: 0, width: 400, height: 400 });
   const [designWidthCm, setDesignWidthCm] = useState(20);
   const [designHeightCm, setDesignHeightCm] = useState(20);
@@ -218,8 +218,6 @@ export function App() {
   const [hasProcessed, setHasProcessed] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [skipAutomaticWhiteUnderbase, setSkipAutomaticWhiteUnderbase] = useState(false);
-  const mainContainerRef = useRef<HTMLElement | null>(null);
-  const previousScreenRef = useRef({ step, showDownloadHistory });
 
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -229,27 +227,6 @@ export function App() {
       setToast((prev) => (prev?.message === message ? null : prev));
     }, 3200);
   }, []);
-
-  useEffect(() => {
-    const previous = previousScreenRef.current;
-    if (previous.step === step && previous.showDownloadHistory === showDownloadHistory) return;
-    previousScreenRef.current = { step, showDownloadHistory };
-
-    const main = mainContainerRef.current;
-    if (!main || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const animation = main.animate(
-      [
-        { opacity: 0, transform: 'translateY(12px) scale(0.995)' },
-        { opacity: 1, transform: 'translateY(0) scale(1)' },
-      ],
-      {
-        duration: 420,
-        easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
-      },
-    );
-    return () => animation.cancel();
-  }, [showDownloadHistory, step]);
 
   const handleBatchPdfDownloadReady = useCallback((handler: (() => void) | null) => {
     batchPdfDownloadRef.current = handler;
@@ -423,10 +400,6 @@ export function App() {
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        setIsStageLeaving(true);
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
-      }
       setSelectedDesign(loadedDesign);
       setIsDirectUpload(directUpload);
       setSvgViewBox(viewBox);
@@ -446,7 +419,6 @@ export function App() {
       setHasProcessed(false);
       handleSelectStep('configure');
       scrollToTop('instant');
-      setIsStageLeaving(false);
       if (skipAutomaticWhiteUnderbase && extracted.some(
         (layer) => layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
       )) {
@@ -605,7 +577,7 @@ export function App() {
     if (auth.isAdmin && !isDirectUpload) setHasUnsavedColorChanges(true);
   };
 
-  const handleDeleteLayer = (_deletedLayer: ColorLayer, nextLayers: ColorLayer[]) => {
+  const handleDeleteLayers = (_deletedLayers: ColorLayer[], nextLayers: ColorLayer[]) => {
     setLayers(nextLayers);
     if (auth.isAdmin && !isDirectUpload) setHasUnsavedColorChanges(true);
   };
@@ -677,7 +649,7 @@ export function App() {
       recordDesignUploadForReport(created);
     } catch (err) {
       showToast(
-        `"${created.title}" berhasil masuk katalog, tetapi gagal dicatat untuk laporan: ${
+        `"${getDesignDisplayName(created)}" berhasil masuk katalog, tetapi gagal dicatat untuk laporan: ${
           err instanceof Error ? err.message : 'penyimpanan laporan gagal.'
         }`,
         'error',
@@ -686,8 +658,8 @@ export function App() {
     }
     showToast(
       created.previewError
-        ? `"${created.title}" tersimpan, tetapi pratinjau gagal dibuat: ${created.previewError}`
-        : `"${created.title}" berhasil ditambahkan ke galeri.`,
+        ? `"${getDesignDisplayName(created)}" tersimpan, tetapi pratinjau gagal dibuat: ${created.previewError}`
+        : `"${getDesignDisplayName(created)}" berhasil ditambahkan ke galeri.`,
       created.previewError ? 'default' : 'success',
     );
   };
@@ -720,7 +692,7 @@ export function App() {
       );
       setGalleryRefreshKey((key) => key + 1);
       showToast(
-        warning ?? `"${record.title}" berhasil diperbarui dengan revisi baru.`,
+        warning ?? `"${getDesignDisplayName(record)}" berhasil diperbarui dengan revisi baru.`,
         warning ? 'default' : 'success',
       );
     } catch (error) {
@@ -743,7 +715,7 @@ export function App() {
         setHasProcessed(false);
         handleSelectStep('gallery');
       }
-      showToast(`"${record.title}" dihapus dari galeri.`);
+      showToast(`"${getDesignDisplayName(record)}" dihapus dari galeri.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal menghapus desain.', 'error');
     }
@@ -811,9 +783,8 @@ export function App() {
         </aside>
 
         <main
-          ref={mainContainerRef}
           id="main-content"
-          className={`main-container ${step === 'review' && isDirectUpload ? 'main-container--object-editor' : ''} ${isStageLeaving ? 'is-stage-leaving' : ''}`}
+          className={`main-container ${step === 'review' && isDirectUpload ? 'main-container--object-editor' : ''}`}
           tabIndex={-1}
         >
           {showDownloadHistory ? (
@@ -867,7 +838,6 @@ export function App() {
             }>
               <ConfigureView
               key={selectedDesign.id}
-              design={selectedDesign}
               viewBox={svgViewBox}
               designWidthCm={designWidthCm}
               designHeightCm={designHeightCm}
@@ -886,7 +856,7 @@ export function App() {
               onChangeCrossConfig={setCrossConfig}
               onChangeLayers={setLayers}
               onPersistableLayerChange={handlePersistableLayerChange}
-              onDeleteLayer={handleDeleteLayer}
+              onDeleteLayers={handleDeleteLayers}
               onMergeSelected={handleMergeSelected}
               onResetLayers={handleResetLayers}
               onSaveColorChanges={() => void handleSaveColorChanges()}
@@ -1043,7 +1013,7 @@ export function App() {
             designHeightCm={designHeightCm}
             crossConfig={crossConfig}
             shirtBgColor={shirtBgColor}
-            fileName={selectedDesign.fileName}
+            fileName={`${getDesignDisplayName(selectedDesign)}.svg`}
             onClose={() => setShowPdfModal(false)}
             onExported={(name) => {
               showToast(`PDF vektor "${name}" berhasil diunduh.`, 'success');

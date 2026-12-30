@@ -1,4 +1,5 @@
 import {
+  createElement,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -11,9 +12,12 @@ import {
 import {
   ArrowRight,
   Crosshair,
+  Eye,
+  EyeOff,
   Hand,
   Lock,
   Maximize2,
+  MousePointer2,
   RotateCcw,
   Trash2,
   Undo2,
@@ -29,14 +33,16 @@ import {
   reflectCrossPoint,
   renderCrossMarkSvg,
 } from '../lib/crossMarks';
-import { prepareScopedInlineSvg } from '../lib/svgProcessor';
+import {
+  buildContourInspectionPrimitives,
+  buildLayerContourPrimitives,
+} from '../lib/svgProcessor';
 import { SHIRT_COLORS } from '../lib/shirtColors';
 import type {
   ColorLayer,
   CrossConfig,
   CrossPoint,
   CrossPreset,
-  DesignRecord,
 } from '../types';
 import { TRANSPARENT_BACKGROUND } from '../types';
 import { ConfigureLayerPanel } from './ConfigureLayerPanel';
@@ -45,6 +51,25 @@ const MAX_CROSS_HISTORY = 30;
 const MM_PER_PT = 25.4 / 72;
 const MIN_STROKE_MM = 0.15;
 const MAX_STROKE_MM = 1.0;
+type PreviewTool = 'crosshair' | 'cursor' | 'hand';
+type ConfigureContourResult = {
+  contourMm: number;
+  sourcePrimitives: ColorLayer['primitives'];
+  geometryKey: string;
+  primitives: ColorLayer['primitives'];
+  error?: string;
+};
+type ContourInspectionResult = {
+  layerId: string;
+  contourMm: number;
+  sourcePrimitives: ColorLayer['primitives'];
+  coveringLayerIds: string[];
+  coveringContourMm: (number | undefined)[];
+  coveringSourcePrimitives: ColorLayer['primitives'][];
+  geometryKey: string;
+  primitives: ColorLayer['primitives'];
+  error?: string;
+};
 
 function isValidCrossSize(raw: string) {
   if (raw.trim() === '') return false;
@@ -60,6 +85,15 @@ function isValidStrokePt(raw: string) {
   if (Math.abs(value * 100 - Math.round(value * 100)) >= 1e-7) return false;
   const strokeMm = value * MM_PER_PT;
   return strokeMm >= MIN_STROKE_MM && strokeMm <= MAX_STROKE_MM;
+}
+
+function toReactSvgAttributes(attributes: Record<string, string>) {
+  return Object.fromEntries(
+    Object.entries(attributes).map(([name, value]) => [
+      name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()),
+      value,
+    ]),
+  );
 }
 
 function CrossSizeField({
@@ -151,14 +185,23 @@ interface CrossStateSnapshot {
 }
 
 interface CrossHistoryEntry {
+  kind: 'cross';
   before: CrossStateSnapshot;
   action: 'place' | 'move' | 'mode' | 'delete';
   restoreFocusId?: string;
   deletedPointCount?: number;
 }
 
+interface LayerDeleteHistoryEntry {
+  kind: 'layer-delete';
+  beforeLayers: ColorLayer[];
+  selectedLayerIds: string[];
+  focusedLayerId: string | null;
+}
+
+type UndoHistoryEntry = CrossHistoryEntry | LayerDeleteHistoryEntry;
+
 interface ConfigureViewProps {
-  design: DesignRecord;
   viewBox: { x: number; y: number; width: number; height: number };
   designWidthCm: number;
   designHeightCm: number;
@@ -175,7 +218,7 @@ interface ConfigureViewProps {
   onChangeCrossConfig: (next: CrossConfig) => void;
   onChangeLayers: (next: ColorLayer[]) => void;
   onPersistableLayerChange: (next: ColorLayer[]) => void;
-  onDeleteLayer: (layer: ColorLayer, nextLayers: ColorLayer[]) => void;
+  onDeleteLayers: (deletedLayers: ColorLayer[], nextLayers: ColorLayer[]) => void;
   onMergeSelected: (ids: string[]) => void;
   onResetLayers: () => void;
   onSaveColorChanges: () => void;
@@ -185,7 +228,6 @@ interface ConfigureViewProps {
 }
 
 export function ConfigureView({
-  design,
   viewBox,
   designWidthCm,
   designHeightCm,
@@ -202,7 +244,7 @@ export function ConfigureView({
   onChangeCrossConfig,
   onChangeLayers,
   onPersistableLayerChange,
-  onDeleteLayer,
+  onDeleteLayers,
   onMergeSelected,
   onResetLayers,
   onSaveColorChanges,
@@ -215,12 +257,8 @@ export function ConfigureView({
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(100);
   const zoomRef = useRef(100);
-  const [previewTool, setPreviewTool] = useState<'crosshair' | 'hand'>(
-    isSingleColorDesign ? 'hand' : 'crosshair',
-  );
-  const previewToolRef = useRef<'crosshair' | 'hand'>(
-    isSingleColorDesign ? 'hand' : 'crosshair',
-  );
+  const [previewTool, setPreviewTool] = useState<PreviewTool>('cursor');
+  const previewToolRef = useRef<PreviewTool>('cursor');
   const [isPanning, setIsPanning] = useState(false);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -228,6 +266,7 @@ export function ConfigureView({
   const pinchRef = useRef<{ startDistance: number; startZoom: number } | null>(null);
   const spacePanActiveRef = useRef(false);
   const spacePanRestorePendingRef = useRef(false);
+  const spacePanRestoreToolRef = useRef<PreviewTool>('cursor');
   const pendingTouchPlacementRef = useRef<{
     pointerId: number;
     startX: number;
@@ -242,6 +281,9 @@ export function ConfigureView({
   } | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
+  const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
+  const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
+  const [isContourInspection, setIsContourInspection] = useState(false);
   const [focusedPointId, setFocusedPointId] = useState<string | null>(null);
   const [crossHoverHint, setCrossHoverHint] = useState<{ id: string; left: number; top: number } | null>(null);
   const [keyboardPlacement, setKeyboardPlacement] = useState(() => ({
@@ -254,7 +296,14 @@ export function ConfigureView({
     y?: number;
   }>({});
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
-  const historyRef = useRef<CrossHistoryEntry[]>([]);
+  const [contourPreviewResults, setContourPreviewResults] = useState<
+    Record<string, ConfigureContourResult>
+  >({});
+  const contourPreviewRequestRef = useRef(0);
+  const [contourInspectionResult, setContourInspectionResult] =
+    useState<ContourInspectionResult | null>(null);
+  const contourInspectionRequestRef = useRef(0);
+  const historyRef = useRef<UndoHistoryEntry[]>([]);
   const [undoCount, setUndoCount] = useState(0);
   const dragRef = useRef<{
     before: CrossStateSnapshot;
@@ -262,6 +311,33 @@ export function ConfigureView({
     captureElement: SVGGElement;
   } | null>(null);
   const aspectRatio = viewBox.width / viewBox.height;
+  const contourGeometryKey = JSON.stringify([
+    viewBox.x,
+    viewBox.y,
+    viewBox.width,
+    viewBox.height,
+    designWidthCm,
+    designHeightCm,
+  ]);
+
+  useEffect(() => {
+    const clearLayerFocusOutsideControls = (event: globalThis.PointerEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(
+          '.configure-layer-panel, .canvas-zoom-controls, [data-configure-layer-id]',
+        )
+      ) {
+        return;
+      }
+      setFocusedLayerId(null);
+    };
+
+    document.addEventListener('pointerdown', clearLayerFocusOutsideControls);
+    return () =>
+      document.removeEventListener('pointerdown', clearLayerFocusOutsideControls);
+  }, []);
 
   useEffect(() => {
     const needsCustomPreset = crossConfig.preset !== 'custom';
@@ -273,6 +349,166 @@ export function ConfigureView({
       ...(needsCustomPreset ? { customMode: 'mirror' as const, points: [] } : {}),
     });
   }, [crossConfig, onChangeCrossConfig]);
+
+  useEffect(() => {
+    const requestId = ++contourPreviewRequestRef.current;
+    const pending = layers.filter(
+      (layer) =>
+        layer.contourMm &&
+        (contourPreviewResults[layer.id]?.contourMm !== layer.contourMm ||
+          contourPreviewResults[layer.id]?.sourcePrimitives !== layer.primitives ||
+          contourPreviewResults[layer.id]?.geometryKey !== contourGeometryKey),
+    );
+    if (pending.length === 0) return;
+
+    void Promise.all(
+      pending.map(async (layer): Promise<[string, ConfigureContourResult]> => {
+        const contourMm = layer.contourMm ?? 0;
+        try {
+          const primitives = await buildLayerContourPrimitives(
+            layer,
+            viewBox,
+            designWidthCm,
+            designHeightCm,
+            contourMm,
+          );
+          return [
+            layer.id,
+            {
+              contourMm,
+              sourcePrimitives: layer.primitives,
+              geometryKey: contourGeometryKey,
+              primitives,
+            },
+          ];
+        } catch (error) {
+          return [
+            layer.id,
+            {
+              contourMm,
+              sourcePrimitives: layer.primitives,
+              geometryKey: contourGeometryKey,
+              primitives: layer.primitives,
+              error: error instanceof Error ? error.message : 'Gagal membuat kontur preview.',
+            },
+          ];
+        }
+      }),
+    ).then((results) => {
+      if (requestId !== contourPreviewRequestRef.current) return;
+      setContourPreviewResults((current) => ({
+        ...current,
+        ...Object.fromEntries(results),
+      }));
+    });
+
+    return () => {
+      contourPreviewRequestRef.current += 1;
+    };
+  }, [contourGeometryKey, contourPreviewResults, designHeightCm, designWidthCm, layers, viewBox]);
+
+  useEffect(() => {
+    const requestId = ++contourInspectionRequestRef.current;
+    const layerIndex = layers.findIndex((layer) => layer.id === focusedLayerId);
+    const layer = layers[layerIndex];
+    if (!isContourInspection || !layer || !layer.visible || !layer.contourMm) return;
+
+    const coveringLayers = layers.slice(layerIndex + 1);
+    const coveringLayerIds = coveringLayers.map((coveringLayer) => coveringLayer.id);
+    const coveringContourMm = coveringLayers.map((coveringLayer) => coveringLayer.contourMm);
+    const coveringSourcePrimitives = coveringLayers.map(
+      (coveringLayer) => coveringLayer.primitives,
+    );
+    const currentResult = contourInspectionResult;
+    if (
+      currentResult?.layerId === layer.id &&
+      currentResult.contourMm === layer.contourMm &&
+      currentResult.sourcePrimitives === layer.primitives &&
+      currentResult.coveringLayerIds.join('|') === coveringLayerIds.join('|') &&
+      currentResult.coveringContourMm?.every(
+        (contourMm, index) => contourMm === coveringContourMm[index],
+      ) === true &&
+      currentResult.coveringSourcePrimitives.every(
+        (primitives, index) => primitives === coveringSourcePrimitives[index],
+      ) &&
+      currentResult.geometryKey === contourGeometryKey
+    ) {
+      return;
+    }
+
+    const contourResult = contourPreviewResults[layer.id];
+    if (
+      contourResult?.contourMm !== layer.contourMm ||
+      contourResult.sourcePrimitives !== layer.primitives ||
+      contourResult.geometryKey !== contourGeometryKey ||
+      contourResult.error
+    ) {
+      return;
+    }
+
+    const effectiveCoveringLayers = coveringLayers.map((coveringLayer) => {
+      const result = contourPreviewResults[coveringLayer.id];
+      return coveringLayer.contourMm &&
+        result?.contourMm === coveringLayer.contourMm &&
+        result.sourcePrimitives === coveringLayer.primitives &&
+        result.geometryKey === contourGeometryKey &&
+        !result.error
+        ? { ...coveringLayer, primitives: result.primitives }
+        : coveringLayer;
+    });
+    void buildContourInspectionPrimitives(
+      layer,
+      contourResult.primitives,
+      effectiveCoveringLayers,
+      viewBox,
+      designWidthCm,
+      designHeightCm,
+      layer.contourMm,
+    )
+      .then((primitives) => {
+        if (requestId !== contourInspectionRequestRef.current) return;
+        setContourInspectionResult({
+          layerId: layer.id,
+          contourMm: layer.contourMm ?? 0,
+          sourcePrimitives: layer.primitives,
+          coveringLayerIds,
+          coveringContourMm,
+          coveringSourcePrimitives,
+          geometryKey: contourGeometryKey,
+          primitives,
+        });
+      })
+      .catch((error: unknown) => {
+        if (requestId !== contourInspectionRequestRef.current) return;
+        setContourInspectionResult({
+          layerId: layer.id,
+          contourMm: layer.contourMm ?? 0,
+          sourcePrimitives: layer.primitives,
+          coveringLayerIds,
+          coveringContourMm,
+          coveringSourcePrimitives,
+          geometryKey: contourGeometryKey,
+          primitives: [],
+          error: error instanceof Error
+            ? error.message
+            : 'Gagal menghitung area kontur yang tertutup.',
+        });
+      });
+
+    return () => {
+      contourInspectionRequestRef.current += 1;
+    };
+  }, [
+    contourGeometryKey,
+    contourInspectionResult,
+    contourPreviewResults,
+    designHeightCm,
+    designWidthCm,
+    focusedLayerId,
+    isContourInspection,
+    layers,
+    viewBox,
+  ]);
 
   // Keep the custom canvas viewBox independent of cross positions so dragging marks
   // never zooms or shifts the artwork preview.
@@ -304,33 +540,46 @@ export function ConfigureView({
   const workspaceWidth = Math.max(previewWidth, renderedWidth);
   const workspaceHeight = Math.max(previewHeight, renderedHeight);
 
+  const updateViewportSize = () => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const style = window.getComputedStyle(viewport);
+    const nextSize = {
+      width: Math.max(
+        0,
+        viewport.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight),
+      ),
+      height: Math.max(
+        0,
+        viewport.clientHeight -
+          Number.parseFloat(style.paddingTop) -
+          Number.parseFloat(style.paddingBottom),
+      ),
+    };
+    setViewportSize((current) =>
+      current.width === nextSize.width && current.height === nextSize.height ? current : nextSize,
+    );
+  };
+
+  useLayoutEffect(() => {
+    updateViewportSize();
+  });
+
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    const updateSize = () => {
-      const style = window.getComputedStyle(viewport);
-      const nextSize = {
-        width:
-          viewport.offsetWidth -
-          Number.parseFloat(style.borderLeftWidth) -
-          Number.parseFloat(style.borderRightWidth) -
-          Number.parseFloat(style.paddingLeft) -
-          Number.parseFloat(style.paddingRight),
-        height:
-          viewport.offsetHeight -
-          Number.parseFloat(style.borderTopWidth) -
-          Number.parseFloat(style.borderBottomWidth) -
-          Number.parseFloat(style.paddingTop) -
-          Number.parseFloat(style.paddingBottom),
-      };
-      setViewportSize((current) =>
-        current.width === nextSize.width && current.height === nextSize.height ? current : nextSize,
-      );
-    };
-    updateSize();
-    const observer = new ResizeObserver(updateSize);
+    const frameId = window.requestAnimationFrame(updateViewportSize);
+    const observer = new ResizeObserver(updateViewportSize);
     observer.observe(viewport);
-    return () => observer.disconnect();
+    if (viewport.parentElement) observer.observe(viewport.parentElement);
+    window.addEventListener('resize', updateViewportSize);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.removeEventListener('resize', updateViewportSize);
+      observer.disconnect();
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -444,8 +693,8 @@ export function ConfigureView({
     if (!spacePanActiveRef.current) return;
     spacePanActiveRef.current = false;
     spacePanRestorePendingRef.current = false;
-    previewToolRef.current = 'crosshair';
-    setPreviewTool('crosshair');
+    previewToolRef.current = spacePanRestoreToolRef.current;
+    setPreviewTool(spacePanRestoreToolRef.current);
   };
 
   const restoreSpacePanAfterDrag = () => {
@@ -508,14 +757,16 @@ export function ConfigureView({
     restoreFocusId?: string,
     deletedPointCount?: number,
   ) => {
+    const entry: CrossHistoryEntry = {
+      kind: 'cross',
+      before,
+      action,
+      ...(restoreFocusId ? { restoreFocusId } : {}),
+      ...(deletedPointCount ? { deletedPointCount } : {}),
+    };
     historyRef.current = [
       ...historyRef.current,
-      {
-        before,
-        action,
-        ...(restoreFocusId ? { restoreFocusId } : {}),
-        ...(deletedPointCount ? { deletedPointCount } : {}),
-      },
+      entry,
     ].slice(-MAX_CROSS_HISTORY);
     setUndoCount(historyRef.current.length);
   };
@@ -543,10 +794,18 @@ export function ConfigureView({
     });
   };
 
-  const undoCrossAction = () => {
+  const undoLastAction = () => {
     const entry = historyRef.current.pop();
     if (!entry) return;
     setUndoCount(historyRef.current.length);
+    if (entry.kind === 'layer-delete') {
+      onPersistableLayerChange(entry.beforeLayers.map((layer) => ({ ...layer })));
+      setSelectedLayerIds(entry.selectedLayerIds);
+      setFocusedLayerId(entry.focusedLayerId);
+      announceCrossAction('Warna yang dihapus dipulihkan.');
+      return;
+    }
+
     onChangeCrossConfig({
       ...crossConfig,
       shape: 'crosshair',
@@ -598,7 +857,7 @@ export function ConfigureView({
     }
     if (historyRef.current.length === 0) return;
     e.preventDefault();
-    undoCrossAction();
+    undoLastAction();
   };
 
   const handleWidthInput = (raw: string) => {
@@ -743,6 +1002,23 @@ export function ConfigureView({
   };
 
   const handleCanvasPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    const target = e.target;
+    const layerElement =
+      target instanceof Element
+        ? target.closest<SVGElement>('[data-configure-layer-id]')
+        : null;
+    if (layerElement) {
+      const layerId = layerElement.getAttribute('data-configure-layer-id');
+      if (layerId) setFocusedLayerId(layerId);
+      setAlignmentGuides({});
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (previewToolRef.current === 'cursor') {
+      setAlignmentGuides({});
+      return;
+    }
     if (previewToolRef.current === 'hand') {
       setAlignmentGuides({});
       return;
@@ -902,7 +1178,7 @@ export function ConfigureView({
     setAlignmentGuides({});
   };
 
-  const selectPreviewTool = (nextTool: 'crosshair' | 'hand') => {
+  const selectPreviewTool = (nextTool: PreviewTool) => {
     const activeDrag = dragRef.current;
     if (activeDrag) {
       finishPointDrag(activeDrag.pointerId);
@@ -935,7 +1211,7 @@ export function ConfigureView({
         event.code !== 'Space' ||
         event.repeat ||
         spacePanActiveRef.current ||
-        previewToolRef.current !== 'crosshair' ||
+        previewToolRef.current === 'hand' ||
         (event.target instanceof Element &&
           event.target.closest('input, textarea, select, button, a, [contenteditable="true"]'))
       ) {
@@ -945,6 +1221,7 @@ export function ConfigureView({
       event.preventDefault();
       spacePanActiveRef.current = true;
       spacePanRestorePendingRef.current = false;
+      spacePanRestoreToolRef.current = previewToolRef.current;
       setAlignmentGuides({});
       setCrossHoverHint(null);
       previewToolRef.current = 'hand';
@@ -1098,16 +1375,110 @@ export function ConfigureView({
     });
   };
 
-  const inlineDesignSvg = useMemo(
-    () =>
-      prepareScopedInlineSvg(
-        design.svgContent,
-        { x: viewBox.x, y: viewBox.y, width: viewBox.width, height: viewBox.height },
-        designWidthCm,
-        designHeightCm,
+  const deleteSelectedLayers = () => {
+    const selectedLayers = layers.filter((layer) => selectedLayerIds.includes(layer.id));
+    const layersToDelete =
+      selectedLayers.length > 0
+        ? selectedLayers
+        : focusedLayer
+          ? [focusedLayer]
+          : [];
+    if (layersToDelete.length === 0) return;
+
+    const confirmation =
+      layersToDelete.length === 1
+        ? `Hapus warna "${layersToDelete[0].name}" dari preview dan PDF?`
+        : `Hapus ${layersToDelete.length} warna terpilih dari preview dan PDF?`;
+    if (!window.confirm(confirmation)) return;
+
+    const historyEntry: LayerDeleteHistoryEntry = {
+      kind: 'layer-delete',
+      beforeLayers: layers.map((layer) => ({ ...layer })),
+      selectedLayerIds: [...selectedLayerIds],
+      focusedLayerId,
+    };
+    historyRef.current = [
+      ...historyRef.current,
+      historyEntry,
+    ].slice(-MAX_CROSS_HISTORY);
+    setUndoCount(historyRef.current.length);
+
+    const deletedIds = new Set(layersToDelete.map((layer) => layer.id));
+    onDeleteLayers(
+      layersToDelete,
+      layers.filter((layer) => !deletedIds.has(layer.id)),
+    );
+    setSelectedLayerIds((ids) => ids.filter((id) => !deletedIds.has(id)));
+    if (focusedLayerId && deletedIds.has(focusedLayerId)) setFocusedLayerId(null);
+  };
+
+  const focusedLayer = layers.find((layer) => layer.id === focusedLayerId);
+
+  const toggleFocusedLayerVisibility = () => {
+    if (!focusedLayer) return;
+    onChangeLayers(
+      layers.map((layer) =>
+        layer.id === focusedLayer.id ? { ...layer, visible: !layer.visible } : layer,
       ),
-    [design.svgContent, designHeightCm, designWidthCm, viewBox],
+    );
+  };
+
+  const previewPrimitives = useMemo(
+    () =>
+      layers
+        .flatMap((layer, layerIndex) => {
+          if (!layer.visible) return [];
+          const result = contourPreviewResults[layer.id];
+          const matchingGeometry =
+            result?.sourcePrimitives === layer.primitives &&
+            result.geometryKey === contourGeometryKey &&
+            !result.error;
+          const primitives =
+            !layer.contourMm
+              ? layer.primitives
+              : matchingGeometry
+                ? result.primitives
+                : layer.primitives;
+          return primitives.map((primitive) => ({ layer, layerIndex, primitive }));
+        })
+        .sort(
+          (a, b) =>
+            a.layerIndex - b.layerIndex || a.primitive.order - b.primitive.order,
+        ),
+    [contourGeometryKey, contourPreviewResults, layers],
   );
+  const contourPreviewErrors = layers.flatMap((layer) => {
+    const result = contourPreviewResults[layer.id];
+    return layer.contourMm &&
+      result?.contourMm === layer.contourMm &&
+      result.sourcePrimitives === layer.primitives &&
+      result.geometryKey === contourGeometryKey &&
+      result.error
+      ? [`${layer.name}: ${result.error}`]
+      : [];
+  });
+  const focusedLayerIndex = layers.findIndex((layer) => layer.id === focusedLayerId);
+  const coveringLayers = focusedLayerIndex >= 0 ? layers.slice(focusedLayerIndex + 1) : [];
+  const inspectionMatchesFocusedLayer =
+    Boolean(focusedLayer) &&
+    contourInspectionResult !== null &&
+    contourInspectionResult.layerId === focusedLayer?.id &&
+    contourInspectionResult.contourMm === focusedLayer?.contourMm &&
+    contourInspectionResult.sourcePrimitives === focusedLayer?.primitives &&
+    contourInspectionResult.coveringLayerIds.join('|') ===
+      coveringLayers.map((layer) => layer.id).join('|') &&
+    contourInspectionResult.coveringContourMm?.every(
+      (contourMm, index) => contourMm === coveringLayers[index]?.contourMm,
+    ) === true &&
+    contourInspectionResult.coveringSourcePrimitives.every(
+      (primitives, index) => primitives === coveringLayers[index]?.primitives,
+    ) &&
+    contourInspectionResult.geometryKey === contourGeometryKey;
+  const contourInspectionPrimitives = inspectionMatchesFocusedLayer && contourInspectionResult
+    ? contourInspectionResult.primitives
+    : [];
+  const previewScaleX = designWidthCm / viewBox.width;
+  const previewScaleY = designHeightCm / viewBox.height;
 
   return (
     <section onKeyDown={handleUndoShortcut}>
@@ -1211,9 +1582,12 @@ export function ConfigureView({
             isAdmin={isAdmin}
             hasUnsavedColorChanges={hasUnsavedColorChanges}
             isSavingColorChanges={isSavingColorChanges}
+            selectedLayerIds={selectedLayerIds}
+            onSelectedLayerIdsChange={setSelectedLayerIds}
+            focusedLayerId={focusedLayerId}
+            onFocusedLayerChange={setFocusedLayerId}
             onChangeLayers={onChangeLayers}
             onPersistableLayerChange={onPersistableLayerChange}
-            onDeleteLayer={onDeleteLayer}
             onMergeSelected={onMergeSelected}
             onSaveColorChanges={onSaveColorChanges}
           />
@@ -1222,6 +1596,11 @@ export function ConfigureView({
 
         {/* Right Live Artboard */}
         <div className="canvas-stage-card">
+          {contourPreviewErrors.length > 0 && (
+            <div className="alert-box alert-error" role="alert">
+              Gagal memperbarui kontur preview: {contourPreviewErrors.join('; ')}
+            </div>
+          )}
           <div className="canvas-zoom-bar">
             <div className="shirt-picker" role="group" aria-label="Warna latar pratinjau">
               <span>Warna kain:</span>
@@ -1256,19 +1635,44 @@ export function ConfigureView({
             </div>
             <div className="canvas-preview-actions">
               <div className="canvas-zoom-controls" role="group" aria-label="Kontrol preview">
+                <div className="preview-action-controls" role="group" aria-label="Aksi warna">
                 <button
                   type="button"
-                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                  aria-label="Undo"
-                  data-tooltip="Undo"
-                  disabled={undoCount === 0}
-                  onClick={undoCrossAction}
+                  className={`btn btn-sm preview-tool-button preview-action-button ${isContourInspection ? 'btn-primary' : 'btn-secondary'}`}
+                  aria-label="Inspeksi kontur"
+                  data-tooltip="Tampilkan bagian kontur yang terbuka dan tertutup"
+                  aria-pressed={isContourInspection}
+                  disabled={!focusedLayer || !focusedLayer.visible}
+                  onClick={() => setIsContourInspection((active) => !active)}
                 >
-                  <Undo2 size={15} />
+                  <Eye size={15} />
+                </button>
+                <span className="preview-tool-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="btn btn-sm preview-tool-button preview-action-button preview-tool-danger"
+                  aria-label={
+                    selectedLayerIds.length > 0
+                      ? `Hapus ${selectedLayerIds.length} warna terpilih`
+                      : focusedLayer
+                        ? `Hapus warna ${focusedLayer.name}`
+                        : 'Fokuskan warna untuk menghapus'
+                  }
+                  data-tooltip={
+                    selectedLayerIds.length > 0
+                      ? `Hapus ${selectedLayerIds.length} warna terpilih`
+                      : focusedLayer
+                        ? `Hapus warna ${focusedLayer.name}`
+                        : 'Fokuskan warna untuk menghapus'
+                  }
+                  disabled={(selectedLayerIds.length === 0 && !focusedLayer) || isSavingColorChanges}
+                  onClick={deleteSelectedLayers}
+                >
+                  <Trash2 size={15} />
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                  className="btn btn-sm preview-tool-button preview-action-button preview-tool-danger"
                   aria-label="Reset warna dan cross"
                   data-tooltip="Reset semua warna dan cross"
                   onClick={() => {
@@ -1278,6 +1682,41 @@ export function ConfigureView({
                 >
                   <RotateCcw size={15} />
                 </button>
+                <span className="preview-tool-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                  aria-label={
+                    focusedLayer
+                      ? focusedLayer.visible
+                        ? `Sembunyikan ${focusedLayer.name}`
+                        : `Tampilkan ${focusedLayer.name}`
+                      : 'Fokuskan warna untuk mengubah tampilannya'
+                  }
+                  data-tooltip={
+                    focusedLayer
+                      ? focusedLayer.visible
+                        ? `Sembunyikan ${focusedLayer.name}`
+                        : `Tampilkan ${focusedLayer.name}`
+                      : 'Fokuskan warna untuk mengubah tampilannya'
+                  }
+                  disabled={!focusedLayer}
+                  onClick={toggleFocusedLayerVisibility}
+                >
+                  {focusedLayer?.visible ? <Eye size={15} /> : <EyeOff size={15} />}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                  aria-label="Undo"
+                  data-tooltip="Undo"
+                  disabled={undoCount === 0}
+                  onClick={undoLastAction}
+                >
+                  <Undo2 size={15} />
+                </button>
+                </div>
+                <span className="preview-tool-divider" aria-hidden="true" />
                 <div className="preview-tool-controls" role="group" aria-label="Alat pratinjau">
                   <button
                     id="preview-tool-crosshair"
@@ -1303,46 +1742,86 @@ export function ConfigureView({
                   >
                     <Hand size={15} />
                   </button>
+                  <button
+                    id="preview-tool-cursor"
+                    type="button"
+                    className={`btn btn-sm preview-tool-button ${previewTool === 'cursor' ? 'btn-primary' : 'btn-secondary'}`}
+                    aria-label="Alat kursor"
+                    data-tooltip="Klik warna pada preview untuk memilih"
+                    aria-pressed={previewTool === 'cursor'}
+                    onClick={() => selectPreviewTool('cursor')}
+                  >
+                    <MousePointer2 size={15} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                  aria-label="Perkecil preview"
-                  data-tooltip="Perkecil preview"
-                  disabled={zoom <= 50}
-                  onClick={(event) => {
-                    setZoomAroundPoint(zoomRef.current - 25);
-                    event.currentTarget.blur();
-                  }}
-                >
-                  <ZoomOut size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                  aria-label="Perbesar preview"
-                  data-tooltip="Perbesar preview"
-                  disabled={zoom >= 300}
-                  onClick={(event) => {
-                    setZoomAroundPoint(zoomRef.current + 25);
-                    event.currentTarget.blur();
-                  }}
-                >
-                  <ZoomIn size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                  aria-label="Sesuaikan preview"
-                  data-tooltip="Sesuaikan preview"
-                  disabled={zoom === 100}
-                  onClick={(event) => {
-                    resetPreviewZoom();
-                    event.currentTarget.blur();
-                  }}
-                >
-                  <Maximize2 size={14} />
-                </button>
+                <span className="preview-tool-divider" aria-hidden="true" />
+                <div className="preview-zoom-controls" role="group" aria-label="Zoom preview">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                    aria-label="Perkecil preview"
+                    data-tooltip="Perkecil preview"
+                    disabled={zoom <= 50}
+                    onClick={(event) => {
+                      setZoomAroundPoint(zoomRef.current - 25);
+                      event.currentTarget.blur();
+                    }}
+                  >
+                    <ZoomOut size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                    aria-label="Perbesar preview"
+                    data-tooltip="Perbesar preview"
+                    disabled={zoom >= 300}
+                    onClick={(event) => {
+                      setZoomAroundPoint(zoomRef.current + 25);
+                      event.currentTarget.blur();
+                    }}
+                  >
+                    <ZoomIn size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                    aria-label="Sesuaikan preview"
+                    data-tooltip="Sesuaikan preview"
+                    disabled={zoom === 100}
+                    onClick={(event) => {
+                      resetPreviewZoom();
+                      event.currentTarget.blur();
+                    }}
+                  >
+                    <Maximize2 size={14} />
+                  </button>
+                </div>
+              {isContourInspection && (
+                <div className="contour-inspection-legend" role="status">
+                  {inspectionMatchesFocusedLayer && contourInspectionResult?.error ? (
+                    <span className="contour-inspection-error">
+                      {contourInspectionResult?.error}
+                    </span>
+                  ) : !focusedLayer ? (
+                    <span>Pilih layer warna untuk diperiksa</span>
+                  ) : !focusedLayer.contourMm ? (
+                    <span>Layer ini belum memiliki kontur</span>
+                  ) : !inspectionMatchesFocusedLayer ? (
+                    <span>Menghitung area kontur…</span>
+                  ) : (
+                    <>
+                      <span>
+                        <i className="contour-inspection-swatch contour-inspection-swatch--exposed" />
+                        Kontur terbuka
+                      </span>
+                      <span>
+                        <i className="contour-inspection-swatch contour-inspection-swatch--covered" />
+                        Tertutup layer atas
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
               </div>
               <button
                 id="process-separation-btn"
@@ -1360,7 +1839,7 @@ export function ConfigureView({
 
           <div
             ref={viewportRef}
-            className={`canvas-viewport ${zoom > 100 ? 'is-zoomed' : ''} ${previewTool === 'hand' ? 'hand-tool' : ''} ${isPanning ? 'is-panning' : ''}`}
+            className={`canvas-viewport ${previewTool === 'hand' ? 'hand-tool' : ''} ${isPanning ? 'is-panning' : ''}`}
             tabIndex={0}
             aria-label="Pratinjau artboard. Gunakan tombol Tangan untuk menggeser tampilan."
             onPointerDownCapture={handlePreviewPointerDown}
@@ -1392,7 +1871,7 @@ export function ConfigureView({
               >
               <svg
                 ref={svgRef}
-                className={`artboard-svg ${previewTool === 'crosshair' ? 'crosshair-cursor' : 'hand-cursor'} ${isPanning ? 'is-panning' : ''}`}
+                className={`artboard-svg ${previewTool === 'crosshair' ? 'crosshair-cursor' : previewTool === 'cursor' ? 'cursor-tool' : 'hand-cursor'} ${isPanning ? 'is-panning' : ''}`}
                 viewBox={`${bounds.minX} ${bounds.minY} ${bounds.widthCm} ${bounds.heightCm}`}
                 tabIndex={crossConfig.preset === 'custom' && previewTool === 'crosshair' ? 0 : -1}
                 aria-label={
@@ -1430,11 +1909,51 @@ export function ConfigureView({
                   strokeDasharray={`${bounds.widthCm * 0.015} ${bounds.widthCm * 0.012}`}
                 />
 
-                {/* Keep artwork in the SVG scene as vectors to avoid bitmap compositing seams at zoom. */}
                 <g
-                  style={{ pointerEvents: 'none' }}
-                  dangerouslySetInnerHTML={{ __html: inlineDesignSvg }}
-                />
+                  transform={`translate(${-viewBox.x * previewScaleX}, ${-viewBox.y * previewScaleY}) scale(${previewScaleX}, ${previewScaleY})`}
+                >
+                  {previewPrimitives.map(({ layer, layerIndex, primitive }) => {
+                    const inspectionOverlay = primitive.id.startsWith('contour-inspection-');
+                    const dimInspectionLayer =
+                      isContourInspection &&
+                      layer.id !== focusedLayerId;
+                    const layerOpacity = dimInspectionLayer
+                      ? layerIndex > focusedLayerIndex ? 0.18 : 0.08
+                      : focusedLayerId && focusedLayerId !== layer.id
+                        ? 0.16
+                        : primitive.attributes.opacity;
+                    return createElement(primitive.tagName, {
+                      ...toReactSvgAttributes(primitive.attributes),
+                      key: primitive.id,
+                      'data-configure-layer-id': inspectionOverlay ? focusedLayerId : layer.id,
+                      fill: inspectionOverlay
+                        ? primitive.attributes.fill
+                        : primitive.paintType === 'fill'
+                          ? layer.color
+                          : 'none',
+                      stroke: inspectionOverlay
+                        ? primitive.attributes.stroke
+                        : primitive.paintType === 'stroke'
+                          ? layer.color
+                          : 'none',
+                      opacity: inspectionOverlay ? 0.84 : layerOpacity,
+                      style: { cursor: 'pointer' },
+                    });
+                  })}
+                  {isContourInspection &&
+                    inspectionMatchesFocusedLayer &&
+                    contourInspectionPrimitives.map((primitive) =>
+                      createElement(primitive.tagName, {
+                        ...toReactSvgAttributes(primitive.attributes),
+                        key: primitive.id,
+                        'data-configure-layer-id': focusedLayerId,
+                        fill: primitive.attributes.fill,
+                        stroke: 'none',
+                        opacity: 0.88,
+                        pointerEvents: 'none',
+                      }),
+                    )}
+                </g>
 
                 {alignmentGuides.y !== undefined && (
                   <line
