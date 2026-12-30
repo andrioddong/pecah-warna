@@ -1355,19 +1355,6 @@ export function ConfigureView({
     );
   };
 
-  const previewPrimitives = useMemo(
-    () =>
-      layers
-        .flatMap((layer, layerIndex) => {
-          if (!layer.visible) return [];
-          return layer.primitives.map((primitive) => ({ layer, layerIndex, primitive }));
-        })
-        .sort(
-          (a, b) =>
-            a.layerIndex - b.layerIndex || a.primitive.order - b.primitive.order,
-        ),
-    [layers],
-  );
   const focusedLayerIndex = layers.findIndex((layer) => layer.id === focusedLayerId);
   const coveringLayers = focusedLayerIndex >= 0 ? layers.slice(focusedLayerIndex + 1) : [];
   const inspectionMatchesFocusedLayer =
@@ -1838,33 +1825,71 @@ export function ConfigureView({
                 <g
                   transform={`translate(${-viewBox.x * previewScaleX}, ${-viewBox.y * previewScaleY}) scale(${previewScaleX}, ${previewScaleY})`}
                 >
-                  {previewPrimitives.map(({ layer, layerIndex, primitive }) => {
-                    const inspectionOverlay = primitive.id.startsWith('contour-inspection-');
+                  <defs>
+                    {layers.map((layer, layerIndex) => {
+                      const contourMm = layer.contourMm ?? 0;
+                      if (!layer.visible || contourMm === 0) return null;
+                      const radiusCm = Math.abs(contourMm) / 10;
+                      return (
+                        <filter
+                          key={layer.id}
+                          id={`configure-contour-preview-${layerIndex}`}
+                          x="-100%"
+                          y="-100%"
+                          width="300%"
+                          height="300%"
+                          colorInterpolationFilters="sRGB"
+                        >
+                          <feMorphology
+                            in="SourceAlpha"
+                            operator={contourMm > 0 ? 'dilate' : 'erode'}
+                            radius={`${radiusCm} ${radiusCm}`}
+                            result="contour-shape"
+                          />
+                          <feFlood floodColor={layer.color} result="contour-color" />
+                          <feComposite
+                            in="contour-color"
+                            in2="contour-shape"
+                            operator="in"
+                          />
+                        </filter>
+                      );
+                    })}
+                  </defs>
+                  {layers.map((layer, layerIndex) => {
+                    if (!layer.visible) return null;
                     const dimInspectionLayer =
-                      isContourInspection &&
-                      layer.id !== focusedLayerId;
+                      isContourInspection && layer.id !== focusedLayerId;
                     const layerOpacity = dimInspectionLayer
                       ? layerIndex > focusedLayerIndex ? 0.18 : 0.08
                       : focusedLayerId && focusedLayerId !== layer.id
                         ? 0.16
-                        : primitive.attributes.opacity;
-                    return createElement(primitive.tagName, {
-                      ...toReactSvgAttributes(primitive.attributes),
-                      key: primitive.id,
-                      'data-configure-layer-id': inspectionOverlay ? focusedLayerId : layer.id,
-                      fill: inspectionOverlay
-                        ? primitive.attributes.fill
-                        : primitive.paintType === 'fill'
-                          ? layer.color
-                          : 'none',
-                      stroke: inspectionOverlay
-                        ? primitive.attributes.stroke
-                        : primitive.paintType === 'stroke'
-                          ? layer.color
-                          : 'none',
-                      opacity: inspectionOverlay ? 0.84 : layerOpacity,
-                      style: { cursor: 'pointer' },
-                    });
+                        : undefined;
+                    const primitives = [...layer.primitives].sort(
+                      (a, b) => a.order - b.order,
+                    );
+                    const filterId = `configure-contour-preview-${layerIndex}`;
+                    const contourRadiusCm = Math.abs(layer.contourMm ?? 0) / 10;
+                    return (
+                      <g
+                        key={layer.id}
+                        filter={contourRadiusCm > 0 ? `url(#${filterId})` : undefined}
+                        opacity={layerOpacity}
+                      >
+                        {primitives.map((primitive) =>
+                          createElement(primitive.tagName, {
+                            ...toReactSvgAttributes(primitive.attributes),
+                            key: primitive.id,
+                            'data-configure-layer-id': layer.id,
+                            fill:
+                              primitive.paintType === 'fill' ? layer.color : 'none',
+                            stroke:
+                              primitive.paintType === 'stroke' ? layer.color : 'none',
+                            style: { cursor: 'pointer' },
+                          }),
+                        )}
+                      </g>
+                    );
                   })}
                   {isContourInspection &&
                     inspectionMatchesFocusedLayer &&
