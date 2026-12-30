@@ -1656,8 +1656,12 @@ button {
 }
 
 .layer-row.configure-layer-row {
-  gap: 2px;
-  padding: 3px 8px;
+  gap: 1px;
+  padding: 2px 8px;
+}
+
+.configure-layer-row-top {
+  min-height: 30px;
 }
 
 .layer-row.selected {
@@ -1699,6 +1703,7 @@ button {
   grid-column: 4;
   grid-row: 1;
   display: flex;
+  min-height: 26px;
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
