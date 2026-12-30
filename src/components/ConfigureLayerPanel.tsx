@@ -78,13 +78,10 @@ export function ConfigureLayerPanel({
   };
 
   return (
-    <section className="panel-card configure-layer-panel" aria-labelledby="configure-layers-title">
-      <div className="panel-card-header">
-        <h2 className="panel-title" id="configure-layers-title">
-          Warna ({layers.length})
-        </h2>
-        <div className="layer-header-actions">
-          {isAdmin && hasUnsavedColorChanges && (
+    <section className="panel-card configure-layer-panel" aria-label="Pengaturan layer warna">
+      {isAdmin && hasUnsavedColorChanges && (
+        <div className="panel-card-header">
+          <div className="layer-header-actions">
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -93,12 +90,12 @@ export function ConfigureLayerPanel({
             >
               {isSavingColorChanges ? 'Menyimpan…' : 'Simpan'}
             </button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="configure-layer-list">
-        {layers.map((layer) => {
+        {layers.map((layer, index) => {
           const isSelected = selectedIds.includes(layer.id);
           return (
             <article
@@ -131,6 +128,9 @@ export function ConfigureLayerPanel({
               onDrop={(event) => handleLayerDrop(event, layer.id)}
             >
               <div className="configure-layer-row-top">
+                <span className="configure-layer-number" aria-hidden="true">
+                  {index + 1}
+                </span>
                 <input
                   type="checkbox"
                   checked={isSelected}
