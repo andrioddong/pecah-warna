@@ -1228,17 +1228,6 @@ export function ConfigureView({
             )}
           </div>
 
-          <button
-            id="process-separation-btn"
-            type="button"
-            className="btn btn-lg btn-full process-separation-btn"
-            onClick={onProcess}
-            disabled={isProcessing}
-            aria-busy={isProcessing}
-          >
-            {isProcessing ? 'Menyiapkan layer…' : 'Proses Pecah Warna'}
-            <ArrowRight size={17} />
-          </button>
         </aside>
 
         {/* Right Live Artboard */}
@@ -1275,91 +1264,104 @@ export function ConfigureView({
                 onChange={(e) => onChangeShirtBg(e.target.value.toUpperCase())}
               />
             </div>
-            <div className="canvas-zoom-controls" role="group" aria-label="Kontrol preview">
-              <button
-                type="button"
-                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                aria-label="Undo"
-                data-tooltip="Undo"
-                disabled={undoCount === 0}
-                onClick={undoCrossAction}
-              >
-                <Undo2 size={15} />
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                aria-label="Reset semua cross"
-                data-tooltip="Hapus semua cross"
-                disabled={isSingleColorDesign || crossConfig.points.length === 0}
-                onClick={resetCrosses}
-              >
-                <Eraser size={15} />
-              </button>
-              <div className="preview-tool-controls" role="group" aria-label="Alat pratinjau">
+            <div className="canvas-preview-actions">
+              <div className="canvas-zoom-controls" role="group" aria-label="Kontrol preview">
                 <button
-                  id="preview-tool-crosshair"
                   type="button"
-                  className={`btn btn-sm preview-tool-button ${previewTool === 'crosshair' ? 'btn-primary' : 'btn-secondary'}`}
-                  aria-label="Alat Crosshair"
-                  data-tooltip="Pasang cross pada preview"
-                  aria-pressed={previewTool === 'crosshair'}
-                  disabled={isSingleColorDesign}
-                  onClick={() => selectPreviewTool('crosshair')}
+                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                  aria-label="Undo"
+                  data-tooltip="Undo"
+                  disabled={undoCount === 0}
+                  onClick={undoCrossAction}
                 >
-                  <Crosshair size={15} />
+                  <Undo2 size={15} />
                 </button>
                 <button
-                  id="preview-tool-hand"
                   type="button"
-                  className={`btn btn-sm preview-tool-button ${previewTool === 'hand' ? 'btn-primary' : 'btn-secondary'}`}
-                  aria-label="Alat tangan: geser layar"
-                  data-tooltip="Tahan Spasi untuk menggeser layar"
-                  aria-pressed={previewTool === 'hand'}
-                  disabled={isSingleColorDesign}
-                  onClick={() => selectPreviewTool('hand')}
+                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                  aria-label="Reset semua cross"
+                  data-tooltip="Hapus semua cross"
+                  disabled={isSingleColorDesign || crossConfig.points.length === 0}
+                  onClick={resetCrosses}
                 >
-                  <Hand size={15} />
+                  <Eraser size={15} />
+                </button>
+                <div className="preview-tool-controls" role="group" aria-label="Alat pratinjau">
+                  <button
+                    id="preview-tool-crosshair"
+                    type="button"
+                    className={`btn btn-sm preview-tool-button ${previewTool === 'crosshair' ? 'btn-primary' : 'btn-secondary'}`}
+                    aria-label="Alat Crosshair"
+                    data-tooltip="Pasang cross pada preview"
+                    aria-pressed={previewTool === 'crosshair'}
+                    disabled={isSingleColorDesign}
+                    onClick={() => selectPreviewTool('crosshair')}
+                  >
+                    <Crosshair size={15} />
+                  </button>
+                  <button
+                    id="preview-tool-hand"
+                    type="button"
+                    className={`btn btn-sm preview-tool-button ${previewTool === 'hand' ? 'btn-primary' : 'btn-secondary'}`}
+                    aria-label="Alat tangan: geser layar"
+                    data-tooltip="Tahan Spasi untuk menggeser layar"
+                    aria-pressed={previewTool === 'hand'}
+                    disabled={isSingleColorDesign}
+                    onClick={() => selectPreviewTool('hand')}
+                  >
+                    <Hand size={15} />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                  aria-label="Perkecil preview"
+                  data-tooltip="Perkecil preview"
+                  disabled={zoom <= 50}
+                  onClick={(event) => {
+                    setZoomAroundPoint(zoomRef.current - 25);
+                    event.currentTarget.blur();
+                  }}
+                >
+                  <ZoomOut size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                  aria-label="Perbesar preview"
+                  data-tooltip="Perbesar preview"
+                  disabled={zoom >= 300}
+                  onClick={(event) => {
+                    setZoomAroundPoint(zoomRef.current + 25);
+                    event.currentTarget.blur();
+                  }}
+                >
+                  <ZoomIn size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
+                  aria-label="Sesuaikan preview"
+                  data-tooltip="Sesuaikan preview"
+                  disabled={zoom === 100}
+                  onClick={(event) => {
+                    resetPreviewZoom();
+                    event.currentTarget.blur();
+                  }}
+                >
+                  <Maximize2 size={14} />
                 </button>
               </div>
               <button
+                id="process-separation-btn"
                 type="button"
-                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                aria-label="Perkecil preview"
-                data-tooltip="Perkecil preview"
-                disabled={zoom <= 50}
-                onClick={(event) => {
-                  setZoomAroundPoint(zoomRef.current - 25);
-                  event.currentTarget.blur();
-                }}
+                className="btn btn-lg process-separation-btn"
+                onClick={onProcess}
+                disabled={isProcessing}
+                aria-busy={isProcessing}
               >
-                <ZoomOut size={15} />
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                aria-label="Perbesar preview"
-                data-tooltip="Perbesar preview"
-                disabled={zoom >= 300}
-                onClick={(event) => {
-                  setZoomAroundPoint(zoomRef.current + 25);
-                  event.currentTarget.blur();
-                }}
-              >
-                <ZoomIn size={15} />
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                aria-label="Sesuaikan preview"
-                data-tooltip="Sesuaikan preview"
-                disabled={zoom === 100}
-                onClick={(event) => {
-                  resetPreviewZoom();
-                  event.currentTarget.blur();
-                }}
-              >
-                <Maximize2 size={14} />
+                {isProcessing ? 'Menyiapkan layer…' : 'Proses Pecah Warna'}
+                <ArrowRight size={17} />
               </button>
             </div>
           </div>

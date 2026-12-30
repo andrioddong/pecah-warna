@@ -1121,13 +1121,28 @@ button {
   flex-wrap: wrap;
 }
 
-.canvas-zoom-controls {
+.canvas-preview-actions {
   display: flex;
   flex: 1 0 100%;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.canvas-zoom-controls {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.canvas-preview-actions .process-separation-btn {
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .preview-tool-controls {
@@ -2943,6 +2958,10 @@ button {
 }
 
 @media (max-width: 900px) {
+  .canvas-zoom-controls {
+    flex-basis: 100%;
+  }
+
   .review-topbar {
     grid-template-columns: minmax(0, 1fr);
   }
