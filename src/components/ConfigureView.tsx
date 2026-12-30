@@ -12,12 +12,12 @@ import {
   ArrowLeft,
   ArrowRight,
   Crosshair,
+  Eraser,
   Hand,
   Lock,
   Maximize2,
   Minus,
   Plus,
-  RotateCcw,
   Trash2,
   Undo2,
   Unlock,
@@ -1284,24 +1284,25 @@ export function ConfigureView({
             <div className="canvas-zoom-controls" role="group" aria-label="Kontrol preview">
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Undo"
+                title="Undo"
+                data-tooltip="Undo"
                 disabled={undoCount === 0}
                 onClick={undoCrossAction}
               >
-                <Undo2 size={12} />
-                Undo
+                <Undo2 size={15} />
               </button>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Reset semua cross"
-                title="Reset semua cross"
+                title="Hapus semua cross"
+                data-tooltip="Hapus semua cross"
                 disabled={isSingleColorDesign || crossConfig.points.length === 0}
                 onClick={resetCrosses}
               >
-                <RotateCcw size={12} />
-                Reset
+                <Eraser size={15} />
               </button>
               <div className="preview-tool-controls" role="group" aria-label="Alat pratinjau">
                 <button

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Circle,
   Check,
-  Download,
   Layers3,
   LoaderCircle,
   Palette,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import { LoadingAnimation } from './LoadingAnimation';
+import { DownloadCloudIcon } from './DownloadCloudIcon';
 import type { AuthSessionState, DesignCatalogFilter, DesignRecord } from '../types';
 
 interface GalleryViewProps {
@@ -694,7 +694,7 @@ export function GalleryView({
                       >
                         {isDownloading
                           ? <LoaderCircle size={15} aria-hidden="true" />
-                          : <Download size={15} aria-hidden="true" />}
+                          : <DownloadCloudIcon size={15} />}
                       </button>
                     </div>
                     {downloadError?.id === design.id && (

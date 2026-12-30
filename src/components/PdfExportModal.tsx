@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Download, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { DownloadCloudIcon } from './DownloadCloudIcon';
 import {
   exportVectorPdf,
   triggerBlobDownload,
@@ -165,7 +166,7 @@ export function PdfExportModal({
             disabled={exporting}
             onClick={() => void handleDownload()}
           >
-            <Download size={16} />
+            <DownloadCloudIcon size={16} />
             {exporting ? 'Membuat PDF Vektor...' : 'Unduh PDF Sekarang'}
           </button>
         </div>

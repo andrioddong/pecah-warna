@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Download, Megaphone, Sparkles } from 'lucide-react';
+import { ArrowLeft, Megaphone, Sparkles } from 'lucide-react';
 import type { DownloadEvent } from '../lib/designStore';
+import { DownloadCloudIcon } from './DownloadCloudIcon';
 
 interface AdminDownloadsViewProps {
   onBack: () => void;
@@ -280,7 +281,7 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
           <h1 className="page-title" id="admin-downloads-title">Laporan Promo &amp; Unduhan</h1>
           <p>Unduhan publik dari desain yang masih tersedia di katalog. Identitas pengunjung tidak disimpan.</p>
         </div>
-        <Download size={24} aria-hidden="true" />
+        <DownloadCloudIcon size={24} />
       </div>
 
       <section className="admin-promo-panel" aria-labelledby="admin-promo-title">
@@ -299,7 +300,7 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
                 onClick={downloadPromoPoster}
                 disabled={isPreparingPoster || !promoPoster}
               >
-                <Download size={16} aria-hidden="true" />
+                <DownloadCloudIcon size={16} />
                 {isPreparingPoster
                   ? 'Menyiapkan poster…'
                   : `Unduh laporan ${promoDesigns.length} gambar (JPEG)`}

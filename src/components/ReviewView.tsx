@@ -11,7 +11,6 @@ import {
 } from 'react';
 import {
   ArrowLeft,
-  Download,
   Eye,
   EyeOff,
   GripVertical,
@@ -40,6 +39,7 @@ import type {
   PdfExportOptions,
 } from '../types';
 import { TRANSPARENT_BACKGROUND } from '../types';
+import { DownloadCloudIcon } from './DownloadCloudIcon';
 
 interface ReviewViewProps {
   design: DesignRecord;
@@ -658,7 +658,7 @@ export function ReviewView({
             onFocus={onPrefetchPdfModal}
             onClick={onOpenPdfModal}
           >
-            <Download size={16} />
+            <DownloadCloudIcon size={16} />
             Download PDF Vektor
           </button>
         </div>
