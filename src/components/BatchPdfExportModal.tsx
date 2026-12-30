@@ -9,7 +9,7 @@ import {
   mergeColorLayersWithKnockout,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
-import { isPureWhiteColor } from '../lib/colorNames';
+import { isWhiteColor } from '../lib/colorNames';
 import {
   calculateBatchPdfLayout,
   exportBatchMonochromePdf,
@@ -232,7 +232,7 @@ export function BatchPdfExportView({
             const whiteUnderbaseDisabled = parsed.whiteUnderbaseDisabled;
             const whiteLayerIndex = separated.layers.findIndex(
               (layer) =>
-                layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
+                layer.kind === 'white-underbase' || isWhiteColor(layer.color),
             );
             const viewBox = svgProcessor.getSvgArtworkBoundsFromElement(
               parsed.svg,
@@ -986,7 +986,7 @@ export function BatchPdfExportView({
                 const editorLayers = item.layers.filter(
                   (layer) =>
                     layer.kind === 'white-underbase' ||
-                    !isPureWhiteColor(layer.color),
+                    !isWhiteColor(layer.color),
                 );
                 const focusedSourceLayer = editorLayers.find((layer) => layer.id === focusedLayerId);
                 const previewLayers = item.layers.map((layer) => getPreviewLayer(item, layer));

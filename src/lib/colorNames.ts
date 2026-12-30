@@ -275,6 +275,10 @@ export function getColorNameId(hex: string): string {
   return colorName;
 }
 
+export function isWhiteColor(hex: string): boolean {
+  return getColorNameId(hex) === 'Putih';
+}
+
 export function isLightColor(hex: string): boolean {
   const { r, g, b } = hexToRgb(hex);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;

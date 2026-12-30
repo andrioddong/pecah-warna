@@ -19,7 +19,7 @@ import {
   createDefaultCrossConfig,
   resizeCrossPairs,
 } from './lib/crossMarks';
-import { isPureWhiteColor } from './lib/colorNames';
+import { isWhiteColor } from './lib/colorNames';
 import { getDesignDisplayName } from './lib/designLabels';
 import type {
   AppStep,
@@ -371,13 +371,13 @@ export function App() {
         : await import('./lib/designStore').then(({ fetchDesignSvg }) => fetchDesignSvg(design));
       const parsed = directProcessing?.parsed ??
         svgProcessor.parseDesignSvgDocument(loadedDesign.svgContent);
-      const { viewBox: sourceViewBox, layers: extracted } =
+      const { viewBox: sourceViewBox, layers: sourceLayers } =
         directProcessing ?? svgProcessor.separateSvgColorsFromDocument(parsed);
-      const primitiveCount = extracted.reduce(
+      const primitiveCount = sourceLayers.reduce(
         (total, layer) => total + layer.primitives.length,
         0,
       );
-      const geometryLength = extracted.reduce(
+      const geometryLength = sourceLayers.reduce(
         (total, layer) =>
           total +
           layer.primitives.reduce(
@@ -397,6 +397,17 @@ export function App() {
       const whiteUnderbaseDisabled = directUpload
         ? skipAutomaticWhiteUnderbase
         : parsed.whiteUnderbaseDisabled;
+      const extracted = sourceLayers.map((layer) =>
+        !parsed.whiteUnderbaseDisabled &&
+        sourceLayers.length > 1 &&
+        isWhiteColor(layer.color)
+          ? {
+              ...layer,
+              name: 'BLOK',
+              contourMm: layer.contourMm ?? -0.3,
+            }
+          : layer,
+      );
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
@@ -420,7 +431,7 @@ export function App() {
       handleSelectStep('configure');
       scrollToTop('instant');
       if (skipAutomaticWhiteUnderbase && extracted.some(
-        (layer) => layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
+        (layer) => layer.kind === 'white-underbase' || isWhiteColor(layer.color),
       )) {
         showToast(
           'Mode langsung memprioritaskan responsivitas; layer putih gabungan tidak dibuat otomatis.',
@@ -500,7 +511,7 @@ export function App() {
     try {
       const reviewLayers = [...layers];
       const whiteLayerIndex = reviewLayers.findIndex(
-        (layer) => layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
+        (layer) => layer.kind === 'white-underbase' || isWhiteColor(layer.color),
       );
       if (
         !skipAutomaticWhiteUnderbase &&
@@ -526,7 +537,7 @@ export function App() {
       }
       const defaultWhiteContourMm = designWidthCm < 10 ? -0.2 : -0.3;
       const processedLayers = reviewLayers.map((layer) =>
-        (layer.kind === 'white-underbase' || isPureWhiteColor(layer.color)) &&
+        (layer.kind === 'white-underbase' || isWhiteColor(layer.color)) &&
         layer.contourMm === undefined
           ? { ...layer, contourMm: defaultWhiteContourMm }
           : layer,
