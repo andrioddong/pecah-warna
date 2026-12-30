@@ -13,7 +13,6 @@ import {
   ArrowLeft,
   Eye,
   EyeOff,
-  GripVertical,
   Merge,
   MousePointer2,
   RotateCcw,
@@ -979,14 +978,6 @@ export function ReviewView({
                     onDrop={(event) => handleLayerDrop(event, layer.id)}
                   >
                     <div className="layer-row-top">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon layer-drag-handle"
-                        aria-label={`Seret untuk mengubah posisi ${layer.name}`}
-                        title="Seret kartu ini atau ikon untuk mengubah posisi warna"
-                      >
-                        <GripVertical size={16} />
-                      </button>
                       <input
                         id={`select-layer-${layer.id}`}
                         type="checkbox"

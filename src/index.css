@@ -1612,13 +1612,13 @@ button {
 
 .layer-row-top {
   display: grid;
-  grid-template-columns: auto auto auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
 
 .layer-row-actions {
-  grid-column: 6;
+  grid-column: 4;
   grid-row: 1;
   display: flex;
   align-items: center;
@@ -1630,13 +1630,6 @@ button {
   margin: -2px 0 10px;
   color: var(--ink-muted);
   font-size: 11px;
-}
-
-.layer-drag-handle {
-  flex: 0 0 auto;
-  width: 26px;
-  height: 28px;
-  padding: 5px;
 }
 
 .layer-contour-control {
@@ -5324,16 +5317,16 @@ body {
   }
 
   .layer-row-top {
-    grid-template-columns: 24px 24px 40px minmax(0, 1fr) auto;
+    grid-template-columns: 24px 40px minmax(0, 1fr) auto;
     gap: clamp(4px, 1.5vw, 8px);
   }
 
   .layer-name-input {
-    grid-column: 4;
+    grid-column: 3;
   }
 
   .layer-row-actions {
-    grid-column: 5;
+    grid-column: 4;
     gap: 2px;
   }
 
