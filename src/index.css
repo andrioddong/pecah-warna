@@ -1655,6 +1655,11 @@ button {
   transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
 }
 
+.layer-row.configure-layer-row {
+  gap: 2px;
+  padding: 3px 8px;
+}
+
 .layer-row.selected {
   border-color: var(--accent);
   background: var(--accent-soft);
