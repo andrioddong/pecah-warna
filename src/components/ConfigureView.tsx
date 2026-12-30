@@ -1140,7 +1140,7 @@ export function ConfigureView({
             </div>
           </div>
 
-          <div className="panel-card">
+          <div className="panel-card configure-settings-card">
             <div className="panel-card-header">
               <h2 className="panel-title">Ukuran Cetak (cm)</h2>
             </div>
@@ -1196,12 +1196,8 @@ export function ConfigureView({
                 </div>
               </div>
             </div>
-          </div>
 
-          <div className="panel-card cross-config-card">
-            <div className="panel-card-header">
-              <h2 className="panel-title">Penempatan Cross</h2>
-            </div>
+            <h2 className="panel-title configure-settings-subtitle">Penempatan Cross</h2>
 
             <span className="sr-only" aria-live="polite">
               {liveAnnouncement}
