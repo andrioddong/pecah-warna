@@ -9,7 +9,7 @@ import {
   mergeColorLayersWithKnockout,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
-import { isWhiteColor } from '../lib/colorNames';
+import { isWhiteColor, normalizeWhiteUnderbaseLayers } from '../lib/colorNames';
 import {
   calculateBatchPdfLayout,
   exportBatchMonochromePdf,
@@ -254,6 +254,7 @@ export function BatchPdfExportView({
                   Number((defaultWidthCm / aspectRatio).toFixed(2)),
                 );
             }
+            const normalizedLayers = normalizeWhiteUnderbaseLayers(layers);
             return {
               design,
               previewSrc: (() => {
@@ -267,7 +268,7 @@ export function BatchPdfExportView({
               fileName: design.fileName,
               catalogNumber: design.catalogNumber,
               sourceLayers: separated.layers,
-              layers,
+              layers: normalizedLayers,
               viewBox,
               designWidthCm: defaultWidthCm,
               designHeightCm: Number((defaultWidthCm / aspectRatio).toFixed(2)),

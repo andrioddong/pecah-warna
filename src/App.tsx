@@ -19,7 +19,11 @@ import {
   createDefaultCrossConfig,
   resizeCrossPairs,
 } from './lib/crossMarks';
-import { isWhiteColor } from './lib/colorNames';
+import {
+  isWhiteColor,
+  normalizeWhiteUnderbaseLayers,
+  WHITE_UNDERBASE_COLOR,
+} from './lib/colorNames';
 import { getDesignDisplayName } from './lib/designLabels';
 import type {
   AppStep,
@@ -211,8 +215,34 @@ export function App() {
   );
 
   // Review edits are temporary until an Admin saves color changes.
-  const [originalLayers, setOriginalLayers] = useState<ColorLayer[]>([]);
-  const [layers, setLayers] = useState<ColorLayer[]>([]);
+  const [originalLayerState, setOriginalLayerState] = useState<ColorLayer[]>([]);
+  const [layerState, setLayerState] = useState<ColorLayer[]>([]);
+  const originalLayers = normalizeWhiteUnderbaseLayers(originalLayerState);
+  const layers = normalizeWhiteUnderbaseLayers(layerState);
+  const setOriginalLayers = useCallback(
+    (update: ColorLayer[] | ((current: ColorLayer[]) => ColorLayer[])) => {
+      setOriginalLayerState((current) =>
+        normalizeWhiteUnderbaseLayers(
+          typeof update === 'function'
+            ? update(normalizeWhiteUnderbaseLayers(current))
+            : update,
+        ),
+      );
+    },
+    [],
+  );
+  const setLayers = useCallback(
+    (update: ColorLayer[] | ((current: ColorLayer[]) => ColorLayer[])) => {
+      setLayerState((current) =>
+        normalizeWhiteUnderbaseLayers(
+          typeof update === 'function'
+            ? update(normalizeWhiteUnderbaseLayers(current))
+            : update,
+        ),
+      );
+    },
+    [],
+  );
   const [hasUnsavedColorChanges, setHasUnsavedColorChanges] = useState(false);
   const [isSavingColorChanges, setIsSavingColorChanges] = useState(false);
   const [hasProcessed, setHasProcessed] = useState(false);
@@ -251,7 +281,7 @@ export function App() {
     setHasProcessed(false);
     setIsProcessing(false);
     setSkipAutomaticWhiteUnderbase(false);
-  }, []);
+  }, [setLayers, setOriginalLayers]);
 
   useEffect(() => {
     const currentState =
@@ -403,7 +433,9 @@ export function App() {
         isWhiteColor(layer.color)
           ? {
               ...layer,
+              kind: 'white-underbase' as const,
               name: 'BLOK',
+              color: WHITE_UNDERBASE_COLOR,
               contourMm: layer.contourMm ?? -0.3,
             }
           : layer,
@@ -509,7 +541,7 @@ export function App() {
     }
     setIsProcessing(true);
     try {
-      const reviewLayers = [...layers];
+      const reviewLayers = normalizeWhiteUnderbaseLayers(layers);
       const whiteLayerIndex = reviewLayers.findIndex(
         (layer) => layer.kind === 'white-underbase' || isWhiteColor(layer.color),
       );
@@ -529,8 +561,9 @@ export function App() {
         reviewLayers[whiteLayerIndex] = {
           ...generatedWhiteLayer,
           id: existingWhiteLayer.id,
+          kind: 'white-underbase',
           name: existingWhiteLayer.name,
-          color: existingWhiteLayer.color,
+          color: WHITE_UNDERBASE_COLOR,
           visible: existingWhiteLayer.visible,
           contourMm: existingWhiteLayer.contourMm,
         };
@@ -578,18 +611,18 @@ export function App() {
   };
 
   const handleResetLayers = () => {
-    setLayers(originalLayers);
+    setLayers(normalizeWhiteUnderbaseLayers(originalLayers));
     setHasUnsavedColorChanges(false);
     showToast('Warna dikembalikan ke SVG asli dan semua cross dihapus.');
   };
 
   const handlePersistableLayerChange = (nextLayers: ColorLayer[]) => {
-    setLayers(nextLayers);
+    setLayers(normalizeWhiteUnderbaseLayers(nextLayers));
     if (auth.isAdmin && !isDirectUpload) setHasUnsavedColorChanges(true);
   };
 
   const handleDeleteLayers = (_deletedLayers: ColorLayer[], nextLayers: ColorLayer[]) => {
-    setLayers(nextLayers);
+    setLayers(normalizeWhiteUnderbaseLayers(nextLayers));
     if (auth.isAdmin && !isDirectUpload) setHasUnsavedColorChanges(true);
   };
 
@@ -601,7 +634,8 @@ export function App() {
         import('./lib/designStore'),
         import('./lib/svgProcessor'),
       ]);
-      const svgContent = serializeColorLayersToSvg(layers, svgViewBox);
+      const normalizedLayers = normalizeWhiteUnderbaseLayers(layers);
+      const svgContent = serializeColorLayersToSvg(normalizedLayers, svgViewBox);
       const result = await saveDesignSvg(selectedDesign, svgContent);
       setSelectedDesign(result.record);
       setDesigns((current) =>
@@ -609,7 +643,7 @@ export function App() {
           design.id === result.record.id ? result.record : design,
         ),
       );
-      setOriginalLayers(layers);
+      setOriginalLayers(normalizedLayers);
       setHasUnsavedColorChanges(false);
       setGalleryRefreshKey((key) => key + 1);
       showToast(

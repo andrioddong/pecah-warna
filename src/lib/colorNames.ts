@@ -1,7 +1,62 @@
+import type { ColorLayer } from '../types';
+
 export interface RGB {
   r: number;
   g: number;
   b: number;
+}
+
+export const WHITE_UNDERBASE_COLOR = '#F0F0F0';
+
+export function normalizeWhiteUnderbaseLayer(layer: ColorLayer): ColorLayer {
+  if (
+    layer.kind !== 'white-underbase' &&
+    layer.name.trim().toUpperCase() !== 'BLOK'
+  ) {
+    return layer;
+  }
+
+  let primitivesChanged = false;
+  const primitives = layer.primitives.map((primitive) => {
+    if (primitive.paintType !== 'fill') return primitive;
+    if (
+      primitive.originalColor === WHITE_UNDERBASE_COLOR &&
+      primitive.attributes.fill === WHITE_UNDERBASE_COLOR
+    ) {
+      return primitive;
+    }
+    primitivesChanged = true;
+    return {
+      ...primitive,
+      attributes: { ...primitive.attributes, fill: WHITE_UNDERBASE_COLOR },
+      originalColor: WHITE_UNDERBASE_COLOR,
+    };
+  });
+  const changed =
+    layer.name !== 'BLOK' ||
+    layer.color !== WHITE_UNDERBASE_COLOR ||
+    layer.contourMm === undefined ||
+    primitivesChanged;
+  return changed
+    ? {
+        ...layer,
+        kind: 'white-underbase',
+        name: 'BLOK',
+        color: WHITE_UNDERBASE_COLOR,
+        contourMm: layer.contourMm ?? -0.3,
+        primitives: primitivesChanged ? primitives : layer.primitives,
+      }
+    : layer;
+}
+
+export function normalizeWhiteUnderbaseLayers(layers: ColorLayer[]): ColorLayer[] {
+  let changed = false;
+  const normalized = layers.map((layer) => {
+    const next = normalizeWhiteUnderbaseLayer(layer);
+    if (next !== layer) changed = true;
+    return next;
+  });
+  return changed ? normalized : layers;
 }
 
 export function isPureWhiteColor(hex: string): boolean {
