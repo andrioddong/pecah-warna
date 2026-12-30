@@ -1286,7 +1286,6 @@ export function ConfigureView({
                 type="button"
                 className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Undo"
-                title="Undo"
                 data-tooltip="Undo"
                 disabled={undoCount === 0}
                 onClick={undoCrossAction}
@@ -1297,7 +1296,6 @@ export function ConfigureView({
                 type="button"
                 className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Reset semua cross"
-                title="Hapus semua cross"
                 data-tooltip="Hapus semua cross"
                 disabled={isSingleColorDesign || crossConfig.points.length === 0}
                 onClick={resetCrosses}
@@ -1322,7 +1320,6 @@ export function ConfigureView({
                   type="button"
                   className={`btn btn-sm preview-tool-button ${previewTool === 'hand' ? 'btn-primary' : 'btn-secondary'}`}
                   aria-label="Alat tangan: geser layar"
-                  title="Alat tangan: geser layar"
                   data-tooltip="Tahan Spasi untuk menggeser layar"
                   aria-pressed={previewTool === 'hand'}
                   disabled={isSingleColorDesign}
@@ -1335,7 +1332,6 @@ export function ConfigureView({
                 type="button"
                 className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Perkecil preview"
-                title="Perkecil preview"
                 data-tooltip="Perkecil preview"
                 disabled={zoom <= 50}
                 onClick={(event) => {
@@ -1349,7 +1345,6 @@ export function ConfigureView({
                 type="button"
                 className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Perbesar preview"
-                title="Perbesar preview"
                 data-tooltip="Perbesar preview"
                 disabled={zoom >= 300}
                 onClick={(event) => {
@@ -1363,7 +1358,6 @@ export function ConfigureView({
                 type="button"
                 className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Sesuaikan preview"
-                title="Sesuaikan preview"
                 data-tooltip="Sesuaikan preview"
                 disabled={zoom === 100}
                 onClick={(event) => {
