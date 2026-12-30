@@ -733,8 +733,8 @@ button {
 
 .configure-layer-row {
   min-width: 0;
-  padding: 8px;
-  gap: 7px;
+  padding: 6px 8px;
+  gap: 5px;
 }
 
 .configure-layer-row-top {
@@ -781,7 +781,7 @@ button {
 
 .configure-layer-contour .layer-contour-input {
   width: 64px;
-  padding: 4px;
+  padding: 3px 4px;
 }
 
 .contour-status-summary {
