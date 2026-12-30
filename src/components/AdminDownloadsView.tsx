@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Megaphone, Sparkles } from 'lucide-react';
 import type { DownloadEvent } from '../lib/designStore';
+import { getDesignDisplayName } from '../lib/designLabels';
 import { DownloadCloudIcon } from './DownloadCloudIcon';
 
 interface AdminDownloadsViewProps {
@@ -10,6 +11,7 @@ interface AdminDownloadsViewProps {
 interface PromoDesign {
   id: string;
   title: string;
+  catalogNumber?: number;
   previewUrl: string | null;
   downloadCount: number;
   createdAt: string;
@@ -66,9 +68,10 @@ function createPromoPoster(designs: PromoDesign[], generatedAt: Date): string {
     const row = index % 6;
     const left = 72 + column * 960;
     const top = 410 + row * 224;
-    const title = design.title.length > 28
-      ? `${design.title.slice(0, 26)}…`
-      : design.title;
+    const displayName = getDesignDisplayName(design);
+    const title = displayName.length > 28
+      ? `${displayName.slice(0, 26)}…`
+      : displayName;
     const preview = design.previewUrl
       ? `<image href="${escapeXml(design.previewUrl)}" x="${left + 29}" y="${top + 19}" width="176" height="166" preserveAspectRatio="xMidYMid meet" />`
       : `<text x="${left + 117}" y="${top + 108}" text-anchor="middle" fill="#64728a" font-size="24" font-weight="700">SVG</text>`;
@@ -187,6 +190,7 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
         setPromoDesigns(uploadedDesigns.map((design) => ({
           id: design.id,
           title: design.title,
+          catalogNumber: design.catalogNumber,
           previewUrl: design.preview_url,
           downloadCount: design.download_count,
           createdAt: design.created_at,

@@ -82,6 +82,7 @@ export interface DownloadEvent {
 export interface LatestUploadedDesign {
   id: string;
   title: string;
+  catalogNumber?: number;
   created_at: string;
   preview_url: string;
   download_count: number;
@@ -120,7 +121,7 @@ export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedD
   const client = supabase;
   const { data, error } = await client
     .from(SUPABASE_TABLE)
-    .select('id, title, created_at, storage_path, preview_path')
+    .select('id, title, catalog_number, created_at, storage_path, preview_path')
     .in('id', ids);
 
   if (error) {
@@ -157,6 +158,8 @@ export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedD
     reportDesigns.push({
       id: design.id,
       title: design.title,
+      catalogNumber:
+        typeof design.catalog_number === 'number' ? design.catalog_number : undefined,
       created_at: design.created_at,
       preview_url: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
       download_count: count ?? 0,
