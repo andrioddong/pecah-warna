@@ -891,7 +891,6 @@ export function App() {
               onResetLayers={handleResetLayers}
               onSaveColorChanges={() => void handleSaveColorChanges()}
               onChangeShirtBg={setShirtBgColor}
-              onBackToGallery={() => handleSelectStep('gallery')}
               onProcess={handleProcess}
               isProcessing={isProcessing}
               />

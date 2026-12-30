@@ -9,7 +9,6 @@ import {
   type PointerEvent,
 } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
   Crosshair,
   Eraser,
@@ -30,11 +29,7 @@ import {
   reflectCrossPoint,
   renderCrossMarkSvg,
 } from '../lib/crossMarks';
-import {
-  cropSvgToBounds,
-  prepareScopedInlineSvg,
-} from '../lib/svgProcessor';
-import { svgStringToDataUrl } from '../lib/svgUtils';
+import { prepareScopedInlineSvg } from '../lib/svgProcessor';
 import { SHIRT_COLORS } from '../lib/shirtColors';
 import type {
   ColorLayer,
@@ -185,7 +180,6 @@ interface ConfigureViewProps {
   onResetLayers: () => void;
   onSaveColorChanges: () => void;
   onChangeShirtBg: (hex: string) => void;
-  onBackToGallery: () => void;
   onProcess: () => void | Promise<void>;
   isProcessing: boolean;
 }
@@ -213,7 +207,6 @@ export function ConfigureView({
   onResetLayers,
   onSaveColorChanges,
   onChangeShirtBg,
-  onBackToGallery,
   onProcess,
   isProcessing,
 }: ConfigureViewProps) {
@@ -1105,20 +1098,6 @@ export function ConfigureView({
     });
   };
 
-  const croppedDesignSvg = useMemo(
-    () =>
-      cropSvgToBounds(design.svgContent, {
-        x: viewBox.x,
-        y: viewBox.y,
-        width: viewBox.width,
-        height: viewBox.height,
-      }),
-    [design.svgContent, viewBox],
-  );
-  const designDataUrl = useMemo(
-    () => svgStringToDataUrl(croppedDesignSvg),
-    [croppedDesignSvg],
-  );
   const inlineDesignSvg = useMemo(
     () =>
       prepareScopedInlineSvg(
@@ -1135,33 +1114,6 @@ export function ConfigureView({
       <div className="workbench">
         {/* Left Control Rail */}
         <aside className="panel-rail">
-          <div className="panel-card">
-            <div className="selected-design-mini">
-              <div className="mini-thumb">
-                <img src={designDataUrl} alt={design.title} />
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.25 }}>
-                  {design.title}
-                </div>
-                <div
-                  style={{
-                    fontSize: 11.5,
-                    color: 'var(--ink-muted)',
-                    marginTop: 2,
-                  }}
-                >
-                  <span className="mono">{design.colorCount}</span> warna · rasio{' '}
-                  <span className="mono">{aspectRatio.toFixed(2)}</span>
-                </div>
-              </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={onBackToGallery}>
-                <ArrowLeft size={13} />
-                Ganti
-              </button>
-            </div>
-          </div>
-
           <div className="panel-card configure-settings-card">
             <div className="panel-card-header">
               <h2 className="panel-title">Ukuran Cetak (cm)</h2>
