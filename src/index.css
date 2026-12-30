@@ -681,6 +681,7 @@ button {
   min-width: 0;
   grid-template-columns: minmax(250px, 340px) minmax(0, 1fr);
   grid-template-rows: auto auto;
+  column-gap: 12px;
   grid-template-areas:
     "layers schema"
     "layers preview";
