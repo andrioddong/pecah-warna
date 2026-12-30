@@ -83,4 +83,33 @@ describe('white underbase defaults', () => {
       ]);
     expect(originalWhite.color).toBe(WHITE_UNDERBASE_COLOR);
   });
+
+  it('restores saved BLOK layers whose normalized source color is F0F0F0', () => {
+    const savedWhiteUnderbase = createLayer({
+      color: WHITE_UNDERBASE_COLOR,
+      originalColors: [WHITE_UNDERBASE_COLOR],
+      primitives: [
+        {
+          id: 'primitive-saved-white',
+          tagName: 'path',
+          attributes: { d: 'M0 0h1v1z', fill: WHITE_UNDERBASE_COLOR },
+          paintType: 'fill',
+          originalColor: WHITE_UNDERBASE_COLOR,
+          order: 0,
+        },
+      ],
+    });
+
+    expect(restoreWhiteUnderbaseColorReference([savedWhiteUnderbase])[0]).toMatchObject({
+      kind: undefined,
+      name: 'Putih',
+      color: '#FFFFFF',
+      primitives: [
+        {
+          originalColor: '#FFFFFF',
+          attributes: { fill: '#FFFFFF' },
+        },
+      ],
+    });
+  });
 });

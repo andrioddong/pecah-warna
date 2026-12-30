@@ -63,10 +63,11 @@ export function normalizeWhiteUnderbaseLayers(layers: ColorLayer[]): ColorLayer[
 
 export function restoreWhiteUnderbaseColorReference(layers: ColorLayer[]): ColorLayer[] {
   return layers.map((layer) => {
+    const sourceColor = layer.originalColors[0]?.toUpperCase();
     if (
       layer.kind !== 'white-underbase' ||
       layer.originalColors.length !== 1 ||
-      !isPureWhiteColor(layer.originalColors[0])
+      (sourceColor !== '#FFFFFF' && sourceColor !== WHITE_UNDERBASE_COLOR)
     ) {
       return layer;
     }
