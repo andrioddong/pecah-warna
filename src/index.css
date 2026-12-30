@@ -679,16 +679,11 @@ button {
 .review-right-rail {
   display: grid;
   min-width: 0;
-  grid-template-columns: minmax(250px, 340px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto;
-  column-gap: 12px;
   grid-template-areas:
-    "layers schema"
-    "layers preview";
-}
-
-.review-layer-rail {
-  grid-area: layers;
+    "schema"
+    "preview";
 }
 
 .review-pdf-strip {
@@ -724,6 +719,67 @@ button {
     radial-gradient(ellipse at 87% 16%, rgba(255, 255, 255, 0.86), transparent 30%),
     radial-gradient(ellipse at 65% 100%, rgba(154, 193, 255, 0.36), transparent 46%),
     linear-gradient(112deg, #eaf2ff 0%, #dceaff 52%, #cfe2ff 100%);
+}
+
+.configure-layer-panel {
+  min-width: 0;
+}
+
+.configure-layer-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.configure-layer-row {
+  min-width: 0;
+  padding: 8px;
+  gap: 7px;
+}
+
+.configure-layer-row-top {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+}
+
+.configure-layer-row .layer-name-input {
+  grid-column: 3;
+  grid-row: 1;
+  padding-inline: 3px;
+  font-size: 11px;
+}
+
+.configure-layer-row .layer-row-actions {
+  grid-column: 4;
+  grid-row: 1;
+  gap: 2px;
+}
+
+.configure-layer-row .layer-row-actions .btn-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.configure-layer-contour {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-secondary);
+  font-size: 10px;
+}
+
+.configure-layer-contour .layer-contour-input {
+  width: 64px;
+  padding: 4px;
+}
+
+.contour-status-summary {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
 }
 
 .panel-card-header {
@@ -3012,7 +3068,6 @@ button {
   .review-workbench {
     grid-template-areas:
       "schema"
-      "layers"
       "preview";
   }
 
@@ -3028,6 +3083,11 @@ button {
     position: static;
     max-height: none;
     overflow: visible;
+  }
+
+  .configure-layer-row {
+    width: auto;
+    max-width: none;
   }
 
   .plate-body.cols-2 {
@@ -5122,17 +5182,6 @@ body {
     overscroll-behavior: contain;
   }
 
-  .app-workspace--review .review-layer-rail {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    height: 100%;
-    min-height: 0;
-    max-height: none;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
   .app-workspace--review .review-detail-rail {
     min-height: 0;
   }
@@ -5149,8 +5198,7 @@ body {
     min-height: 0;
   }
 
-  .app-workspace--review .main-container--object-editor .review-right-rail,
-  .app-workspace--review .main-container--object-editor .review-layer-rail {
+  .app-workspace--review .main-container--object-editor .review-right-rail {
     height: auto;
     max-height: none;
     overflow: visible;

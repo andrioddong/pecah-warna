@@ -526,7 +526,7 @@ export function App() {
     }
     setIsProcessing(true);
     try {
-      const reviewLayers = [...originalLayers];
+      const reviewLayers = [...layers];
       const whiteLayerIndex = reviewLayers.findIndex(
         (layer) => layer.kind === 'white-underbase' || isPureWhiteColor(layer.color),
       );
@@ -536,20 +536,29 @@ export function App() {
         whiteLayerIndex >= 0
       ) {
         const { buildWhiteUnderbaseLayer } = await import('./lib/svgProcessor');
-        reviewLayers[whiteLayerIndex] = await buildWhiteUnderbaseLayer(
-          originalLayers,
+        const existingWhiteLayer = reviewLayers[whiteLayerIndex];
+        const generatedWhiteLayer = await buildWhiteUnderbaseLayer(
+          reviewLayers,
           svgViewBox,
           designWidthCm,
           designHeightCm,
         );
+        reviewLayers[whiteLayerIndex] = {
+          ...generatedWhiteLayer,
+          id: existingWhiteLayer.id,
+          name: existingWhiteLayer.name,
+          color: existingWhiteLayer.color,
+          visible: existingWhiteLayer.visible,
+          contourMm: existingWhiteLayer.contourMm,
+        };
       }
       const defaultWhiteContourMm = designWidthCm < 10 ? -0.2 : -0.3;
       const processedLayers = reviewLayers.map((layer) =>
-        layer.kind === 'white-underbase' || isPureWhiteColor(layer.color)
+        (layer.kind === 'white-underbase' || isPureWhiteColor(layer.color)) &&
+        layer.contourMm === undefined
           ? { ...layer, contourMm: defaultWhiteContourMm }
           : layer,
       );
-      setOriginalLayers(processedLayers);
       setLayers(processedLayers);
       setHasProcessed(true);
       handleSelectStep('review');
@@ -867,10 +876,20 @@ export function App() {
                 originalLayers.filter((layer) => layer.kind !== 'white-underbase').length === 1
               }
               crossConfig={crossConfig}
+              layers={layers}
+              isAdmin={auth.isAdmin && !isDirectUpload}
+              hasUnsavedColorChanges={hasUnsavedColorChanges}
+              isSavingColorChanges={isSavingColorChanges}
               shirtBgColor={shirtBgColor}
               onChangeSize={handleChangeSize}
               onToggleLockRatio={() => setLockRatio((v) => !v)}
               onChangeCrossConfig={setCrossConfig}
+              onChangeLayers={setLayers}
+              onPersistableLayerChange={handlePersistableLayerChange}
+              onDeleteLayer={handleDeleteLayer}
+              onMergeSelected={handleMergeSelected}
+              onResetLayers={handleResetLayers}
+              onSaveColorChanges={() => void handleSaveColorChanges()}
               onChangeShirtBg={setShirtBgColor}
               onBackToGallery={() => handleSelectStep('gallery')}
               onProcess={handleProcess}
@@ -899,15 +918,7 @@ export function App() {
               sourceLayers={originalLayers.filter((layer) => layer.kind !== 'white-underbase')}
               layers={layers}
               enableObjectEditing={isDirectUpload}
-              isAdmin={auth.isAdmin && !isDirectUpload}
-              hasUnsavedColorChanges={hasUnsavedColorChanges}
-              isSavingColorChanges={isSavingColorChanges}
               onChangeLayers={setLayers}
-              onPersistableLayerChange={handlePersistableLayerChange}
-              onDeleteLayer={handleDeleteLayer}
-              onSaveColorChanges={() => void handleSaveColorChanges()}
-              onMergeSelected={handleMergeSelected}
-              onResetLayers={handleResetLayers}
               onBackToConfigure={() => handleSelectStep('configure')}
               onOpenPdfModal={() => setShowPdfModal(true)}
               onPrefetchPdfModal={prefetchPdfExport}

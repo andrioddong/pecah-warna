@@ -5,17 +5,12 @@ import {
   useMemo,
   useRef,
   useState,
-  type DragEvent,
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
 import {
   ArrowLeft,
-  Eye,
-  EyeOff,
-  Merge,
   MousePointer2,
-  RotateCcw,
   Trash2,
   X,
 } from 'lucide-react';
@@ -51,15 +46,7 @@ interface ReviewViewProps {
   sourceLayers: ColorLayer[];
   layers: ColorLayer[];
   enableObjectEditing: boolean;
-  isAdmin: boolean;
-  hasUnsavedColorChanges: boolean;
-  isSavingColorChanges: boolean;
   onChangeLayers: (next: ColorLayer[]) => void;
-  onPersistableLayerChange: (next: ColorLayer[]) => void;
-  onDeleteLayer: (layer: ColorLayer, nextLayers: ColorLayer[]) => void;
-  onSaveColorChanges: () => void;
-  onMergeSelected: (ids: string[]) => void;
-  onResetLayers: () => void;
   onBackToConfigure: () => void;
   onOpenPdfModal: () => void;
   onPrefetchPdfModal: () => void;
@@ -84,15 +71,7 @@ export function ReviewView({
   sourceLayers,
   layers,
   enableObjectEditing,
-  isAdmin,
-  hasUnsavedColorChanges,
-  isSavingColorChanges,
   onChangeLayers,
-  onPersistableLayerChange,
-  onDeleteLayer,
-  onSaveColorChanges,
-  onMergeSelected,
-  onResetLayers,
   onBackToConfigure,
   onOpenPdfModal,
   onPrefetchPdfModal,
@@ -100,20 +79,13 @@ export function ReviewView({
   const [viewFilter, setViewFilter] = useState<ReviewViewFilter>(
     isSingleColorDesign ? 'bw' : 'both',
   );
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [contourResults, setContourResults] = useState<Record<string, LayerContourResult>>({});
-  const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
-  const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
-  const [focusedContourLayerId, setFocusedContourLayerId] = useState<string | null>(null);
-  const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
   const [objectSelectionMode, setObjectSelectionMode] = useState<'single' | 'multiple'>('single');
-  const [contourDrafts, setContourDrafts] = useState<Record<string, string>>({});
   const [showSourcePreview, setShowSourcePreview] = useState(false);
   const [selectedPrimitiveIds, setSelectedPrimitiveIds] = useState<string[]>([]);
   const [targetLayerId, setTargetLayerId] = useState('');
   const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const contourRequestRef = useRef(0);
-  const stripScrollRef = useRef<HTMLDivElement | null>(null);
   const selectionDragRef = useRef<{
     pointerId: number;
     startClientX: number;
@@ -155,7 +127,6 @@ export function ReviewView({
       }),
     [contourResults, layers],
   );
-  const listedLayers = layersWithContours;
   const objectTargetLayers = useMemo(
     () => layers.filter((layer) => layer.kind !== 'white-underbase'),
     [layers],
@@ -205,6 +176,7 @@ export function ReviewView({
       ? [`${layer.name}: ${result.error}`]
       : [];
   });
+
   const contourPadCm =
     Math.max(0, ...layers.map((layer) => layer.contourMm ?? 0)) / 10;
   const bounds = useMemo(
@@ -376,73 +348,6 @@ export function ReviewView({
     window.addEventListener('keydown', handleDeleteKey);
     return () => window.removeEventListener('keydown', handleDeleteKey);
   }, [deleteSelectedPrimitives, enableObjectEditing, selectedPrimitiveIds.length]);
-
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-
-  const handleMergeClick = () => {
-    if (selectedIds.length < 2) return;
-    onMergeSelected(selectedIds);
-    setSelectedIds([]);
-  };
-
-  const updateLayer = (id: string, patch: Partial<ColorLayer>) => {
-    const nextLayers = layers.map((layer) =>
-      layer.id === id ? { ...layer, ...patch } : layer,
-    );
-    const changedLayer = layers.find((layer) => layer.id === id);
-    if (
-      patch.name !== undefined ||
-      (patch.color !== undefined && changedLayer?.kind !== 'white-underbase')
-    ) {
-      onPersistableLayerChange(nextLayers);
-    } else {
-      onChangeLayers(nextLayers);
-    }
-  };
-
-  const focusPdfLayer = (id: string) => {
-    const strip = stripScrollRef.current;
-    const target = Array.from(
-      strip?.querySelectorAll<HTMLElement>('[data-pdf-layer-id]') ?? [],
-    ).find((item) => item.dataset.pdfLayerId === id);
-    if (!strip || !target) return;
-
-    setFocusedLayerId(id);
-    const stripRect = strip.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-    const targetLeft = strip.scrollLeft + targetRect.left - stripRect.left;
-    strip.scrollTo({
-      left: targetLeft - (strip.clientWidth - targetRect.width) / 2,
-      behavior: 'smooth',
-    });
-  };
-
-  const handleLayerDrop = (event: DragEvent<HTMLDivElement>, targetId: string) => {
-    event.preventDefault();
-    const sourceId = event.dataTransfer.getData('text/plain') || draggedLayerId;
-    setDragOverLayerId(null);
-    setDraggedLayerId(null);
-    if (!sourceId || sourceId === targetId) return;
-
-    const sourceIndex = layers.findIndex((layer) => layer.id === sourceId);
-    const targetIndex = layers.findIndex((layer) => layer.id === targetId);
-    if (sourceIndex < 0 || targetIndex < 0) return;
-
-    const nextLayers = [...layers];
-    [nextLayers[sourceIndex], nextLayers[targetIndex]] = [
-      nextLayers[targetIndex],
-      nextLayers[sourceIndex],
-    ];
-    onChangeLayers(nextLayers);
-  };
-
-  const deleteLayer = (layer: ColorLayer) => {
-    if (!window.confirm(`Hapus warna "${layer.name}" dari preview dan PDF?`)) return;
-    onDeleteLayer(layer, layers.filter((item) => item.id !== layer.id));
-    setSelectedIds((prev) => prev.filter((id) => id !== layer.id));
-  };
 
   const colorCrossStroke = getCrossStrokeForBg(shirtBgColor);
   const crossColorSvg = useMemo(
@@ -806,7 +711,7 @@ export function ReviewView({
             </span>
           </div>
 
-          <div className="strip-scroll" ref={stripScrollRef}>
+          <div className="strip-scroll">
             {colorReferenceLayers.length > 0 && (
               <div className="strip-column" key="strip-source-color">
                 <button
@@ -846,10 +751,8 @@ export function ReviewView({
               <div
                 key={`strip-${layer.id}`}
                 className="strip-column"
-                data-pdf-layer-id={layer.id}
-                aria-current={focusedLayerId === layer.id ? 'true' : undefined}
               >
-                <div className={`strip-item ${focusedLayerId === layer.id ? 'is-focused' : ''}`}>
+                <div className="strip-item">
                   <div
                     className="strip-item-canvas"
                     style={{
@@ -881,14 +784,7 @@ export function ReviewView({
                     {!isSingleColorDesign && (
                       <>
                         <span>{idx + 1}.</span>
-                        <input
-                          type="text"
-                          className="strip-item-name-input"
-                          value={layer.name}
-                          aria-label={`Nama warna pecahan ${idx + 1}`}
-                          title="Klik untuk mengubah nama warna"
-                          onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
-                        />
+                        <span>{layer.name}</span>
                       </>
                     )}
                   </div>
@@ -899,185 +795,8 @@ export function ReviewView({
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Left layer controls */}
-        <aside className="panel-rail review-layer-rail">
-          {/* Layer Warna & Gabung Warna */}
-          <div className="panel-card">
-            <div className="panel-card-header">
-              <h2 className="panel-title">Warna ({listedLayers.length})</h2>
-              <div className="layer-header-actions">
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setSelectedIds([]);
-                    onResetLayers();
-                  }}
-                  title="Kembalikan warna asli SVG"
-                >
-                  <RotateCcw size={12} />
-                  Reset
-                </button>
-                {isAdmin && hasUnsavedColorChanges && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={onSaveColorChanges}
-                    disabled={isSavingColorChanges}
-                  >
-                    {isSavingColorChanges ? 'Menyimpan…' : 'Simpan ke galeri'}
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="layer-list">
-              {listedLayers.map((layer) => {
-                const isSelected = selectedIds.includes(layer.id);
-                return (
-                  <div
-                    key={layer.id}
-                    className={`layer-row ${isSelected ? 'selected' : ''} ${focusedLayerId === layer.id ? 'pdf-focused' : ''} ${!layer.visible ? 'hidden-layer' : ''} ${draggedLayerId === layer.id ? 'dragging' : ''} ${dragOverLayerId === layer.id ? 'drag-over' : ''}`}
-                    draggable={focusedContourLayerId !== layer.id}
-                    onClick={(event) => {
-                      const target = event.target;
-                      if (
-                        target instanceof Element &&
-                        target.closest('button, input, select, textarea')
-                      ) {
-                        return;
-                      }
-                      focusPdfLayer(layer.id);
-                    }}
-                    onDragStart={(event) => {
-                      const target = event.target;
-                      if (
-                        focusedContourLayerId === layer.id ||
-                        !(target instanceof Element) ||
-                        target.closest('button, input, select, textarea')
-                      ) {
-                        event.preventDefault();
-                        return;
-                      }
-
-                      event.dataTransfer.effectAllowed = 'move';
-                      event.dataTransfer.setData('text/plain', layer.id);
-                      setDraggedLayerId(layer.id);
-                    }}
-                    onDragEnd={() => {
-                      setDraggedLayerId(null);
-                      setDragOverLayerId(null);
-                    }}
-                    onDragOver={(event) => {
-                      event.preventDefault();
-                      if (draggedLayerId && draggedLayerId !== layer.id) {
-                        setDragOverLayerId(layer.id);
-                      }
-                    }}
-                    onDrop={(event) => handleLayerDrop(event, layer.id)}
-                  >
-                    <div className="layer-row-top">
-                      <input
-                        id={`select-layer-${layer.id}`}
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleSelect(layer.id)}
-                        title="Centang untuk gabung warna"
-                      />
-                      <div
-                        className="layer-color-swatch"
-                        style={{ background: layer.color }}
-                        title="Klik untuk ubah warna"
-                      >
-                        <input
-                          type="color"
-                          value={layer.color}
-                          disabled={layer.kind === 'white-underbase'}
-                          onChange={(e) =>
-                            updateLayer(layer.id, { color: e.target.value.toUpperCase() })
-                          }
-                        />
-                      </div>
-                      {!isSingleColorDesign && (
-                        <input
-                          type="text"
-                          className="layer-name-input"
-                          value={layer.name}
-                          aria-label={`Nama warna ${layer.name}`}
-                          onFocus={() => setFocusedContourLayerId(layer.id)}
-                          onBlur={() => setFocusedContourLayerId(null)}
-                          onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
-                        />
-                      )}
-                      <div className="layer-row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-icon"
-                          style={{ width: 28, height: 28 }}
-                          title={layer.visible ? 'Sembunyikan layer' : 'Tampilkan layer'}
-                          onClick={() => updateLayer(layer.id, { visible: !layer.visible })}
-                        >
-                          {layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-icon"
-                          style={{ width: 28, height: 28, color: 'var(--danger)' }}
-                          aria-label={`Hapus warna ${layer.name}`}
-                          title={`Hapus warna ${layer.name}`}
-                          onClick={() => deleteLayer(layer)}
-                          disabled={isSavingColorChanges}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
-                    <label className="layer-contour-control">
-                      <span>Kontur (mm)</span>
-                      <input
-                        type="number"
-                        step="0.1"
-                        className="input layer-contour-input"
-                        value={contourDrafts[layer.id] ?? layer.contourMm ?? 0}
-                        aria-label={`Kontur warna ${layer.name} dalam milimeter`}
-                        onFocus={() => {
-                          setFocusedContourLayerId(layer.id);
-                          setContourDrafts((current) => ({
-                            ...current,
-                            [layer.id]: String(layer.contourMm ?? 0),
-                          }));
-                        }}
-                        onBlur={() => {
-                          setFocusedContourLayerId(null);
-                          setContourDrafts((current) => {
-                            const { [layer.id]: _draft, ...remaining } = current;
-                            return remaining;
-                          });
-                        }}
-                        onChange={(event) => {
-                          const rawValue = event.target.value;
-                          setContourDrafts((current) => ({
-                            ...current,
-                            [layer.id]: rawValue,
-                          }));
-                          if (rawValue.trim() === '') return;
-                          const contourMm = Number(rawValue);
-                          if (!Number.isFinite(contourMm)) return;
-                          updateLayer(layer.id, { contourMm });
-                        }}
-                      />
-                    </label>
-                    {contourResults[layer.id]?.contourMm === layer.contourMm &&
-                      contourResults[layer.id]?.error && (
-                        <p className="layer-contour-error" role="alert">
-                          {contourResults[layer.id].error}
-                        </p>
-                      )}
-                  </div>
-                );
-              })}
-            </div>
+          {(pendingContourLayers.length > 0 || contourErrors.length > 0) && (
+            <div className="contour-status-summary">
             {pendingContourLayers.length > 0 && (
               <p className="layer-contour-status" role="status">
                 Menghitung kontur vektor...
@@ -1088,37 +807,9 @@ export function ReviewView({
                 {contourErrors.join(' ')}
               </div>
             )}
-
-            {selectedIds.length >= 2 && (
-              <div className="merge-bar">
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent-hover)' }}>
-                  {selectedIds.length} warna dipilih untuk digabung
-                </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    id="merge-selected-btn"
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    style={{ flex: 1 }}
-                    onClick={handleMergeClick}
-                  >
-                    <Merge size={13} />
-                    Gabung Warna
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setSelectedIds([])}
-                  >
-                    Batal
-                  </button>
-                </div>
-              </div>
-            )}
-
-          </div>
-
-        </aside>
+            </div>
+          )}
+        </div>
 
         {/* Right Review Panels */}
         <div className="review-detail-rail">

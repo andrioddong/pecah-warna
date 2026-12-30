@@ -37,12 +37,14 @@ import {
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import { SHIRT_COLORS } from '../lib/shirtColors';
 import type {
+  ColorLayer,
   CrossConfig,
   CrossPoint,
   CrossPreset,
   DesignRecord,
 } from '../types';
 import { TRANSPARENT_BACKGROUND } from '../types';
+import { ConfigureLayerPanel } from './ConfigureLayerPanel';
 
 const MAX_CROSS_HISTORY = 30;
 const MM_PER_PT = 25.4 / 72;
@@ -168,10 +170,20 @@ interface ConfigureViewProps {
   lockRatio: boolean;
   isSingleColorDesign: boolean;
   crossConfig: CrossConfig;
+  layers: ColorLayer[];
+  isAdmin: boolean;
+  hasUnsavedColorChanges: boolean;
+  isSavingColorChanges: boolean;
   shirtBgColor: string;
   onChangeSize: (widthCm: number, heightCm: number) => void;
   onToggleLockRatio: () => void;
   onChangeCrossConfig: (next: CrossConfig) => void;
+  onChangeLayers: (next: ColorLayer[]) => void;
+  onPersistableLayerChange: (next: ColorLayer[]) => void;
+  onDeleteLayer: (layer: ColorLayer, nextLayers: ColorLayer[]) => void;
+  onMergeSelected: (ids: string[]) => void;
+  onResetLayers: () => void;
+  onSaveColorChanges: () => void;
   onChangeShirtBg: (hex: string) => void;
   onBackToGallery: () => void;
   onProcess: () => void | Promise<void>;
@@ -186,10 +198,20 @@ export function ConfigureView({
   lockRatio,
   isSingleColorDesign,
   crossConfig,
+  layers,
+  isAdmin,
+  hasUnsavedColorChanges,
+  isSavingColorChanges,
   shirtBgColor,
   onChangeSize,
   onToggleLockRatio,
   onChangeCrossConfig,
+  onChangeLayers,
+  onPersistableLayerChange,
+  onDeleteLayer,
+  onMergeSelected,
+  onResetLayers,
+  onSaveColorChanges,
   onChangeShirtBg,
   onBackToGallery,
   onProcess,
@@ -1227,6 +1249,20 @@ export function ConfigureView({
               </button>
             )}
           </div>
+
+          <ConfigureLayerPanel
+            layers={layers}
+            isSingleColorDesign={isSingleColorDesign}
+            isAdmin={isAdmin}
+            hasUnsavedColorChanges={hasUnsavedColorChanges}
+            isSavingColorChanges={isSavingColorChanges}
+            onChangeLayers={onChangeLayers}
+            onPersistableLayerChange={onPersistableLayerChange}
+            onDeleteLayer={onDeleteLayer}
+            onMergeSelected={onMergeSelected}
+            onResetLayers={onResetLayers}
+            onSaveColorChanges={onSaveColorChanges}
+          />
 
         </aside>
 
