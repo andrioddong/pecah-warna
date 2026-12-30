@@ -11,6 +11,7 @@ import {
   SUPABASE_BUCKET,
   SUPABASE_TABLE,
 } from './supabase';
+import { mapWithConcurrency } from './async';
 
 const DB_NAME = 'pecah-warna-local-db';
 const DB_STORE = 'designs';
@@ -129,9 +130,7 @@ export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedD
   }
 
   const byId = new Map((data ?? []).map((design) => [design.id as string, design]));
-  const reportDesigns: LatestUploadedDesign[] = [];
-
-  for (const id of ids) {
+  const reportDesigns = await mapWithConcurrency(ids, 4, async (id) => {
     const design = byId.get(id);
     if (
       !design ||
@@ -140,7 +139,7 @@ export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedD
       typeof design.created_at !== 'string' ||
       typeof design.storage_path !== 'string'
     ) {
-      continue;
+      return null;
     }
 
     const { count, error: countError } = await client
@@ -155,25 +154,29 @@ export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedD
     const previewPath = typeof design.preview_path === 'string'
       ? design.preview_path
       : design.storage_path;
-    reportDesigns.push({
+    return {
       id: design.id,
       title: design.title,
-      catalogNumber:
-        typeof design.catalog_number === 'number' ? design.catalog_number : undefined,
+      ...(typeof design.catalog_number === 'number'
+        ? { catalogNumber: design.catalog_number }
+        : {}),
       created_at: design.created_at,
       preview_url: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
       download_count: count ?? 0,
-    });
-  }
+    } satisfies LatestUploadedDesign;
+  });
+  const validReportDesigns = reportDesigns.filter(
+    (design): design is LatestUploadedDesign => design !== null,
+  );
 
-  const foundIds = new Set(reportDesigns.map((design) => design.id));
+  const foundIds = new Set(validReportDesigns.map((design) => design.id));
   if (ids.some((id) => !foundIds.has(id))) {
     localStorage.setItem(
       PENDING_REPORT_UPLOADS_KEY,
       JSON.stringify(ids.filter((id) => foundIds.has(id))),
     );
   }
-  return reportDesigns;
+  return validReportDesigns;
 }
 
 export function markUploadReportDownloaded(designIds: string[]): void {
@@ -582,7 +585,18 @@ export async function fetchDesignSvg(record: DesignRecord): Promise<DesignRecord
     .getPublicUrl(record.storagePath);
   const response = await fetch(publicUrl.publicUrl);
   if (!response.ok) {
-    throw new Error(`Gagal mengambil file SVG: ${record.fileName}`);
+    const responseBody = await response.text();
+    const isMissingObject =
+      response.status === 404 ||
+      /no such key|not_found|object not found/i.test(responseBody);
+    if (isMissingObject) {
+      throw new Error(
+        `File SVG "${record.fileName}" tidak ditemukan di penyimpanan katalog. Minta admin mengunggah ulang atau mengganti desain.`,
+      );
+    }
+    throw new Error(
+      `Gagal mengambil file SVG "${record.fileName}" (HTTP ${response.status}). Periksa koneksi atau izin akses penyimpanan.`,
+    );
   }
 
   const { sanitizeSvg } = await import('./svgProcessor');

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ArrowRight, Eye, GripVertical, RotateCcw, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { LoadingAnimation } from './LoadingAnimation';
+import { mapWithConcurrency } from '../lib/async';
 import { getDesignDisplayName } from '../lib/designLabels';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import {
@@ -90,27 +91,6 @@ interface BatchPdfExportViewProps {
   designs: DesignRecord[];
   onExported: (fileName: string, designs: DesignRecord[]) => void;
   onDownloadReady: (handler: (() => void) | null) => void;
-}
-
-async function mapWithConcurrency<T, R>(
-  values: T[],
-  concurrency: number,
-  mapper: (value: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(values.length);
-  let nextIndex = 0;
-
-  const worker = async () => {
-    while (nextIndex < values.length) {
-      const index = nextIndex++;
-      results[index] = await mapper(values[index], index);
-    }
-  };
-
-  await Promise.all(
-    Array.from({ length: Math.min(Math.max(concurrency, 1), values.length) }, () => worker()),
-  );
-  return results;
 }
 
 export function BatchPdfExportView({

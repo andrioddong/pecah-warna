@@ -26,7 +26,7 @@ Aplikasi web pecah warna solid (*spot color*) khusus desain **vektor SVG hasil t
 5. **Download PDF Vektor 1 Halaman**
    - Desain **warna asli** disertakan di kolom kiri, lengkap dengan cross tanpa bingkai putus-putus; hasil pecah warna disusun di sebelah kanannya.
    - Jarak default antara warna asli dan hasil pecah pertama adalah **2 cm**. Jarak antarhasil pecah default **1 cm** dan bisa disesuaikan.
-   - User dapat memilih isi PDF: **Berwarna**, **Hitam-Putih (Film)**, atau **Keduanya**. Warna asli tetap disertakan pada setiap mode.
+   - User dapat memilih **Hitam-Putih (Film)** atau **Keduanya**. Referensi warna asli tetap disertakan; mode **Keduanya** menambahkan baris hasil berwarna.
    - Format **vektor murni** (bukan raster/PNG) sehingga warna tiap objek masih bisa diubah di **CorelDRAW / Adobe Illustrator**.
 
 ## Progressive Web App (PWA)
@@ -60,3 +60,13 @@ Untuk menghubungkan ke Supabase:
 npm install
 npm run dev
 ```
+
+## Validasi
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+GitHub Actions menjalankan ketiga pemeriksaan ini sebelum menerbitkan aplikasi.
