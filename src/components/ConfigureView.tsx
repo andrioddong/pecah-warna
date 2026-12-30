@@ -1308,7 +1308,7 @@ export function ConfigureView({
                   type="button"
                   className={`btn btn-sm preview-tool-button ${previewTool === 'crosshair' ? 'btn-primary' : 'btn-secondary'}`}
                   aria-label="Alat Crosshair"
-                  title="Alat Crosshair"
+                  data-tooltip="Pasang cross pada preview"
                   aria-pressed={previewTool === 'crosshair'}
                   disabled={isSingleColorDesign}
                   onClick={() => selectPreviewTool('crosshair')}
