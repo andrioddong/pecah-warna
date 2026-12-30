@@ -1117,6 +1117,9 @@ export function ConfigureView({
           <div className="panel-card configure-settings-card">
             <div className="panel-card-header">
               <h2 className="panel-title">Ukuran Cetak (cm)</h2>
+              <span className="configure-color-count">
+                {layers.length} warna
+              </span>
             </div>
 
             <div className="dim-grid">

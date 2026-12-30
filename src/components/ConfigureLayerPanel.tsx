@@ -95,7 +95,7 @@ export function ConfigureLayerPanel({
       )}
 
       <div className="configure-layer-list">
-        {layers.map((layer, index) => {
+        {layers.map((layer) => {
           const isSelected = selectedIds.includes(layer.id);
           return (
             <article
@@ -128,9 +128,6 @@ export function ConfigureLayerPanel({
               onDrop={(event) => handleLayerDrop(event, layer.id)}
             >
               <div className="configure-layer-row-top">
-                <span className="configure-layer-number" aria-hidden="true">
-                  {index + 1}
-                </span>
                 <input
                   type="checkbox"
                   checked={isSelected}
@@ -190,9 +187,10 @@ export function ConfigureLayerPanel({
                   </button>
                 </div>
               </div>
-              <label className="configure-layer-contour">
-                <span>Kontur (mm)</span>
+              <div className="configure-layer-contour">
+                <label htmlFor={`layer-contour-${layer.id}`}>Kontur (mm)</label>
                 <input
+                  id={`layer-contour-${layer.id}`}
                   type="number"
                   step="0.1"
                   className="input layer-contour-input"
@@ -206,7 +204,7 @@ export function ConfigureLayerPanel({
                     updateLayer(layer.id, { contourMm });
                   }}
                 />
-              </label>
+              </div>
             </article>
           );
         })}

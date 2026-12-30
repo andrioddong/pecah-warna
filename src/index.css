@@ -744,16 +744,8 @@ button {
   gap: 8px;
 }
 
-.configure-layer-number {
-  color: var(--ink-muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  text-align: center;
-}
-
 .configure-layer-row .layer-name-input {
-  grid-column: 4;
+  grid-column: 3;
   grid-row: 1;
   min-width: 0;
   padding: 3px 4px;
@@ -761,9 +753,16 @@ button {
 }
 
 .configure-layer-row .layer-row-actions {
-  grid-column: 5;
+  grid-column: 4;
   grid-row: 1;
   gap: 4px;
+}
+
+.configure-color-count {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 .configure-layer-row .layer-row-actions .btn-icon {
