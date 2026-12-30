@@ -739,7 +739,7 @@ button {
 
 .configure-layer-row-top {
   display: grid;
-  grid-template-columns: 20px 20px 26px minmax(0, 1fr) auto;
+  grid-template-columns: 20px 26px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
