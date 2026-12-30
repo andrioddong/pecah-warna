@@ -20,8 +20,10 @@ import {
   resizeCrossPairs,
 } from './lib/crossMarks';
 import {
+  getDefaultWhiteUnderbaseContourMm,
   isWhiteColor,
   normalizeWhiteUnderbaseLayers,
+  restoreWhiteUnderbaseColorReference,
   WHITE_UNDERBASE_COLOR,
 } from './lib/colorNames';
 import { getDesignDisplayName } from './lib/designLabels';
@@ -519,6 +521,15 @@ export function App() {
   const handleChangeSize = (nextW: number, nextH: number) => {
     setDesignWidthCm(nextW);
     setDesignHeightCm(nextH);
+    const defaultWhiteContourMm = getDefaultWhiteUnderbaseContourMm(nextW);
+    const updateWhiteUnderbaseContour = (current: ColorLayer[]) =>
+      current.map((layer) =>
+        layer.kind === 'white-underbase' || layer.name.trim().toUpperCase() === 'BLOK'
+          ? { ...layer, contourMm: defaultWhiteContourMm }
+          : layer,
+      );
+    setLayers(updateWhiteUnderbaseContour);
+    setOriginalLayers(updateWhiteUnderbaseContour);
     setCrossConfig((prev) => {
       if (prev.preset === 'custom') {
         return {
@@ -568,7 +579,7 @@ export function App() {
           contourMm: existingWhiteLayer.contourMm,
         };
       }
-      const defaultWhiteContourMm = designWidthCm < 10 ? -0.2 : -0.3;
+      const defaultWhiteContourMm = getDefaultWhiteUnderbaseContourMm(designWidthCm);
       const processedLayers = reviewLayers.map((layer) =>
         (layer.kind === 'white-underbase' || isWhiteColor(layer.color)) &&
         layer.contourMm === undefined
@@ -929,7 +940,7 @@ export function App() {
                 originalLayers.filter((layer) => layer.kind !== 'white-underbase').length === 1
               }
               shirtBgColor={shirtBgColor}
-              sourceLayers={originalLayers.filter((layer) => layer.kind !== 'white-underbase')}
+              sourceLayers={restoreWhiteUnderbaseColorReference(originalLayers)}
               layers={layers}
               enableObjectEditing={isDirectUpload}
               onChangeLayers={setLayers}
@@ -1051,7 +1062,7 @@ export function App() {
           </div>
         }>
           <PdfExportModal
-            sourceLayers={originalLayers.filter((layer) => layer.kind !== 'white-underbase')}
+            sourceLayers={restoreWhiteUnderbaseColorReference(originalLayers)}
             layers={layers.filter((layer) => layer.visible)}
             viewBox={svgViewBox}
             designWidthCm={designWidthCm}

@@ -9,7 +9,12 @@ import {
   mergeColorLayersWithKnockout,
   renderLayerPrimitivesMarkup,
 } from '../lib/svgProcessor';
-import { isWhiteColor, normalizeWhiteUnderbaseLayers } from '../lib/colorNames';
+import {
+  getDefaultWhiteUnderbaseContourMm,
+  isWhiteColor,
+  normalizeWhiteUnderbaseLayers,
+  restoreWhiteUnderbaseColorReference,
+} from '../lib/colorNames';
 import {
   calculateBatchPdfLayout,
   exportBatchMonochromePdf,
@@ -197,10 +202,9 @@ export function BatchPdfExportView({
     () =>
       items.map(({ design: _design, aspectRatio: _aspectRatio, ...item }) => ({
         ...item,
-        sourceLayers:
-          includeSourceArtwork && item.sourceLayers.length > 1
-            ? item.sourceLayers
-            : [],
+        sourceLayers: includeSourceArtwork && item.sourceLayers.length > 1
+          ? restoreWhiteUnderbaseColorReference(item.sourceLayers)
+          : [],
         layers: item.layers.filter(
           (layer) => layer.visible,
         ),
@@ -373,6 +377,15 @@ export function BatchPdfExportView({
               ...item,
               designWidthCm: nextWidth,
               designHeightCm: Number((nextWidth / item.aspectRatio).toFixed(2)),
+              layers: item.layers.map((layer) =>
+                layer.kind === 'white-underbase' ||
+                layer.name.trim().toUpperCase() === 'BLOK'
+                  ? {
+                      ...layer,
+                      contourMm: getDefaultWhiteUnderbaseContourMm(nextWidth),
+                    }
+                  : layer,
+              ),
             }
           : item,
       ),

@@ -8,6 +8,10 @@ export interface RGB {
 
 export const WHITE_UNDERBASE_COLOR = '#F0F0F0';
 
+export function getDefaultWhiteUnderbaseContourMm(widthCm: number): number {
+  return widthCm < 10 ? -0.2 : -0.3;
+}
+
 export function normalizeWhiteUnderbaseLayer(layer: ColorLayer): ColorLayer {
   if (
     layer.kind !== 'white-underbase' &&
@@ -35,7 +39,6 @@ export function normalizeWhiteUnderbaseLayer(layer: ColorLayer): ColorLayer {
   const changed =
     layer.name !== 'BLOK' ||
     layer.color !== WHITE_UNDERBASE_COLOR ||
-    layer.contourMm === undefined ||
     primitivesChanged;
   return changed
     ? {
@@ -43,7 +46,6 @@ export function normalizeWhiteUnderbaseLayer(layer: ColorLayer): ColorLayer {
         kind: 'white-underbase',
         name: 'BLOK',
         color: WHITE_UNDERBASE_COLOR,
-        contourMm: layer.contourMm ?? -0.3,
         primitives: primitivesChanged ? primitives : layer.primitives,
       }
     : layer;
@@ -57,6 +59,33 @@ export function normalizeWhiteUnderbaseLayers(layers: ColorLayer[]): ColorLayer[
     return next;
   });
   return changed ? normalized : layers;
+}
+
+export function restoreWhiteUnderbaseColorReference(layers: ColorLayer[]): ColorLayer[] {
+  return layers.map((layer) => {
+    if (
+      layer.kind !== 'white-underbase' ||
+      layer.originalColors.length !== 1 ||
+      !isPureWhiteColor(layer.originalColors[0])
+    ) {
+      return layer;
+    }
+
+    return {
+      ...layer,
+      kind: undefined,
+      name: 'Putih',
+      color: '#FFFFFF',
+      primitives: layer.primitives.map((primitive) => ({
+        ...primitive,
+        attributes: {
+          ...primitive.attributes,
+          [primitive.paintType]: '#FFFFFF',
+        },
+        originalColor: '#FFFFFF',
+      })),
+    };
+  });
 }
 
 export function isPureWhiteColor(hex: string): boolean {
