@@ -16,11 +16,11 @@ import {
   Hand,
   Lock,
   Maximize2,
-  Minus,
-  Plus,
   Trash2,
   Undo2,
   Unlock,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {
   computeArtboardBounds,
@@ -1331,40 +1331,40 @@ export function ConfigureView({
                   <Hand size={15} />
                 </button>
               </div>
-              <span className="zoom-indicator" aria-label={`Skala preview: ${zoom}%`}>
-                {zoom}%
-              </span>
               <button
                 type="button"
-                className="btn btn-ghost btn-icon"
+                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Perkecil preview"
                 title="Perkecil preview"
+                data-tooltip="Perkecil preview"
                 disabled={zoom <= 50}
                 onClick={(event) => {
                   setZoomAroundPoint(zoomRef.current - 25);
                   event.currentTarget.blur();
                 }}
               >
-                <Minus size={16} />
+                <ZoomOut size={15} />
               </button>
               <button
                 type="button"
-                className="btn btn-ghost btn-icon"
+                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Perbesar preview"
                 title="Perbesar preview"
+                data-tooltip="Perbesar preview"
                 disabled={zoom >= 300}
                 onClick={(event) => {
                   setZoomAroundPoint(zoomRef.current + 25);
                   event.currentTarget.blur();
                 }}
               >
-                <Plus size={16} />
+                <ZoomIn size={15} />
               </button>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
                 aria-label="Sesuaikan preview"
                 title="Sesuaikan preview"
+                data-tooltip="Sesuaikan preview"
                 disabled={zoom === 100}
                 onClick={(event) => {
                   resetPreviewZoom();
@@ -1372,7 +1372,6 @@ export function ConfigureView({
                 }}
               >
                 <Maximize2 size={14} />
-                Ajustar
               </button>
             </div>
           </div>

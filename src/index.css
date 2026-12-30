@@ -1123,10 +1123,11 @@ button {
 
 .canvas-zoom-controls {
   display: flex;
+  flex: 1 0 100%;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 6px;
-  margin-left: auto;
 }
 
 .preview-tool-controls {
@@ -1173,16 +1174,6 @@ button {
 .canvas-zoom-bar .btn:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
-}
-
-.zoom-indicator {
-  min-width: 52px;
-  margin-right: 4px;
-  color: var(--ink-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 
 .canvas-viewport {
