@@ -1775,10 +1775,20 @@ export function ConfigureView({
                 <button
                   type="button"
                   className="btn btn-sm preview-tool-button preview-action-button"
-                  aria-label="Urungkan perubahan terakhir"
-                  title="Urungkan (Ctrl+Z)"
-                  disabled={!canUndo || !onUndo}
-                  onClick={() => onUndo?.()}
+                  aria-label="Undo"
+                  data-tooltip="Undo (Ctrl+Z)"
+                  title="Urungkan perubahan terakhir (Ctrl+Z)"
+                  disabled={undoCount === 0 && (!canUndo || !onUndo)}
+                  onClick={() => {
+                    // One merged Undo button: first drain ConfigureView's own
+                    // history (cross placement / layer delete), then App's
+                    // editor history (size, layers, shirt color).
+                    if (undoCount > 0) {
+                      undoLastAction();
+                      return;
+                    }
+                    onUndo?.();
+                  }}
                 >
                   <Undo2 size={15} />
                 </button>
@@ -1877,16 +1887,6 @@ export function ConfigureView({
                   onClick={toggleFocusedLayerVisibility}
                 >
                   {focusedLayer?.visible ? <Eye size={15} /> : <EyeOff size={15} />}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-secondary preview-tool-button preview-action-button"
-                  aria-label="Undo"
-                  data-tooltip="Undo"
-                  disabled={undoCount === 0}
-                  onClick={undoLastAction}
-                >
-                  <Undo2 size={15} />
                 </button>
                 </div>
                 <span className="preview-tool-divider" aria-hidden="true" />
