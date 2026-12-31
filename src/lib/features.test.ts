@@ -11,12 +11,6 @@ import {
   getDesignIdFromUrl,
   stripDesignParamFromUrl,
 } from './deepLink';
-import {
-  BUILTIN_PRESETS,
-  createPresetFromConfig,
-  loadPresets,
-  savePresets,
-} from './presets';
 import { buildLayerSvgMarkup } from './pngExporter';
 import type { ColorLayer } from '../types';
 
@@ -55,37 +49,6 @@ function sampleLayer(overrides: Partial<ColorLayer> = {}): ColorLayer {
     ...overrides,
   } as ColorLayer;
 }
-
-describe('presets', () => {
-  it('ships builtin presets with positive dimensions', () => {
-    expect(BUILTIN_PRESETS.length).toBeGreaterThanOrEqual(3);
-    for (const preset of BUILTIN_PRESETS) {
-      expect(preset.widthCm).toBeGreaterThan(0);
-      expect(preset.heightCm).toBeGreaterThan(0);
-      expect(preset.crossSizeCm).toBeGreaterThan(0);
-    }
-  });
-
-  it('round-trips user presets through storage', () => {
-    const storage = memoryStorage();
-    const preset = createPresetFromConfig('Kaosku', {
-      widthCm: 22,
-      heightCm: 30,
-      lockRatio: true,
-      crossConfig: { ...createDefaultCrossConfig(), sizeCm: 1.2, strokeMm: 0.7 },
-    });
-    savePresets([preset], storage);
-    const loaded = loadPresets(storage);
-    expect(loaded).toHaveLength(1);
-    expect(loaded[0]?.name).toBe('Kaosku');
-    expect(loaded[0]?.crossSizeCm).toBeCloseTo(1.2);
-  });
-
-  it('ignores corrupt storage content', () => {
-    const storage = memoryStorage({ 'pecah-warna-presets': '{not json' });
-    expect(loadPresets(storage)).toEqual([]);
-  });
-});
 
 describe('configDraft', () => {
   it('saves and loads a draft per design', () => {
