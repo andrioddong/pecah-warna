@@ -27,6 +27,11 @@ import {
   WHITE_UNDERBASE_COLOR,
 } from './lib/colorNames';
 import { getDesignDisplayName } from './lib/designLabels';
+// designStore is imported statically (not via dynamic import) so the first
+// catalog page and the auth session load without a waterfall of lazy chunks.
+// designStore statically imports the Supabase client, which is bundled by
+// Vite, so this adds no extra network round trip at startup.
+import { fetchDesignPage, getAuthSession } from './lib/designStore';
 import type {
   AppStep,
   AuthSessionState,
@@ -332,7 +337,6 @@ export function App() {
     search: string,
     filter: DesignCatalogFilter,
   ) => {
-    const { fetchDesignPage } = await import('./lib/designStore');
     const page = await fetchDesignPage(offset, search, filter);
     if (filter === 'all' && !search.trim()) {
       setCatalogDesignCount(page.total);
@@ -368,7 +372,6 @@ export function App() {
     let active = true;
     const init = async () => {
       try {
-        const { getAuthSession } = await import('./lib/designStore');
         const session = await getAuthSession();
         if (!active) return;
         setAuth(session);
