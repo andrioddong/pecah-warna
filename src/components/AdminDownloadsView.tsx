@@ -283,7 +283,10 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
         <div>
           <p className="admin-downloads-eyebrow">PANEL ADMIN</p>
           <h1 className="page-title" id="admin-downloads-title">Laporan Promo &amp; Unduhan</h1>
-          <p>Unduhan publik dari desain yang masih tersedia di katalog. Identitas pengunjung tidak disimpan.</p>
+          <p>
+            Unduhan publik dari desain yang masih tersedia di katalog. Identitas pengunjung tidak disimpan.
+            Riwayat menyimpan maksimal 50 unduhan terbaru; selebihnya dihapus otomatis.
+          </p>
         </div>
         <DownloadCloudIcon size={24} />
       </div>
