@@ -146,25 +146,77 @@ export function recordDesignUploadForReport(design: DesignRecord): void {
 
 export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedDesign[]> {
   const ids = getPendingReportUploadIds();
-  if (ids.length === 0) return [];
   if (!supabase) {
     throw new Error('Laporan unggahan hanya tersedia saat terhubung ke Supabase.');
   }
   const client = supabase;
-  const { data, error } = await client
-    .from(SUPABASE_TABLE)
-    .select('id, title, catalog_number, created_at, storage_path, preview_path')
-    .in('id', ids);
+  let rows: Array<{
+    id?: unknown;
+    title?: unknown;
+    catalog_number?: unknown;
+    created_at?: unknown;
+    storage_path?: unknown;
+    preview_path?: unknown;
+  }> = [];
 
-  if (error) {
-    throw new Error(`Gagal memuat unggahan baru untuk laporan: ${error.message}`);
+  if (ids.length > 0) {
+    const { data, error } = await client
+      .from(SUPABASE_TABLE)
+      .select('id, title, catalog_number, created_at, storage_path, preview_path')
+      .in('id', ids);
+    if (error) {
+      throw new Error(`Gagal memuat unggahan baru untuk laporan: ${error.message}`);
+    }
+    rows = data ?? [];
+  } else {
+    let offset = 0;
+    let previousTimestamp: number | null = null;
+    let hasMore = true;
+    while (hasMore) {
+      const { data, error } = await client
+        .from(SUPABASE_TABLE)
+        .select('id, title, catalog_number, created_at, storage_path, preview_path')
+        .order('created_at', { ascending: false })
+        .range(offset, offset + 99);
+      if (error) {
+        throw new Error(`Gagal memuat unggahan terbaru untuk laporan: ${error.message}`);
+      }
+
+      const page = data ?? [];
+      for (const design of page) {
+        if (typeof design.created_at !== 'string') {
+          throw new Error('Waktu unggahan desain tidak valid untuk laporan.');
+        }
+        const timestamp = Date.parse(design.created_at);
+        if (!Number.isFinite(timestamp)) {
+          throw new Error('Waktu unggahan desain tidak valid untuk laporan.');
+        }
+        if (
+          previousTimestamp !== null &&
+          previousTimestamp - timestamp > UPLOAD_REPORT_BATCH_GAP_MS
+        ) {
+          hasMore = false;
+          break;
+        }
+        rows.push(design);
+        previousTimestamp = timestamp;
+      }
+      if (page.length < 100) hasMore = false;
+      offset += page.length;
+    }
   }
 
-  const byId = new Map((data ?? []).map((design) => [design.id as string, design]));
-  const reportDesigns = ids.flatMap((id): PendingUploadReportDesign[] => {
-    const design = byId.get(id);
+  const byId = new Map(rows.flatMap((design) =>
+    typeof design.id === 'string' ? [[design.id, design] as const] : [],
+  ));
+  const candidateRows = ids.length > 0
+    ? ids.flatMap((id) => {
+      const design = byId.get(id);
+      return design ? [design] : [];
+    })
+    : rows;
+  const reportDesigns = candidateRows.flatMap((design): PendingUploadReportDesign[] => {
     if (
-      !design ||
       typeof design.id !== 'string' ||
       typeof design.title !== 'string' ||
       typeof design.created_at !== 'string' ||
@@ -195,7 +247,9 @@ export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedD
     );
   }
 
-  const latestBatch = selectLatestUploadReportBatch(reportDesigns);
+  const latestBatch = ids.length > 0
+    ? selectLatestUploadReportBatch(reportDesigns)
+    : reportDesigns;
   return mapWithConcurrency(latestBatch, 4, async (design) => {
     const { count, error: countError } = await client
       .from(DOWNLOAD_EVENTS_TABLE)
