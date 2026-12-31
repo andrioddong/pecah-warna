@@ -908,6 +908,161 @@ export function BatchPdfExportView({
     return () => onDownloadReady(null);
   }, [canExport, onDownloadReady]);
 
+  const activePreview = useMemo(() => {
+    const item = items.find((entry) => entry.design.id === activeDesignId);
+    if (!item) return null;
+
+    const focusedLayerId = focusedLayerIds[item.design.id];
+    const editorLayers = item.layers.filter(
+      (layer) => layer.kind === 'white-underbase' || !isWhiteColor(layer.color),
+    );
+    const focusedSourceLayer = editorLayers.find((layer) => layer.id === focusedLayerId);
+    const previewLayers = item.layers.map((layer) => getPreviewLayer(item, layer));
+    const focusedLayer = previewLayers.find((layer) => layer.id === focusedLayerId);
+    const selectedEditorLayers = editorLayers.filter((layer) =>
+      (selectedLayerIds[item.design.id] ?? []).includes(layer.id),
+    );
+    const selectedPreviewLayers = selectedEditorLayers.map((layer) =>
+      getPreviewLayer(item, layer),
+    );
+    const dominantSelectedLayer = [...selectedEditorLayers].sort(
+      (left, right) => right.primitives.length - left.primitives.length,
+    )[0];
+    const combinedPreviewLayers = dominantSelectedLayer
+      ? selectedPreviewLayers.map((layer) => ({
+          ...layer,
+          color: dominantSelectedLayer.color,
+        }))
+      : [];
+    const combinedPreview = !focusedLayer && combinedPreviewLayers.length >= 2;
+    const layerHistory = layerUndoHistory[item.design.id] ?? [];
+    const hasLayerUndo = Boolean(layerHistory[layerHistory.length - 1]);
+    const editedLayerPreview = !focusedLayer && !combinedPreview && hasLayerUndo;
+    const allContourPreview =
+      !focusedLayer &&
+      !combinedPreview &&
+      !editedLayerPreview &&
+      item.layers.some((layer) => layer.contourMm);
+    const isInspectionEnabled = Boolean(inspectionDesignIds[item.design.id]);
+    const focusedLayerIndex = focusedSourceLayer
+      ? item.layers.findIndex((layer) => layer.id === focusedSourceLayer.id)
+      : -1;
+    const coveringLayerIds = focusedSourceLayer
+      ? item.layers
+          .slice(focusedLayerIndex + 1)
+          .map((layer) => layer.id)
+      : [];
+    const coveringPreviewLayers = item.layers
+      .slice(focusedLayerIndex + 1)
+      .map((layer) => getPreviewLayer(item, layer));
+    const coveringContourMm = coveringPreviewLayers.map((layer) => layer.contourMm);
+    const coveringSourcePrimitives = coveringPreviewLayers.map(
+      (layer) => layer.primitives,
+    );
+    const inspectionResultForLayer = inspectionResult;
+    const inspectionMatchesFocusedLayer = Boolean(
+      inspectionResultForLayer &&
+        focusedSourceLayer &&
+        inspectionResultForLayer.designId === item.design.id &&
+        inspectionResultForLayer.layerId === focusedSourceLayer.id &&
+        inspectionResultForLayer.contourMm === focusedSourceLayer.contourMm &&
+        inspectionResultForLayer.sourcePrimitives === focusedSourceLayer.primitives &&
+        inspectionResultForLayer.coveringLayerIds.join('|') === coveringLayerIds.join('|') &&
+        inspectionResultForLayer.coveringContourMm.every(
+          (contourMm, layerIndex) => contourMm === coveringContourMm[layerIndex],
+        ) &&
+        inspectionResultForLayer.coveringSourcePrimitives.every(
+          (primitives, layerIndex) =>
+            primitives === coveringSourcePrimitives[layerIndex],
+        ) &&
+        inspectionResultForLayer.designWidthCm === item.designWidthCm &&
+        inspectionResultForLayer.designHeightCm === item.designHeightCm,
+    );
+    const inspectionOverlay = inspectionMatchesFocusedLayer
+      ? inspectionResultForLayer?.primitives ?? []
+      : [];
+    const inspectionBaseMarkup = isInspectionEnabled && focusedLayer
+      ? previewLayers
+          .filter((layer) => layer.visible)
+          .map((layer) => {
+            const layerIndex = item.layers.findIndex((entry) => entry.id === layer.id);
+            const opacity = layer.id === focusedLayer.id
+              ? 1
+              : layerIndex > focusedLayerIndex
+                ? 0.18
+                : 0.08;
+            return `<g opacity="${opacity}">${renderLayerPrimitivesMarkup(layer, 'color')}</g>`;
+          })
+          .join('')
+      : null;
+    const focusedPreviewMarkup = focusedLayer
+      ? previewLayers
+          .filter((layer) => layer.visible)
+          .map((layer) => {
+            const opacity = layer.id === focusedLayer.id ? 1 : 0.16;
+            return `<g opacity="${opacity}">${renderLayerPrimitivesMarkup(layer, 'color')}</g>`;
+          })
+          .join('')
+      : null;
+    const previewMarkup = isInspectionEnabled && focusedLayer
+      ? `${inspectionBaseMarkup ?? ''}${inspectionOverlay.map((primitive) => renderLayerPrimitivesMarkup({ ...focusedLayer, color: primitive.originalColor, primitives: [primitive] }, 'color')).join('')}`
+      : focusedLayer
+      ? focusedPreviewMarkup
+      : combinedPreview
+        ? combinedPreviewLayers
+            .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
+            .join('')
+        : editedLayerPreview
+          ? previewLayers
+              .filter((layer) => layer.visible)
+              .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
+              .join('')
+          : allContourPreview
+            ? previewLayers
+                .filter((layer) => layer.visible)
+                .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
+                .join('')
+            : null;
+    const previewSrc = previewMarkup
+      ? (() => {
+          const contourPadCm =
+            Math.max(
+              0,
+              ...item.layers
+                .filter((layer) => layer.visible)
+                .map((layer) => layer.contourMm ?? 0),
+            ) / 10;
+          const padX = contourPadCm * (item.viewBox.width / item.designWidthCm);
+          const padY = contourPadCm * (item.viewBox.height / item.designHeightCm);
+          const previewViewBox = {
+            x: item.viewBox.x - padX,
+            y: item.viewBox.y - padY,
+            width: item.viewBox.width + padX * 2,
+            height: item.viewBox.height + padY * 2,
+          };
+          return svgStringToDataUrl(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${previewViewBox.width}" height="${previewViewBox.height}" viewBox="${previewViewBox.x} ${previewViewBox.y} ${previewViewBox.width} ${previewViewBox.height}">${previewMarkup}</svg>`,
+          );
+        })()
+      : item.previewSrc;
+
+    return {
+      designId: item.design.id,
+      previewSrc,
+      inspectionMatchesFocusedLayer,
+      inspectionOverlay,
+    };
+  }, [
+    activeDesignId,
+    focusedLayerIds,
+    getPreviewLayer,
+    inspectionDesignIds,
+    inspectionResult,
+    items,
+    layerUndoHistory,
+    selectedLayerIds,
+  ]);
+
   return (
     <section className="batch-pdf-page" aria-label="PDF Massal Hitam-Putih">
       <div className="batch-pdf-page-card">
@@ -1007,115 +1162,23 @@ export function BatchPdfExportView({
                 const latestLayerChange = layerHistory[layerHistory.length - 1];
                 const hasLayerUndo = Boolean(latestLayerChange);
                 const editedLayerPreview =
-                  !focusedLayer && !combinedPreview && hasLayerUndo
-                      ? previewLayers
-                          .filter((layer) => layer.visible)
-                          .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
-                          .join('')
-                    : null;
-                const isInspectionEnabled = Boolean(inspectionDesignIds[item.design.id]);
-                const focusedLayerIndex = focusedSourceLayer
-                  ? item.layers.findIndex((layer) => layer.id === focusedSourceLayer.id)
-                  : -1;
-                const coveringLayerIds = focusedSourceLayer
-                  ? item.layers
-                      .slice(focusedLayerIndex + 1)
-                      .map((layer) => layer.id)
-                  : [];
-                const coveringPreviewLayers = item.layers
-                  .slice(focusedLayerIndex + 1)
-                  .map((layer) => getPreviewLayer(item, layer));
-                const coveringContourMm = coveringPreviewLayers.map((layer) => layer.contourMm);
-                const coveringSourcePrimitives = coveringPreviewLayers.map(
-                  (layer) => layer.primitives,
-                );
-                const inspectionMatchesFocusedLayer = Boolean(
-                  inspectionResult &&
-                    focusedSourceLayer &&
-                    inspectionResult.designId === item.design.id &&
-                    inspectionResult.layerId === focusedSourceLayer.id &&
-                    inspectionResult.contourMm === focusedSourceLayer.contourMm &&
-                    inspectionResult.sourcePrimitives === focusedSourceLayer.primitives &&
-                    inspectionResult.coveringLayerIds.join('|') === coveringLayerIds.join('|') &&
-                    inspectionResult.coveringContourMm.every(
-                      (contourMm, layerIndex) => contourMm === coveringContourMm[layerIndex],
-                    ) &&
-                    inspectionResult.coveringSourcePrimitives.every(
-                      (primitives, layerIndex) =>
-                        primitives === coveringSourcePrimitives[layerIndex],
-                    ) &&
-                    inspectionResult.designWidthCm === item.designWidthCm &&
-                    inspectionResult.designHeightCm === item.designHeightCm,
-                );
-                const inspectionOverlay = inspectionMatchesFocusedLayer
-                  ? inspectionResult?.primitives ?? []
-                  : [];
-                const inspectionBaseMarkup = isInspectionEnabled && focusedLayer
-                  ? previewLayers
-                      .filter((layer) => layer.visible)
-                      .map((layer) => {
-                        const layerIndex = item.layers.findIndex((entry) => entry.id === layer.id);
-                        const opacity = layer.id === focusedLayer.id
-                          ? 1
-                          : layerIndex > focusedLayerIndex
-                            ? 0.18
-                            : 0.08;
-                        return `<g opacity="${opacity}">${renderLayerPrimitivesMarkup(layer, 'color')}</g>`;
-                      })
-                      .join('')
-                  : null;
-                const focusedPreviewMarkup = focusedLayer
-                  ? previewLayers
-                      .filter((layer) => layer.visible)
-                      .map((layer) => {
-                        const opacity = layer.id === focusedLayer.id ? 1 : 0.16;
-                        return `<g opacity="${opacity}">${renderLayerPrimitivesMarkup(layer, 'color')}</g>`;
-                      })
-                      .join('')
-                  : null;
+                  !focusedLayer && !combinedPreview && hasLayerUndo;
                 const allContourPreview =
                   !focusedLayer &&
                   !combinedPreview &&
                   !editedLayerPreview &&
-                  item.layers.some((layer) => layer.contourMm)
-                    ? previewLayers
-                        .filter((layer) => layer.visible)
-                        .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
-                        .join('')
-                    : null;
-                const previewMarkup = isInspectionEnabled && focusedLayer
-                  ? `${inspectionBaseMarkup ?? ''}${inspectionOverlay.map((primitive) => renderLayerPrimitivesMarkup({ ...focusedLayer, color: primitive.originalColor, primitives: [primitive] }, 'color')).join('')}`
-                  : focusedLayer
-                  ? focusedPreviewMarkup
-                  : combinedPreview
-                    ? combinedPreviewLayers
-                        .map((layer) => renderLayerPrimitivesMarkup(layer, 'color'))
-                        .join('')
-                    : editedLayerPreview ?? allContourPreview;
-                const previewSrc = previewMarkup
-                  ? (() => {
-                      const contourPadCm =
-                        Math.max(
-                          0,
-                          ...item.layers
-                            .filter((layer) => layer.visible)
-                            .map((layer) => layer.contourMm ?? 0),
-                        ) / 10;
-                      const padX =
-                        contourPadCm * (item.viewBox.width / item.designWidthCm);
-                      const padY =
-                        contourPadCm * (item.viewBox.height / item.designHeightCm);
-                      const previewViewBox = {
-                        x: item.viewBox.x - padX,
-                        y: item.viewBox.y - padY,
-                        width: item.viewBox.width + padX * 2,
-                        height: item.viewBox.height + padY * 2,
-                      };
-                      return svgStringToDataUrl(
-                        `<svg xmlns="http://www.w3.org/2000/svg" width="${previewViewBox.width}" height="${previewViewBox.height}" viewBox="${previewViewBox.x} ${previewViewBox.y} ${previewViewBox.width} ${previewViewBox.height}">${previewMarkup}</svg>`,
-                      );
-                    })()
+                  item.layers.some((layer) => layer.contourMm);
+                const isInspectionEnabled = Boolean(inspectionDesignIds[item.design.id]);
+                const previewSrc = activePreview?.designId === item.design.id
+                  ? activePreview.previewSrc
                   : item.previewSrc;
+                const inspectionMatchesFocusedLayer = Boolean(
+                  activePreview?.designId === item.design.id &&
+                    activePreview.inspectionMatchesFocusedLayer,
+                );
+                const inspectionOverlay = activePreview?.designId === item.design.id
+                  ? activePreview.inspectionOverlay
+                  : [];
                 const isMerging = mergingDesignIds.includes(item.design.id);
                 const contourCalculationErrors = item.layers.flatMap((layer) => {
                   const result = getContourEntry(item, layer);

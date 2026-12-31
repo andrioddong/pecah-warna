@@ -54,6 +54,7 @@ const MAX_STROKE_MM = 1.0;
 type PreviewTool = 'crosshair' | 'cursor' | 'hand';
 type ConfigureContourResult = {
   contourMm: number;
+  sourceLayer: ColorLayer;
   sourcePrimitives: ColorLayer['primitives'];
   geometryKey: string;
   primitives: ColorLayer['primitives'];
@@ -368,6 +369,7 @@ export function ConfigureView({
         const result = contourPreviewResultsRef.current[layer.id];
         return layer.contourMm &&
           (result?.contourMm !== layer.contourMm ||
+            result.sourceLayer !== layer ||
             result.sourcePrimitives !== layer.primitives ||
             result.geometryKey !== contourGeometryKey);
       });
@@ -385,6 +387,7 @@ export function ConfigureView({
             );
             result = {
               contourMm,
+              sourceLayer: layer,
               sourcePrimitives: layer.primitives,
               geometryKey: contourGeometryKey,
               primitives,
@@ -392,6 +395,7 @@ export function ConfigureView({
           } catch (error) {
             result = {
               contourMm,
+              sourceLayer: layer,
               sourcePrimitives: layer.primitives,
               geometryKey: contourGeometryKey,
               primitives: layer.primitives,
@@ -445,29 +449,42 @@ export function ConfigureView({
     const coveringSourcePrimitives = coveringLayers.map(
       (coveringLayer) => coveringLayer.primitives,
     );
+    const getCachedContourPrimitives = (candidate: ColorLayer) => {
+      const result = contourPreviewResultsRef.current[candidate.id];
+      return result &&
+        result.contourMm === candidate.contourMm &&
+        result.sourceLayer === candidate &&
+        result.sourcePrimitives === candidate.primitives &&
+        result.geometryKey === currentGeometryKey &&
+        !result.error
+        ? result.primitives
+        : undefined;
+    };
     void (async () => {
-      const contourPrimitives = await buildLayerContourPrimitives(
-        layer,
-        currentViewBox,
-        currentDesignWidthCm,
-        currentDesignHeightCm,
-        layerContourMm,
-      );
+      const cachedFocusedPrimitives = getCachedContourPrimitives(layer);
+      const contourPrimitives = cachedFocusedPrimitives ??
+        await buildLayerContourPrimitives(
+          layer,
+          currentViewBox,
+          currentDesignWidthCm,
+          currentDesignHeightCm,
+          layerContourMm,
+        );
       const effectiveCoveringLayers = await Promise.all(
-        coveringLayers.map(async (coveringLayer) =>
-          coveringLayer.contourMm
-            ? {
-                ...coveringLayer,
-                primitives: await buildLayerContourPrimitives(
-                  coveringLayer,
-                  currentViewBox,
-                  currentDesignWidthCm,
-                  currentDesignHeightCm,
-                  coveringLayer.contourMm,
-                ),
-              }
-            : coveringLayer,
-        ),
+        coveringLayers.map(async (coveringLayer) => {
+          if (!coveringLayer.contourMm) return coveringLayer;
+          const cachedPrimitives = getCachedContourPrimitives(coveringLayer);
+          return {
+            ...coveringLayer,
+            primitives: cachedPrimitives ?? await buildLayerContourPrimitives(
+              coveringLayer,
+              currentViewBox,
+              currentDesignWidthCm,
+              currentDesignHeightCm,
+              coveringLayer.contourMm,
+            ),
+          };
+        }),
       );
       return buildContourInspectionPrimitives(
         layer,
@@ -1451,12 +1468,34 @@ export function ConfigureView({
     const result = contourPreviewResults[layer.id];
     return layer.contourMm &&
       result?.contourMm === layer.contourMm &&
+      result.sourceLayer === layer &&
       result.sourcePrimitives === layer.primitives &&
       result.geometryKey === contourGeometryKey &&
       result.error
       ? [`${layer.name}: ${result.error}`]
       : [];
   });
+  const orderedVisibleLayerPrimitives = useMemo(() => {
+    const ordered = new Map<string, ColorLayer['primitives']>();
+    layers.forEach((layer) => {
+      if (!layer.visible) return;
+      const result = contourPreviewResults[layer.id];
+      const primitives =
+        layer.contourMm &&
+        result?.contourMm === layer.contourMm &&
+        result.sourceLayer === layer &&
+        result.sourcePrimitives === layer.primitives &&
+        result.geometryKey === contourGeometryKey &&
+        !result.error
+          ? result.primitives
+          : layer.primitives;
+      ordered.set(
+        layer.id,
+        [...primitives].sort((a, b) => a.order - b.order),
+      );
+    });
+    return ordered;
+  }, [contourGeometryKey, contourPreviewResults, layers]);
   const previewScaleX = designWidthCm / viewBox.width;
   const previewScaleY = designHeightCm / viewBox.height;
 
@@ -1921,18 +1960,8 @@ export function ConfigureView({
                       : focusedLayerId && focusedLayerId !== layer.id
                         ? 0.16
                         : undefined;
-                    const result = contourPreviewResults[layer.id];
-                    const primitives =
-                      layer.contourMm &&
-                      result?.contourMm === layer.contourMm &&
-                      result.sourcePrimitives === layer.primitives &&
-                      result.geometryKey === contourGeometryKey &&
-                      !result.error
-                        ? result.primitives
-                        : layer.primitives;
-                    const orderedPrimitives = [...primitives].sort(
-                      (a, b) => a.order - b.order,
-                    );
+                    const orderedPrimitives =
+                      orderedVisibleLayerPrimitives.get(layer.id) ?? [];
                     return (
                       <g key={layer.id} opacity={layerOpacity}>
                         {orderedPrimitives.map((primitive) =>

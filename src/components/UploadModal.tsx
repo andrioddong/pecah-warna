@@ -1,4 +1,5 @@
 import {
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -31,6 +32,21 @@ interface QueuedSvg {
 }
 
 const getSequentialTitle = (number: number) => `GMBR${String(number).padStart(2, '0')}`;
+
+function QueuedSvgPreview({ file }: { file: QueuedSvg }) {
+  const src = useMemo(
+    () => svgStringToDataUrl(file.svgContent),
+    [file.svgContent],
+  );
+
+  return (
+    <img
+      src={src}
+      alt=""
+      style={{ width: 42, height: 42, objectFit: 'contain', flexShrink: 0 }}
+    />
+  );
+}
 
 export function UploadModal({ onClose, nextDesignNumber, onUpload }: UploadModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -218,11 +234,7 @@ export function UploadModal({ onClose, nextDesignNumber, onUpload }: UploadModal
                     key={file.id}
                     className="upload-queue-item"
                   >
-                    <img
-                      src={svgStringToDataUrl(file.svgContent)}
-                      alt=""
-                      style={{ width: 42, height: 42, objectFit: 'contain', flexShrink: 0 }}
-                    />
+                    <QueuedSvgPreview file={file} />
                     <div className="upload-queue-details">
                       <div className="upload-queue-filename">
                         {file.fileName}
