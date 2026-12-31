@@ -38,6 +38,15 @@ import {
   buildLayerContourPrimitives,
 } from '../lib/svgProcessor';
 import { SHIRT_COLORS } from '../lib/shirtColors';
+import {
+  BUILTIN_PRESETS,
+  applyPresetToCrossConfig,
+  createPresetFromConfig,
+  loadPresets,
+  savePresets,
+  type SizeCrossPreset,
+} from '../lib/presets';
+import { buildPresetPoints } from '../lib/crossMarks';
 import type {
   ColorLayer,
   CrossConfig,
@@ -232,6 +241,10 @@ interface ConfigureViewProps {
   onResetLayers: () => void;
   onSaveColorChanges: () => void;
   onChangeShirtBg: (hex: string) => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
   onProcess: () => void | Promise<void>;
   isProcessing: boolean;
 }
@@ -258,6 +271,10 @@ export function ConfigureView({
   onResetLayers,
   onSaveColorChanges,
   onChangeShirtBg,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
   onProcess,
   isProcessing,
 }: ConfigureViewProps) {
@@ -292,6 +309,44 @@ export function ConfigureView({
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null);
+  const [userPresets, setUserPresets] = useState<SizeCrossPreset[]>(() => loadPresets());
+  const [presetName, setPresetName] = useState('');
+  const [presetMessage, setPresetMessage] = useState<string | null>(null);
+
+  const applyPreset = (preset: SizeCrossPreset) => {
+    onChangeSize(preset.widthCm, preset.heightCm);
+    const nextCross = applyPresetToCrossConfig(crossConfig, preset);
+    onChangeCrossConfig({
+      ...nextCross,
+      points:
+        nextCross.preset === 'custom'
+          ? nextCross.points
+          : buildPresetPoints(nextCross.preset, preset.widthCm, preset.heightCm, nextCross.offsetCm),
+    });
+    setPresetMessage(`Preset “${preset.name}” diterapkan.`);
+  };
+
+  const saveCurrentAsPreset = () => {
+    const preset = createPresetFromConfig(presetName, {
+      widthCm: designWidthCm,
+      heightCm: designHeightCm,
+      lockRatio,
+      crossConfig,
+    });
+    const next = [...userPresets, preset].slice(-24);
+    setUserPresets(next);
+    savePresets(next);
+    setPresetName('');
+    setPresetMessage(`Preset “${preset.name}” disimpan di perangkat ini.`);
+  };
+
+  const deleteUserPreset = (id: string) => {
+    const next = userPresets.filter((preset) => preset.id !== id);
+    setUserPresets(next);
+    savePresets(next);
+    setPresetMessage('Preset dihapus.');
+  };
+
   const [isContourInspection, setIsContourInspection] = useState(false);
   const [focusedPointId, setFocusedPointId] = useState<string | null>(null);
   const [crossHoverHint, setCrossHoverHint] = useState<{ id: string; left: number; top: number } | null>(null);
@@ -1593,6 +1648,68 @@ export function ConfigureView({
                 Hapus cross terpilih
               </button>
             )}
+
+            <div className="preset-panel">
+              <div className="preset-panel-header">
+                <span className="field-label">Preset ukuran &amp; cross</span>
+              </div>
+              <div className="preset-chips" role="group" aria-label="Preset ukuran">
+                {BUILTIN_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="btn btn-secondary btn-sm preset-chip"
+                    title={`${preset.widthCm}×${preset.heightCm} cm · cross ${preset.crossSizeCm} cm`}
+                    onClick={() => applyPreset(preset)}
+                  >
+                    {preset.name}
+                  </button>
+                ))}
+                {userPresets.map((preset) => (
+                  <span key={preset.id} className="preset-chip-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm preset-chip"
+                      title={`${preset.widthCm}×${preset.heightCm} cm · cross ${preset.crossSizeCm} cm`}
+                      onClick={() => applyPreset(preset)}
+                    >
+                      {preset.name}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm preset-chip-delete"
+                      aria-label={`Hapus preset ${preset.name}`}
+                      onClick={() => deleteUserPreset(preset.id)}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="preset-save-row">
+                <input
+                  type="text"
+                  className="input preset-name-input"
+                  value={presetName}
+                  placeholder="Nama preset baru…"
+                  aria-label="Nama preset baru"
+                  maxLength={40}
+                  onChange={(event) => setPresetName(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={saveCurrentAsPreset}
+                >
+                  Simpan preset
+                </button>
+              </div>
+              {presetMessage && (
+                <p className="preset-message" role="status">
+                  {presetMessage}
+                </p>
+              )}
+            </div>
           </div>
 
           <ConfigureLayerPanel
@@ -1655,6 +1772,27 @@ export function ConfigureView({
             <div className="canvas-preview-actions">
               <div className="canvas-zoom-controls" role="group" aria-label="Kontrol preview">
                 <div className="preview-action-controls" role="group" aria-label="Aksi warna">
+                <button
+                  type="button"
+                  className="btn btn-sm preview-tool-button preview-action-button"
+                  aria-label="Urungkan perubahan terakhir"
+                  title="Urungkan (Ctrl+Z)"
+                  disabled={!canUndo || !onUndo}
+                  onClick={() => onUndo?.()}
+                >
+                  <Undo2 size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm preview-tool-button preview-action-button"
+                  aria-label="Ulangi perubahan"
+                  title="Ulangi (Ctrl+Shift+Z)"
+                  disabled={!canRedo || !onRedo}
+                  onClick={() => onRedo?.()}
+                >
+                  <RotateCcw size={15} />
+                </button>
+                <span className="preview-tool-divider" aria-hidden="true" />
                 <button
                   type="button"
                   className={`btn btn-sm preview-tool-button preview-action-button ${isContourInspection ? 'btn-primary' : 'btn-secondary'}`}

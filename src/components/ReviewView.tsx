@@ -10,8 +10,11 @@ import {
 } from 'react';
 import {
   ArrowLeft,
+  ImageDown,
   MousePointer2,
+  RotateCcw,
   Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import { isLightColor } from '../lib/colorNames';
@@ -51,6 +54,10 @@ interface ReviewViewProps {
   onBackToConfigure: () => void;
   onOpenPdfModal: () => void;
   onPrefetchPdfModal: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 type ReviewViewFilter = 'both' | 'bw';
@@ -76,11 +83,17 @@ export function ReviewView({
   onBackToConfigure,
   onOpenPdfModal,
   onPrefetchPdfModal,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
 }: ReviewViewProps) {
   const designDisplayName = getDesignDisplayName(design);
   const [viewFilter, setViewFilter] = useState<ReviewViewFilter>(
     isSingleColorDesign ? 'bw' : 'both',
   );
+  const [exportingPng, setExportingPng] = useState(false);
+  const [pngError, setPngError] = useState<string | null>(null);
   const [objectSelectionMode, setObjectSelectionMode] = useState<'single' | 'multiple'>('single');
   const [showSourcePreview, setShowSourcePreview] = useState(false);
   const [selectedPrimitiveIds, setSelectedPrimitiveIds] = useState<string[]>([]);
@@ -435,6 +448,35 @@ export function ReviewView({
     selectPrimitive(primitiveId);
   };
 
+  const handleExportPng = async () => {
+    if (exportingPng || finalLayers.length === 0) return;
+    setExportingPng(true);
+    setPngError(null);
+    try {
+      const { exportPreviewPng } = await import('../lib/pngExporter');
+      const result = await exportPreviewPng(finalLayers, viewBox, crossConfig, {
+        designWidthCm,
+        designHeightCm,
+        backgroundColor: shirtBgColor,
+        maxDimensionPx: 2048,
+      });
+      const objectUrl = URL.createObjectURL(result.blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `${designDisplayName}-pratinjau.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error) {
+      setPngError(
+        error instanceof Error ? error.message : 'Gagal membuat PNG pratinjau.',
+      );
+    } finally {
+      setExportingPng(false);
+    }
+  };
+
   const getSvgPoint = (svg: SVGSVGElement, clientX: number, clientY: number) => {
     const matrix = svg.getScreenCTM();
     if (!matrix) return null;
@@ -594,7 +636,50 @@ export function ReviewView({
             <DownloadCloudIcon size={16} />
             Download PDF Vektor
           </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-lg review-png-export-btn"
+            disabled={
+              exportingPng ||
+              finalLayers.length === 0 ||
+              pendingContourLayers.length > 0 ||
+              contourErrors.length > 0
+            }
+            onClick={() => void handleExportPng()}
+          >
+            <ImageDown size={16} />
+            {exportingPng ? 'Membuat PNG…' : 'Unduh PNG'}
+          </button>
+
+          <div className="review-history-controls" role="group" aria-label="Urungkan / Ulangi">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-label="Urungkan perubahan terakhir"
+              title="Urungkan (Ctrl+Z)"
+              disabled={!canUndo || !onUndo}
+              onClick={() => onUndo?.()}
+            >
+              <Undo2 size={14} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-label="Ulangi perubahan"
+              title="Ulangi (Ctrl+Shift+Z)"
+              disabled={!canRedo || !onRedo}
+              onClick={() => onRedo?.()}
+            >
+              <RotateCcw size={14} />
+            </button>
+          </div>
         </div>
+        {pngError && (
+          <p className="review-png-error" role="alert">
+            {pngError}
+          </p>
+        )}
       </div>
 
       {enableObjectEditing && (

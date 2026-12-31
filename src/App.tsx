@@ -14,6 +14,7 @@ import { DirectSvgUploadModal } from './components/DirectSvgUploadModal';
 import { GalleryView } from './components/GalleryView';
 import { Header } from './components/Header';
 import { LoadingAnimation } from './components/LoadingAnimation';
+import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import {
   buildPresetPoints,
   createDefaultCrossConfig,
@@ -32,6 +33,16 @@ import { getDesignDisplayName } from './lib/designLabels';
 // designStore statically imports the Supabase client, which is bundled by
 // Vite, so this adds no extra network round trip at startup.
 import { fetchDesignPage, getAuthSession } from './lib/designStore';
+import {
+  clearConfigDraft,
+  createConfigDraft,
+  loadConfigDraft,
+  saveConfigDraft,
+} from './lib/configDraft';
+import {
+  getDesignIdFromUrl,
+  stripDesignParamFromUrl,
+} from './lib/deepLink';
 import type {
   AppStep,
   AuthSessionState,
@@ -256,6 +267,156 @@ export function App() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [skipAutomaticWhiteUnderbase, setSkipAutomaticWhiteUnderbase] = useState(false);
 
+  // Undo/redo for the main editor (Configure + Review). ConfigureView keeps
+  // its own cross/layer-delete history; this stack covers layer edits,
+  // size, cross config, and shirt color made through App handlers.
+  interface EditorSnapshot {
+    layers: ColorLayer[];
+    widthCm: number;
+    heightCm: number;
+    lockRatio: boolean;
+    shirtBgColor: string;
+    crossConfig: CrossConfig;
+  }
+  const [undoStack, setUndoStack] = useState<EditorSnapshot[]>([]);
+  const [redoStack, setRedoStack] = useState<EditorSnapshot[]>([]);
+  const editorSnapshotRef = useRef<EditorSnapshot | null>(null);
+  const isApplyingHistoryRef = useRef(false);
+  const snapshotTimerRef = useRef<number | null>(null);
+
+  const currentSnapshot = useCallback((): EditorSnapshot => ({
+    layers,
+    widthCm: designWidthCm,
+    heightCm: designHeightCm,
+    lockRatio,
+    shirtBgColor,
+    crossConfig,
+  }), [layers, designWidthCm, designHeightCm, lockRatio, shirtBgColor, crossConfig]);
+
+  useEffect(() => {
+    editorSnapshotRef.current = currentSnapshot();
+  }, [currentSnapshot]);
+
+  const pushUndoSnapshot = useCallback(() => {
+    const snapshot = editorSnapshotRef.current;
+    if (!snapshot || isApplyingHistoryRef.current) return;
+    setUndoStack((stack) => [...stack.slice(-49), snapshot]);
+    setRedoStack([]);
+  }, []);
+
+  const applyEditorSnapshot = useCallback((snapshot: EditorSnapshot) => {
+    isApplyingHistoryRef.current = true;
+    setLayers(snapshot.layers);
+    setOriginalLayers((current) => current);
+    setDesignWidthCm(snapshot.widthCm);
+    setDesignHeightCm(snapshot.heightCm);
+    setLockRatio(snapshot.lockRatio);
+    setShirtBgColor(snapshot.shirtBgColor);
+    setCrossConfig(snapshot.crossConfig);
+    window.setTimeout(() => {
+      isApplyingHistoryRef.current = false;
+    }, 0);
+  }, [setLayers, setOriginalLayers]);
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    if (!previous) return;
+    const current = editorSnapshotRef.current;
+    if (current) setRedoStack((stack) => [...stack.slice(-49), current]);
+    setUndoStack((stack) => stack.slice(0, -1));
+    applyEditorSnapshot(previous);
+  }, [undoStack, applyEditorSnapshot]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    if (!next) return;
+    const current = editorSnapshotRef.current;
+    if (current) setUndoStack((stack) => [...stack.slice(-49), current]);
+    setRedoStack((stack) => stack.slice(0, -1));
+    applyEditorSnapshot(next);
+  }, [redoStack, applyEditorSnapshot]);
+
+  // Ctrl/Cmd+Z / Shift+Ctrl+Z while editing. ConfigureView handles its own
+  // shortcuts for cross placement; this covers the App-level state.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) {
+        return;
+      }
+      const mod = event.ctrlKey || event.metaKey;
+      if (!mod) return;
+      if (event.key.toLowerCase() === 'z' && event.shiftKey) {
+        event.preventDefault();
+        handleRedo();
+      } else if (event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        handleUndo();
+      } else if (event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  const scheduleUndoSnapshot = useCallback(() => {
+    if (snapshotTimerRef.current !== null) return;
+    snapshotTimerRef.current = window.setTimeout(() => {
+      snapshotTimerRef.current = null;
+      pushUndoSnapshot();
+    }, 350);
+  }, [pushUndoSnapshot]);
+
+  // Autosave the in-progress configuration per design (browser-local only)
+  // so an accidental reload does not lose size/cross/layer work.
+  useEffect(() => {
+    if (!selectedDesign || isDirectUpload) return;
+    const timer = window.setTimeout(() => {
+      saveConfigDraft(
+        createConfigDraft({
+          designId: selectedDesign.id,
+          widthCm: designWidthCm,
+          heightCm: designHeightCm,
+          lockRatio,
+          shirtBgColor,
+          crossConfig,
+          layers,
+        }),
+      );
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [
+    selectedDesign,
+    isDirectUpload,
+    designWidthCm,
+    designHeightCm,
+    lockRatio,
+    shirtBgColor,
+    crossConfig,
+    layers,
+  ]);
+
+  // Warn before leaving with unsaved admin color changes.
+  useEffect(() => {
+    if (!hasUnsavedColorChanges) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedColorChanges]);
+
+  // Deep link: ?design=<id> opens that design from the catalog.
+  const pendingDeepLinkRef = useRef<string | null>(null);
+  useEffect(() => {
+    const designId = getDesignIdFromUrl();
+    if (designId) pendingDeepLinkRef.current = designId;
+  }, []);
+
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const showToast = useCallback((message: string, tone: ToastState['tone'] = 'default') => {
@@ -448,25 +609,39 @@ export function App() {
       const ratio = viewBox.width / viewBox.height;
       const defaultW = 20;
       const defaultH = Number((defaultW / ratio).toFixed(2));
+      // Restore a browser-local autosaved draft for this design, if any.
+      const draft = directUpload ? null : loadConfigDraft(loadedDesign.id);
+      const draftLayers =
+        draft && draft.layers.length > 0
+          ? normalizeWhiteUnderbaseLayers(draft.layers)
+          : null;
       setSelectedDesign(loadedDesign);
       setIsDirectUpload(directUpload);
       setSvgViewBox(viewBox);
-      setDesignWidthCm(defaultW);
-      setDesignHeightCm(defaultH);
-      setLockRatio(true);
-      setCrossConfig({
-        ...createDefaultCrossConfig(),
-        ...(extracted.filter((layer) => layer.kind !== 'white-underbase').length === 1
-          ? { points: [] }
-          : {}),
-      });
+      setDesignWidthCm(draft?.widthCm ?? defaultW);
+      setDesignHeightCm(draft?.heightCm ?? defaultH);
+      setLockRatio(draft?.lockRatio ?? true);
+      setShirtBgColor(draft?.shirtBgColor ?? '#FFFFFF');
+      setCrossConfig(
+        draft?.crossConfig ?? {
+          ...createDefaultCrossConfig(),
+          ...(extracted.filter((layer) => layer.kind !== 'white-underbase').length === 1
+            ? { points: [] }
+            : {}),
+        },
+      );
       setOriginalLayers(extracted);
-      setLayers(extracted);
+      setLayers(draftLayers ?? extracted);
+      setUndoStack([]);
+      setRedoStack([]);
       setSkipAutomaticWhiteUnderbase(whiteUnderbaseDisabled);
       setHasUnsavedColorChanges(false);
       setHasProcessed(false);
       handleSelectStep('configure');
       scrollToTop('instant');
+      if (draftLayers) {
+        showToast('Konfigurasi terakhir desain ini dipulihkan dari perangkat ini.');
+      }
       if (skipAutomaticWhiteUnderbase && extracted.some(
         (layer) => layer.kind === 'white-underbase' || isWhiteColor(layer.color),
       )) {
@@ -481,6 +656,22 @@ export function App() {
       setLoadingDesignId(null);
     }
   };
+
+  // Deep link: open ?design=<id> once the catalog page containing it loads.
+  useEffect(() => {
+    const designId = pendingDeepLinkRef.current;
+    if (!designId || designs.length === 0) return;
+    const target = designs.find((design) => design.id === designId);
+    pendingDeepLinkRef.current = null;
+    window.history.replaceState(window.history.state, '', stripDesignParamFromUrl());
+    if (target) {
+      void handleSelectDesign(target);
+    } else {
+      showToast('Desain dari tautan tidak ditemukan di halaman katalog ini.', 'error');
+    }
+    // handleSelectDesign is stable enough for this one-shot effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [designs, showToast]);
 
   const handleDirectFile = async (file: File) => {
     setLoadingDesignId('direct-upload');
@@ -522,6 +713,7 @@ export function App() {
   };
 
   const handleChangeSize = (nextW: number, nextH: number) => {
+    scheduleUndoSnapshot();
     setDesignWidthCm(nextW);
     setDesignHeightCm(nextH);
     const defaultWhiteContourMm = getDefaultWhiteUnderbaseContourMm(nextW);
@@ -606,6 +798,7 @@ export function App() {
 
   const handleMergeSelected = async (ids: string[]) => {
     try {
+      scheduleUndoSnapshot();
       const { mergeColorLayersWithKnockout } = await import('./lib/svgProcessor');
       const next = await mergeColorLayersWithKnockout(
         layers,
@@ -625,17 +818,20 @@ export function App() {
   };
 
   const handleResetLayers = () => {
+    scheduleUndoSnapshot();
     setLayers(normalizeWhiteUnderbaseLayers(originalLayers));
     setHasUnsavedColorChanges(false);
     showToast('Warna dikembalikan ke SVG asli dan semua cross dihapus.');
   };
 
   const handlePersistableLayerChange = (nextLayers: ColorLayer[]) => {
+    scheduleUndoSnapshot();
     setLayers(normalizeWhiteUnderbaseLayers(nextLayers));
     if (auth.isAdmin && !isDirectUpload) setHasUnsavedColorChanges(true);
   };
 
   const handleDeleteLayers = (_deletedLayers: ColorLayer[], nextLayers: ColorLayer[]) => {
+    scheduleUndoSnapshot();
     setLayers(normalizeWhiteUnderbaseLayers(nextLayers));
     if (auth.isAdmin && !isDirectUpload) setHasUnsavedColorChanges(true);
   };
@@ -659,6 +855,7 @@ export function App() {
       );
       setOriginalLayers(normalizedLayers);
       setHasUnsavedColorChanges(false);
+      clearConfigDraft(selectedDesign.id);
       setGalleryRefreshKey((key) => key + 1);
       showToast(
         result.warning ?? 'Perubahan bagian warna tersimpan ke galeri.',
@@ -766,6 +963,7 @@ export function App() {
     try {
       const { deleteDesign } = await import('./lib/designStore');
       await deleteDesign(record);
+      clearConfigDraft(record.id);
       setDesigns((prev) => prev.filter((d) => d.id !== record.id));
       setCatalogDesignCount((count) => Math.max(0, count - 1));
       setGalleryRefreshKey((key) => key + 1);
@@ -777,6 +975,36 @@ export function App() {
       showToast(`"${getDesignDisplayName(record)}" dihapus dari galeri.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal menghapus desain.', 'error');
+    }
+  };
+
+  const handleDuplicateDesign = async (record: DesignRecord) => {
+    try {
+      const [{ fetchDesignSvg, uploadDesignSvg, recordDesignUploadForReport }, { analyzeSvgMetadata }] =
+        await Promise.all([
+          import('./lib/designStore'),
+          import('./lib/svgProcessor'),
+        ]);
+      const loaded = await fetchDesignSvg(record);
+      const meta = analyzeSvgMetadata(loaded.svgContent);
+      const baseName = getDesignDisplayName(record);
+      const created = await uploadDesignSvg(
+        `${baseName} (Salinan)`,
+        `${baseName}-salinan.svg`,
+        loaded.svgContent,
+        meta,
+      );
+      setDesigns((prev) => [created, ...prev]);
+      setCatalogDesignCount((count) => count + 1);
+      try {
+        recordDesignUploadForReport(created);
+      } catch {
+        // Reporting is best-effort; the duplicate itself already succeeded.
+      }
+      setGalleryRefreshKey((key) => key + 1);
+      showToast(`Salinan "${baseName}" ditambahkan ke galeri.`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menyalin desain.', 'error');
     }
   };
 
@@ -793,6 +1021,7 @@ export function App() {
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
+      <PwaInstallPrompt />
       <Header
         currentStep={step === 'batch' ? 'gallery' : step}
         hasSelectedDesign={Boolean(selectedDesign)}
@@ -884,6 +1113,7 @@ export function App() {
               onOpenUpload={() => setShowUploadModal(true)}
               onReplaceDesign={handleReplaceDesign}
               onDeleteDesign={handleDelete}
+              onDuplicateDesign={handleDuplicateDesign}
               onResetSamples={handleResetSamples}
             />
           )}
@@ -912,14 +1142,24 @@ export function App() {
               shirtBgColor={shirtBgColor}
               onChangeSize={handleChangeSize}
               onToggleLockRatio={() => setLockRatio((v) => !v)}
-              onChangeCrossConfig={setCrossConfig}
+              onChangeCrossConfig={(next) => {
+                scheduleUndoSnapshot();
+                setCrossConfig(next);
+              }}
               onChangeLayers={setLayers}
               onPersistableLayerChange={handlePersistableLayerChange}
               onDeleteLayers={handleDeleteLayers}
               onMergeSelected={handleMergeSelected}
               onResetLayers={handleResetLayers}
               onSaveColorChanges={() => void handleSaveColorChanges()}
-              onChangeShirtBg={setShirtBgColor}
+              onChangeShirtBg={(color) => {
+                scheduleUndoSnapshot();
+                setShirtBgColor(color);
+              }}
+              canUndo={undoStack.length > 0}
+              canRedo={redoStack.length > 0}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
               onProcess={handleProcess}
               isProcessing={isProcessing}
               />
@@ -950,6 +1190,10 @@ export function App() {
               onBackToConfigure={() => handleSelectStep('configure')}
               onOpenPdfModal={() => setShowPdfModal(true)}
               onPrefetchPdfModal={prefetchPdfExport}
+              canUndo={undoStack.length > 0}
+              canRedo={redoStack.length > 0}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
               />
             </Suspense>
           )}

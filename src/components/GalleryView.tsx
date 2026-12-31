@@ -2,17 +2,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Circle,
   Check,
+  Copy,
   Layers3,
   LoaderCircle,
   Palette,
   RotateCcw,
   Search,
+  Share2,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { svgStringToDataUrl } from '../lib/svgUtils';
 import { getDesignDisplayName } from '../lib/designLabels';
+import { buildDesignShareUrl } from '../lib/deepLink';
 import { LoadingAnimation } from './LoadingAnimation';
 import { DownloadCloudIcon } from './DownloadCloudIcon';
 import type { AuthSessionState, DesignCatalogFilter, DesignRecord } from '../types';
@@ -46,6 +49,7 @@ interface GalleryViewProps {
   onOpenUpload: () => void;
   onReplaceDesign: (design: DesignRecord, file: File) => Promise<void>;
   onDeleteDesign: (design: DesignRecord) => Promise<void>;
+  onDuplicateDesign?: (design: DesignRecord) => Promise<void>;
   onResetSamples: () => Promise<void>;
 }
 
@@ -74,6 +78,7 @@ export function GalleryView({
   onOpenUpload,
   onReplaceDesign,
   onDeleteDesign,
+  onDuplicateDesign,
   onResetSamples,
 }: GalleryViewProps) {
   const [query, setQuery] = useState('');
@@ -82,6 +87,8 @@ export function GalleryView({
   const [replacingId, setReplacingId] = useState<string | null>(null);
   const [downloadingIds, setDownloadingIds] = useState<Set<string>>(() => new Set());
   const [downloadError, setDownloadError] = useState<{ id: string; message: string } | null>(null);
+  const [duplicatingIds, setDuplicatingIds] = useState<Set<string>>(() => new Set());
+  const [shareNoticeId, setShareNoticeId] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -168,6 +175,45 @@ export function GalleryView({
       await onReplaceDesign(design, file);
     } finally {
       setReplacingId(null);
+    }
+  };
+
+  const handleDuplicate = async (design: DesignRecord) => {
+    if (!onDuplicateDesign) return;
+    setDuplicatingIds((current) => new Set(current).add(design.id));
+    try {
+      await onDuplicateDesign(design);
+    } finally {
+      setDuplicatingIds((current) => {
+        const next = new Set(current);
+        next.delete(design.id);
+        return next;
+      });
+    }
+  };
+
+  const handleShareDesign = async (design: DesignRecord) => {
+    const url = buildDesignShareUrl(design.id);
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: getDesignDisplayName(design),
+          text: `Lihat desain ${getDesignDisplayName(design)} di PecahWarna`,
+          url,
+        });
+        return;
+      }
+    } catch {
+      // User dismissed the share sheet; fall through to copying the link.
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareNoticeId(design.id);
+      window.setTimeout(() => {
+        setShareNoticeId((current) => (current === design.id ? null : current));
+      }, 2500);
+    } catch {
+      setShareNoticeId(design.id);
     }
   };
 
@@ -631,8 +677,34 @@ export function GalleryView({
                       >
                         <Trash2 size={16} aria-hidden="true" />
                       </button>
+                      {onDuplicateDesign && (
+                        <button
+                          type="button"
+                          className="design-card-duplicate"
+                          aria-label={`Salin ${displayName}`}
+                          title={duplicatingIds.has(design.id) ? 'Menyalin…' : 'Salin desain'}
+                          disabled={duplicatingIds.has(design.id) || isDeleting || isReplacing || isBatchSelectionMode}
+                          onClick={() => void handleDuplicate(design)}
+                        >
+                          {duplicatingIds.has(design.id)
+                            ? <LoaderCircle size={16} className="catalog-download-spin" aria-hidden="true" />
+                            : <Copy size={16} aria-hidden="true" />}
+                        </button>
+                      )}
                     </>
                   )}
+                  <button
+                    type="button"
+                    className="design-card-share"
+                    aria-label={`Bagikan ${displayName}`}
+                    title={shareNoticeId === design.id ? 'Tautan disalin' : 'Bagikan desain'}
+                    disabled={isBatchSelectionMode}
+                    onClick={() => void handleShareDesign(design)}
+                  >
+                    {shareNoticeId === design.id
+                      ? <Check size={16} aria-hidden="true" />
+                      : <Share2 size={16} aria-hidden="true" />}
+                  </button>
                 </div>
 
                 <div className="design-card-body">
