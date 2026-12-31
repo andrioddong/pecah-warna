@@ -293,8 +293,8 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
           <span className="admin-promo-kicker"><Sparkles size={14} aria-hidden="true" /> SIAP DIBAGIKAN</span>
           <h2 id="admin-promo-title">Promosikan unggahan terbarumu!</h2>
           <p>
-            Poster mencakup semua gambar yang berhasil disimpan sejak laporan promo sebelumnya diunduh.
-            Jumlah unduhan publik ditampilkan pada setiap gambar.
+            Poster mencakup unggahan dalam sesi terbaru. Jeda lebih dari 30 menit memulai laporan baru.
+            Sesi lebih lama tetap menunggu dan akan muncul setelah laporan ini diunduh. Jumlah unduhan publik ditampilkan pada setiap gambar.
           </p>
           {promoDesigns.length > 0 ? (
             <>
@@ -327,7 +327,7 @@ export function AdminDownloadsView({ onBack }: AdminDownloadsViewProps) {
           ) : (
             <p className="admin-promo-empty">
               <Megaphone size={16} aria-hidden="true" />
-              Belum ada unggahan baru yang menunggu laporan. Gambar yang berhasil disimpan akan tercantum sampai laporan diunduh.
+              Belum ada unggahan baru yang menunggu laporan. Unggahan dalam satu sesi tetap tersedia sampai laporannya diunduh.
             </p>
           )}
           {promoDesigns.length > 0 && (

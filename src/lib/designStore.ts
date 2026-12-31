@@ -18,6 +18,7 @@ const DB_STORE = 'designs';
 const DEMO_ADMIN_KEY = 'pecah-warna-demo-admin';
 const DOWNLOAD_EVENTS_TABLE = 'download_events';
 const PENDING_REPORT_UPLOADS_KEY = 'pecah-warna-pending-report-uploads';
+const UPLOAD_REPORT_BATCH_GAP_MS = 30 * 60 * 1000;
 export const DESIGN_PAGE_SIZE = 25;
 const DESIGN_PAGE_CACHE_TTL_MS = 60_000;
 const DESIGN_PAGE_CACHE_LIMIT = 40;
@@ -89,6 +90,36 @@ export interface LatestUploadedDesign {
   download_count: number;
 }
 
+type PendingUploadReportDesign = Omit<LatestUploadedDesign, 'download_count'>;
+
+export function selectLatestUploadReportBatch<T extends { created_at: string }>(
+  designs: T[],
+): T[] {
+  const sortedDesigns = [...designs].sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+  );
+  const latestTimestamp = Date.parse(sortedDesigns[0]?.created_at ?? '');
+  if (!Number.isFinite(latestTimestamp)) {
+    if (sortedDesigns.length > 0) {
+      throw new Error('Waktu unggahan desain tidak valid untuk laporan.');
+    }
+    return [];
+  }
+
+  const latestBatch: T[] = [];
+  let previousTimestamp = latestTimestamp;
+  for (const design of sortedDesigns) {
+    const timestamp = Date.parse(design.created_at);
+    if (!Number.isFinite(timestamp)) {
+      throw new Error('Waktu unggahan desain tidak valid untuk laporan.');
+    }
+    if (previousTimestamp - timestamp > UPLOAD_REPORT_BATCH_GAP_MS) break;
+    latestBatch.push(design);
+    previousTimestamp = timestamp;
+  }
+  return latestBatch;
+}
+
 function getPendingReportUploadIds(): string[] {
   const stored = localStorage.getItem(PENDING_REPORT_UPLOADS_KEY);
   if (!stored) return [];
@@ -130,7 +161,7 @@ export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedD
   }
 
   const byId = new Map((data ?? []).map((design) => [design.id as string, design]));
-  const reportDesigns = await mapWithConcurrency(ids, 4, async (id) => {
+  const reportDesigns = ids.flatMap((id): PendingUploadReportDesign[] => {
     const design = byId.get(id);
     if (
       !design ||
@@ -139,9 +170,33 @@ export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedD
       typeof design.created_at !== 'string' ||
       typeof design.storage_path !== 'string'
     ) {
-      return null;
+      return [];
     }
 
+    const previewPath = typeof design.preview_path === 'string'
+      ? design.preview_path
+      : design.storage_path;
+    return [{
+      id: design.id,
+      title: design.title,
+      ...(typeof design.catalog_number === 'number'
+        ? { catalogNumber: design.catalog_number }
+        : {}),
+      created_at: design.created_at,
+      preview_url: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
+    }];
+  });
+
+  const foundIds = new Set(reportDesigns.map((design) => design.id));
+  if (ids.some((id) => !foundIds.has(id))) {
+    localStorage.setItem(
+      PENDING_REPORT_UPLOADS_KEY,
+      JSON.stringify(ids.filter((id) => foundIds.has(id))),
+    );
+  }
+
+  const latestBatch = selectLatestUploadReportBatch(reportDesigns);
+  return mapWithConcurrency(latestBatch, 4, async (design) => {
     const { count, error: countError } = await client
       .from(DOWNLOAD_EVENTS_TABLE)
       .select('id', { count: 'exact', head: true })
@@ -150,33 +205,8 @@ export async function fetchPendingUploadReportDesigns(): Promise<LatestUploadedD
     if (countError) {
       throw new Error(`Gagal menghitung unduhan "${design.title}": ${countError.message}`);
     }
-
-    const previewPath = typeof design.preview_path === 'string'
-      ? design.preview_path
-      : design.storage_path;
-    return {
-      id: design.id,
-      title: design.title,
-      ...(typeof design.catalog_number === 'number'
-        ? { catalogNumber: design.catalog_number }
-        : {}),
-      created_at: design.created_at,
-      preview_url: client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl,
-      download_count: count ?? 0,
-    } satisfies LatestUploadedDesign;
+    return { ...design, download_count: count ?? 0 };
   });
-  const validReportDesigns = reportDesigns.filter(
-    (design): design is LatestUploadedDesign => design !== null,
-  );
-
-  const foundIds = new Set(validReportDesigns.map((design) => design.id));
-  if (ids.some((id) => !foundIds.has(id))) {
-    localStorage.setItem(
-      PENDING_REPORT_UPLOADS_KEY,
-      JSON.stringify(ids.filter((id) => foundIds.has(id))),
-    );
-  }
-  return validReportDesigns;
 }
 
 export function markUploadReportDownloaded(designIds: string[]): void {
