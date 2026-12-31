@@ -5726,6 +5726,51 @@ body {
     flex: 0 0 84px;
   }
 
+  /* Mobile configure rows: keep the name column and the contour stepper in
+     separate grid columns so the 84px-wide contour input above cannot spill
+     over the color name. The contour column is capped at 60px (44px input +
+     16px stepper buttons), matching the desktop stepper width. */
+  .configure-layer-row-top {
+    grid-template-columns: 18px 24px minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+
+  .configure-layer-row .layer-contour-label {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
+    color: var(--ink-muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .configure-layer-row-top .layer-contour-stepper {
+    grid-column: 5;
+    grid-row: 1;
+    width: 60px;
+    min-width: 60px;
+    max-width: 60px;
+  }
+
+  .configure-layer-row-top .layer-contour-input {
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 0;
+  }
+
+  .configure-layer-row .layer-name-input {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .configure-layer-row .layer-color-swatch {
+    width: 24px;
+    height: 24px;
+  }
+
   .workflow-sidebar {
     display: none;
   }

@@ -233,6 +233,9 @@ export function ConfigureLayerPanel({
                     onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
                   />
                 )}
+                <span className="layer-contour-label" aria-hidden="true">
+                  Kontur (mm)
+                </span>
                 <div className="layer-contour-stepper">
                   <input
                     id={`layer-contour-${layer.id}`}
