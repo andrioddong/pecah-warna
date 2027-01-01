@@ -716,7 +716,7 @@ export function GalleryView({
                   </div>
 
                   <div className="design-card-footer">
-                    <div className="design-card-actions">
+                    <div className={`design-card-actions ${isBatchSelectionMode ? 'is-batch-selecting' : ''}`}>
                       {!isBatchSelectionMode && (
                         <>
                           <span

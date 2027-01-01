@@ -621,6 +621,12 @@ button {
   gap: 10px;
 }
 
+/* Batch-select mode: only Pilih and Download remain, so they share the row
+   width equally instead of shrinking into the first two of three columns. */
+.design-card-actions.is-batch-selecting {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
 .design-card-actions > .btn-full {
   flex: 1 1 auto;
   width: auto;
