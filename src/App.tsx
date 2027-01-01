@@ -14,6 +14,7 @@ import { DirectSvgUploadModal } from './components/DirectSvgUploadModal';
 import { GalleryView } from './components/GalleryView';
 import { Header } from './components/Header';
 import { LoadingAnimation } from './components/LoadingAnimation';
+import { NewDesignNotification } from './components/NewDesignNotification';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import {
   buildPresetPoints,
@@ -40,6 +41,7 @@ import {
   saveConfigDraft,
 } from './lib/configDraft';
 import {
+  buildDesignShareUrl,
   getDesignIdFromUrl,
   stripDesignParamFromUrl,
 } from './lib/deepLink';
@@ -425,6 +427,166 @@ export function App() {
       setToast((prev) => (prev?.message === message ? null : prev));
     }, 3200);
   }, []);
+
+  // --- New-design notifications (Supabase Realtime) ---
+  // When an admin uploads a new design, every connected client (phone or
+  // desktop with the app open) shows an in-app banner and, if the user has
+  // granted notification permission, a browser notification. Requires
+  // supabase/realtime_design_notifications.sql to be applied once.
+  const [newDesigns, setNewDesigns] = useState<DesignRecord[]>([]);
+  const knownDesignIdsRef = useRef<Set<string>>(new Set());
+  const authIsAdminRef = useRef(false);
+  const notificationClickRef = useRef<((url: string) => void) | null>(null);
+
+  useEffect(() => {
+    authIsAdminRef.current = auth.isAdmin;
+  }, [auth.isAdmin]);
+
+  const dismissNewDesigns = useCallback(() => {
+    setNewDesigns([]);
+  }, []);
+
+  const showNewDesignBrowserNotification = useCallback((design: DesignRecord) => {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const body = `${getDesignDisplayName(design)} baru saja ditambahkan ke katalog.`;
+      const url = buildDesignShareUrl(design.id);
+      if (navigator.serviceWorker?.ready) {
+        void navigator.serviceWorker.ready
+          .then((reg) =>
+            reg.showNotification('Desain baru di PecahWarna', {
+              body,
+              icon: `${import.meta.env.BASE_URL}icons/icon-192-v2.png`,
+              badge: `${import.meta.env.BASE_URL}icons/icon-192-v2.png`,
+              tag: `new-design-${design.id}`,
+              data: { url },
+            }),
+          )
+          .catch(() => {
+            // Fall back to a page-level Notification where supported.
+            try {
+              new Notification('Desain baru di PecahWarna', { body, tag: `new-design-${design.id}` });
+            } catch {
+              // Ignore: the in-app banner already notified the user.
+            }
+          });
+      }
+    } catch {
+      // Ignore: the in-app banner already notified the user.
+    }
+  }, []);
+
+  useEffect(() => {
+    knownDesignIdsRef.current = new Set(designs.map((design) => design.id));
+  }, [designs]);
+
+  useEffect(() => {
+    let channel: { unsubscribe: () => Promise<unknown> } | null = null;
+    let cancelled = false;
+
+    void (async () => {
+      const { supabase, SUPABASE_TABLE, SUPABASE_BUCKET } = await import('./lib/supabase');
+      if (!supabase || cancelled) return;
+
+      const client = supabase;
+      const created = client
+        .channel('pecah-warna-new-designs')
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: SUPABASE_TABLE },
+          (payload) => {
+            const row = payload.new as Record<string, unknown> | undefined;
+            if (!row || typeof row.id !== 'string') return;
+            // The uploader already sees their own toast; don't notify them.
+            if (authIsAdminRef.current) return;
+            if (knownDesignIdsRef.current.has(row.id)) return;
+            knownDesignIdsRef.current.add(row.id);
+
+            const title = typeof row.title === 'string' ? row.title : 'Desain baru';
+            const storagePath =
+              typeof row.storage_path === 'string' ? row.storage_path : undefined;
+            const previewPath =
+              typeof row.preview_path === 'string' ? row.preview_path : undefined;
+            const record: DesignRecord = {
+              id: row.id,
+              title,
+              catalogNumber:
+                typeof row.catalog_number === 'number' ? row.catalog_number : undefined,
+              fileName: typeof row.file_name === 'string' ? row.file_name : title,
+              svgContent: '',
+              previewUrl: previewPath
+                ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(previewPath).data.publicUrl
+                : undefined,
+              previewFallbackUrl: storagePath
+                ? client.storage.from(SUPABASE_BUCKET).getPublicUrl(storagePath).data.publicUrl
+                : undefined,
+              storagePath,
+              colorCount: typeof row.color_count === 'number' ? row.color_count : 1,
+              aspectRatio: typeof row.aspect_ratio === 'number' ? row.aspect_ratio : 1,
+              palette: Array.isArray(row.palette) ? (row.palette as string[]) : [],
+              createdAt:
+                typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+            };
+
+            setNewDesigns((current) =>
+              current.some((design) => design.id === record.id) ? current : [...current, record],
+            );
+            setDesigns((current) =>
+              current.some((design) => design.id === record.id) ? current : [record, ...current],
+            );
+            setCatalogDesignCount((count) => count + 1);
+            showNewDesignBrowserNotification(record);
+          },
+        )
+        .subscribe();
+      channel = created as unknown as { unsubscribe: () => Promise<unknown> };
+      if (cancelled) void channel.unsubscribe();
+    })();
+
+    return () => {
+      cancelled = true;
+      if (channel) void channel.unsubscribe();
+    };
+  }, [showNewDesignBrowserNotification]);
+
+  // Ask for browser-notification permission after the first user interaction
+  // (browsers reject permission prompts that are not user-activated).
+  useEffect(() => {
+    if (!('Notification' in window) || Notification.permission !== 'default') return;
+    const ask = () => {
+      void Notification.requestPermission().catch(() => undefined);
+    };
+    window.addEventListener('pointerdown', ask, { once: true });
+    return () => window.removeEventListener('pointerdown', ask);
+  }, []);
+
+  // Handle clicks on browser notifications routed through the service worker.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; url?: string } | undefined;
+      if (data?.type !== 'pecah-warna:notification-click') return;
+      notificationClickRef.current?.(data.url ?? '');
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+  }, []);
+
+  // Assigned in an effect (after handleSelectDesign/handleSelectStep are
+  // defined below) so the service-worker listener above stays lint-clean.
+  useEffect(() => {
+    notificationClickRef.current = (url: string) => {
+      const designId = url ? getDesignIdFromUrl(url) : null;
+      const target =
+        (designId ? newDesigns.find((design) => design.id === designId) : undefined) ??
+        newDesigns[newDesigns.length - 1];
+      if (target) {
+        setNewDesigns([]);
+        void handleSelectDesign(target);
+      } else {
+        handleSelectStep('gallery');
+      }
+    };
+  });
 
   const handleBatchPdfDownloadReady = useCallback((handler: (() => void) | null) => {
     batchPdfDownloadRef.current = handler;
@@ -1345,6 +1507,12 @@ export function App() {
           <span>{toast.message}</span>
         </div>
       )}
+
+      <NewDesignNotification
+        newDesigns={newDesigns}
+        onOpenDesign={(design) => void handleSelectDesign(design)}
+        onDismiss={dismissNewDesigns}
+      />
     </div>
   );
 }

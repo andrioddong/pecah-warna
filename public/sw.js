@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'pecah-warna-';
-const APP_CACHE_NAME = `${CACHE_PREFIX}app-v11`;
+const APP_CACHE_NAME = `${CACHE_PREFIX}app-v12`;
 const APP_ROOT = new URL('./', self.location).href;
 const ACTIVE_CACHE_NAMES = new Set([APP_CACHE_NAME]);
 const PRECACHE_URLS = [
@@ -85,6 +85,27 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(request);
         if (cached) return cached;
         throw error;
+      }),
+  );
+});
+
+// Focus an already-open PecahWarna window (phones and desktops) when the
+// user taps/clicks a "new design" browser notification; otherwise open a
+// new window at the app root (the deep link is appended by the page).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || APP_ROOT;
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if ('focus' in client) {
+            client.postMessage({ type: 'pecah-warna:notification-click', url: targetUrl });
+            return client.focus();
+          }
+        }
+        return self.clients.openWindow(targetUrl);
       }),
   );
 });
