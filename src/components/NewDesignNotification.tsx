@@ -15,8 +15,8 @@ interface NewDesignNotificationProps {
 const AUTO_DISMISS_MS = 15_000;
 /** Horizontal drag distance (px) beyond which releasing dismisses the banner. */
 const SWIPE_DISMISS_THRESHOLD = 72;
-/** Most thumbnails shown in the grid; older ones collapse into a "+N" tile. */
-const MAX_THUMBNAILS = 6;
+/** Single row of at most 4 columns; extras beyond the first 3 fold into a "+N" tile. */
+const MAX_COLUMNS = 4;
 
 /** Preview image URL for a design, if one is available. */
 function designPreviewUrl(design: DesignRecord): string | undefined {
@@ -31,11 +31,11 @@ interface SwipeState {
 }
 
 /**
- * Large in-app banner for freshly uploaded designs: a grid of thumbnail
- * tiles (newest first) with only a short heading line of text. Tapping a
- * tile opens that design. Dismiss with the X button, by swiping the banner
- * sideways, or automatically after a timeout. The accompanying browser
- * Notification is handled in App.
+ * Compact in-app banner for freshly uploaded designs: a single row of up
+ * to 4 thumbnail tiles (newest first) with only a short heading line of
+ * text. Tapping a tile opens that design. Dismiss with the X button, by
+ * swiping the banner sideways, or automatically after a timeout. The
+ * accompanying browser Notification is handled in App.
  */
 export function NewDesignNotification({
   newDesigns,
@@ -136,10 +136,12 @@ export function NewDesignNotification({
     }
   };
 
-  // Newest first; show at most MAX_THUMBNAILS tiles, extras fold into "+N".
+  // Newest first, single row of at most MAX_COLUMNS: when there are more
+  // designs than columns, the 4th tile becomes a "+N" summary.
   const ordered = [...newDesigns].reverse();
-  const tiles = ordered.slice(0, MAX_THUMBNAILS);
-  const hiddenCount = ordered.length - tiles.length;
+  const hasMore = ordered.length > MAX_COLUMNS;
+  const tiles = hasMore ? ordered.slice(0, MAX_COLUMNS - 1) : ordered;
+  const hiddenCount = hasMore ? ordered.length - tiles.length : 0;
   const heading =
     newDesigns.length > 1 ? `${newDesigns.length} desain baru` : 'Desain baru';
 
