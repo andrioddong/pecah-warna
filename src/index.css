@@ -5268,6 +5268,15 @@ body {
     min-height: 44px;
   }
 
+  /* Match the Batal button shape to the adjacent PDF pill button. */
+  .gallery-toolbar-side.is-batch-selecting > .btn:not(.gallery-batch-start) {
+    border: 2px solid var(--border-strong);
+    border-radius: 20em;
+    font-size: 14px;
+    font-weight: 500;
+    padding-inline: 8px;
+  }
+
   .gallery-toolbar-side.is-batch-selecting .gallery-batch-start {
     width: 100%;
     max-width: none;
