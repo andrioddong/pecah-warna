@@ -5245,6 +5245,36 @@ body {
 
   .gallery-toolbar.is-batch-selecting .gallery-filters {
     flex: 0 0 auto;
+    width: 100%;
+  }
+
+  /* Batch mode on phones: keep the filter chips at their normal full-width
+     three-column size (never squeezed beside the batch actions), and share
+     the row below equally between Batal and PDF Hitam-Putih. */
+  .gallery-toolbar.is-batch-selecting {
+    flex-wrap: wrap;
+  }
+
+  .gallery-toolbar-side.is-batch-selecting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .gallery-toolbar-side.is-batch-selecting > .btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .gallery-toolbar-side.is-batch-selecting .gallery-batch-start {
+    width: 100%;
+    max-width: none;
+    flex: none;
+    padding-inline: 8px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 
   .gallery-toolbar-side {
