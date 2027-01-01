@@ -3380,6 +3380,32 @@ button {
   color: #fff;
 }
 
+/* Small preview thumbnail of the newest design inside the banner. */
+.new-design-notification-thumb {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+}
+
+.new-design-notification-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.new-design-notification-thumb-fallback {
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 800;
+}
+
 .new-design-notification-copy {
   display: grid;
   min-width: 0;

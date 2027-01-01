@@ -451,13 +451,18 @@ export function App() {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
       const body = `${getDesignDisplayName(design)} baru saja ditambahkan ke katalog.`;
       const url = buildDesignShareUrl(design.id);
+      // Use the design's own preview as the notification image/icon so the
+      // system notification shows a small picture of the new design.
+      const previewImage = design.previewUrl ?? design.previewFallbackUrl;
+      const appIcon = `${import.meta.env.BASE_URL}icons/icon-192-v2.png`;
       if (navigator.serviceWorker?.ready) {
         void navigator.serviceWorker.ready
           .then((reg) =>
             reg.showNotification('Desain baru di PecahWarna', {
               body,
-              icon: `${import.meta.env.BASE_URL}icons/icon-192-v2.png`,
-              badge: `${import.meta.env.BASE_URL}icons/icon-192-v2.png`,
+              icon: previewImage ?? appIcon,
+              image: previewImage,
+              badge: appIcon,
               tag: `new-design-${design.id}`,
               data: { url },
             }),
@@ -465,7 +470,11 @@ export function App() {
           .catch(() => {
             // Fall back to a page-level Notification where supported.
             try {
-              new Notification('Desain baru di PecahWarna', { body, tag: `new-design-${design.id}` });
+              new Notification('Desain baru di PecahWarna', {
+                body,
+                icon: previewImage ?? appIcon,
+                tag: `new-design-${design.id}`,
+              });
             } catch {
               // Ignore: the in-app banner already notified the user.
             }

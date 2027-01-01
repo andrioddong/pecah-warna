@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { getDesignDisplayName } from '../lib/designLabels';
 import type { DesignRecord } from '../types';
 
@@ -14,10 +14,16 @@ interface NewDesignNotificationProps {
 
 const AUTO_DISMISS_MS = 12_000;
 
+/** Small preview image URL for a design, if one is available. */
+function designPreviewUrl(design: DesignRecord): string | undefined {
+  return design.previewUrl ?? design.previewFallbackUrl;
+}
+
 /**
  * In-app banner for freshly uploaded designs. It is always rendered (phones
  * and desktops) while the app is open; the accompanying browser Notification
- * is handled in App. Clicking the banner opens the design in the editor.
+ * is handled in App. Shows a small thumbnail preview of the newest design;
+ * clicking the banner opens the design in the editor.
  */
 export function NewDesignNotification({
   newDesigns,
@@ -62,6 +68,8 @@ export function NewDesignNotification({
     onDismiss();
   };
 
+  const previewUrl = designPreviewUrl(latest);
+
   return (
     <div className="new-design-notification" role="status" aria-live="polite">
       <button
@@ -70,8 +78,22 @@ export function NewDesignNotification({
         onClick={open}
         aria-label={`${title}: ${body}. Ketuk untuk membuka.`}
       >
-        <span className="new-design-notification-icon" aria-hidden="true">
-          <Bell size={18} />
+        <span className="new-design-notification-thumb" aria-hidden="true">
+          {previewUrl ? (
+            <img
+              src={previewUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onError={(event) => {
+                event.currentTarget.style.visibility = 'hidden';
+              }}
+            />
+          ) : (
+            <span className="new-design-notification-thumb-fallback">
+              {getDesignDisplayName(latest).slice(0, 1).toUpperCase()}
+            </span>
+          )}
         </span>
         <span className="new-design-notification-copy">
           <strong>{title}</strong>
