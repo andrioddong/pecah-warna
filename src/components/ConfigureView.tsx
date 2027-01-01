@@ -18,6 +18,7 @@ import {
   Lock,
   Maximize2,
   MousePointer2,
+  Redo2,
   RotateCcw,
   Trash2,
   Undo2,
@@ -1686,12 +1687,13 @@ export function ConfigureView({
                 <button
                   type="button"
                   className="btn btn-sm preview-tool-button preview-action-button"
-                  aria-label="Ulangi perubahan"
+                  aria-label="Redo: ulangi perubahan"
                   title="Ulangi (Ctrl+Shift+Z)"
                   disabled={!canRedo || !onRedo}
                   onClick={() => onRedo?.()}
                 >
-                  <RotateCcw size={15} />
+                  <Redo2 size={15} />
+                  <span>Redo</span>
                 </button>
                 <span className="preview-tool-divider" aria-hidden="true" />
                 <button

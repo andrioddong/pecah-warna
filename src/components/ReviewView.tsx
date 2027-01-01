@@ -12,7 +12,7 @@ import {
   ArrowLeft,
   ImageDown,
   MousePointer2,
-  RotateCcw,
+  Redo2,
   Trash2,
   Undo2,
   X,
@@ -666,12 +666,13 @@ export function ReviewView({
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              aria-label="Ulangi perubahan"
+              aria-label="Redo: ulangi perubahan"
               title="Ulangi (Ctrl+Shift+Z)"
               disabled={!canRedo || !onRedo}
               onClick={() => onRedo?.()}
             >
-              <RotateCcw size={14} />
+              <Redo2 size={14} />
+              <span>Redo</span>
             </button>
           </div>
         </div>
