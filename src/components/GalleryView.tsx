@@ -693,18 +693,6 @@ export function GalleryView({
                       )}
                     </>
                   )}
-                  <button
-                    type="button"
-                    className="design-card-share"
-                    aria-label={`Bagikan ${displayName}`}
-                    title={shareNoticeId === design.id ? 'Tautan disalin' : 'Bagikan desain'}
-                    disabled={isBatchSelectionMode}
-                    onClick={() => void handleShareDesign(design)}
-                  >
-                    {shareNoticeId === design.id
-                      ? <Check size={16} aria-hidden="true" />
-                      : <Share2 size={16} aria-hidden="true" />}
-                  </button>
                 </div>
 
                 <div className="design-card-body">
@@ -730,10 +718,28 @@ export function GalleryView({
                   <div className="design-card-footer">
                     <div className="design-card-actions">
                       {!isBatchSelectionMode && (
-                        <span className="color-count-tag">
-                          <Layers3 size={13} aria-hidden="true" />
-                          {design.colorCount} warna
-                        </span>
+                        <>
+                          <span
+                            className="color-count-tag"
+                            title={`${design.colorCount} warna`}
+                            aria-label={`${design.colorCount} warna`}
+                          >
+                            <Layers3 size={13} aria-hidden="true" />
+                            {design.colorCount}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm design-card-share"
+                            aria-label={`Bagikan ${displayName}`}
+                            title={shareNoticeId === design.id ? 'Tautan disalin' : 'Bagikan desain'}
+                            disabled={isBatchSelectionMode}
+                            onClick={() => void handleShareDesign(design)}
+                          >
+                            {shareNoticeId === design.id
+                              ? <Check size={15} aria-hidden="true" />
+                              : <Share2 size={15} aria-hidden="true" />}
+                          </button>
+                        </>
                       )}
                       {isBatchSelectionMode && (
                         <button

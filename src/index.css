@@ -616,7 +616,7 @@ button {
 
 .design-card-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   align-items: stretch;
   gap: 10px;
 }
@@ -4407,11 +4407,10 @@ body {
   color: #fff;
 }
 
-/* Duplicate (admin) and Share actions on gallery cards. They sit beside the
-   existing replace (left) and delete (right) buttons without overlapping the
-   thumbnail tap target. */
-.design-card-duplicate,
-.design-card-share {
+/* Duplicate (admin) action on gallery cards. It sits beside the existing
+   replace (left) and delete (right) buttons without overlapping the
+   thumbnail tap target. Share now lives in the card footer row. */
+.design-card-duplicate {
   position: absolute;
   z-index: 2;
   display: grid;
@@ -4432,24 +4431,22 @@ body {
   left: 9px;
 }
 
-.design-card-share {
-  top: 62px;
-  right: 9px;
-  color: var(--ink-secondary);
-}
-
-.design-card-duplicate:hover:not(:disabled),
-.design-card-share:hover:not(:disabled) {
+.design-card-duplicate:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
 }
 
-.design-card-duplicate:disabled,
-.design-card-share:disabled {
+.design-card-duplicate:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+}
+
+/* Share button in the card footer row (color pill | share | download). */
+.design-card-share {
+  min-width: 0;
+  padding-inline: 4px;
 }
 
 /* Review PNG export + history controls. */
