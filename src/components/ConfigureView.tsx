@@ -20,6 +20,7 @@ import {
   MousePointer2,
   Redo2,
   RotateCcw,
+  ScanEye,
   Trash2,
   Undo2,
   Unlock,
@@ -1733,7 +1734,7 @@ export function ConfigureView({
                     setIsContourInspection(true);
                   }}
                 >
-                  <Eye size={15} />
+                  <ScanEye size={15} />
                 </button>
                 <span className="preview-tool-divider" aria-hidden="true" />
                 <button
