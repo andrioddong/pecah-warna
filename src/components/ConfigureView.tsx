@@ -360,6 +360,14 @@ export function ConfigureView({
       document.removeEventListener('pointerdown', clearLayerFocusOutsideControls);
   }, []);
 
+  // Drop a stale focus (e.g. after undo/redo or autosave restore changed the
+  // layer ids) so the preview is not stuck dimmed at 16% with no visible
+  // focused row and the eye toggle stays disabled. Done during render per
+  // React guidance instead of an effect.
+  if (focusedLayerId && !layers.some((layer) => layer.id === focusedLayerId)) {
+    setFocusedLayerId(null);
+  }
+
   useEffect(() => {
     const needsCustomPreset = crossConfig.preset !== 'custom';
     if (crossConfig.shape === 'crosshair' && !needsCustomPreset) return;
@@ -1039,7 +1047,11 @@ export function ConfigureView({
         : null;
     if (layerElement) {
       const layerId = layerElement.getAttribute('data-configure-layer-id');
-      if (layerId) setFocusedLayerId(layerId);
+      if (layerId) {
+        // Clicking the already-focused layer releases focus so the full
+        // preview (and the eye toggle) becomes usable again.
+        setFocusedLayerId((current) => (current === layerId ? null : layerId));
+      }
       setAlignmentGuides({});
       e.preventDefault();
       e.stopPropagation();
