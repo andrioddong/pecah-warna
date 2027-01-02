@@ -5988,28 +5988,14 @@ body {
     flex: 0 0 84px;
   }
 
-  /* Mobile configure rows: keep the name column and the contour stepper in
-     separate grid columns so the 84px-wide contour input above cannot spill
-     over the color name. The contour column is capped at 60px (44px input +
-     16px stepper buttons), matching the desktop stepper width. */
+  /* Keep the contour stepper in its own fixed-width column on mobile. */
   .configure-layer-row-top {
-    grid-template-columns: 18px 24px minmax(0, 1fr) auto auto;
+    grid-template-columns: 18px 24px minmax(0, 1fr) 60px;
     gap: 6px;
   }
 
-  .configure-layer-row .layer-contour-label {
-    grid-column: 4;
-    grid-row: 1;
-    justify-self: end;
-    color: var(--ink-muted);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-  }
-
   .configure-layer-row-top .layer-contour-stepper {
-    grid-column: 5;
+    grid-column: 4;
     grid-row: 1;
     width: 60px;
     min-width: 60px;
