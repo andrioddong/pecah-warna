@@ -1619,7 +1619,6 @@ export function ConfigureView({
 
           <ConfigureLayerPanel
             layers={layers}
-            isSingleColorDesign={isSingleColorDesign}
             isAdmin={isAdmin}
             hasUnsavedColorChanges={hasUnsavedColorChanges}
             isSavingColorChanges={isSavingColorChanges}

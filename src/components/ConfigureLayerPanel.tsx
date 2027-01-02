@@ -4,7 +4,6 @@ import type { ColorLayer } from '../types';
 
 interface ConfigureLayerPanelProps {
   layers: ColorLayer[];
-  isSingleColorDesign: boolean;
   isAdmin: boolean;
   hasUnsavedColorChanges: boolean;
   isSavingColorChanges: boolean;
@@ -20,7 +19,6 @@ interface ConfigureLayerPanelProps {
 
 export function ConfigureLayerPanel({
   layers,
-  isSingleColorDesign,
   isAdmin,
   hasUnsavedColorChanges,
   isSavingColorChanges,
@@ -33,6 +31,7 @@ export function ConfigureLayerPanel({
   onMergeSelected,
   onSaveColorChanges,
 }: ConfigureLayerPanelProps) {
+  const showLayerNames = layers.length > 1;
   const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
   const [dragOverLayerId, setDragOverLayerId] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<{
@@ -223,7 +222,7 @@ export function ConfigureLayerPanel({
                     }
                   />
                 </div>
-                {!isSingleColorDesign && (
+                {showLayerNames && (
                   <input
                     type="text"
                     className="layer-name-input"
@@ -297,7 +296,7 @@ export function ConfigureLayerPanel({
             <div className="configure-layer-row-top">
               <span className="layer-drag-checkbox" />
               <span className="layer-color-swatch" style={{ background: layer.color }} />
-              {!isSingleColorDesign && (
+              {showLayerNames && (
                 <span className="layer-drag-name">{layer.name}</span>
               )}
               <span className="layer-drag-contour">
