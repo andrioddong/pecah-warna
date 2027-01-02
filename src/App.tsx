@@ -810,9 +810,6 @@ export function App() {
       setHasProcessed(false);
       handleSelectStep('configure');
       scrollToTop('instant');
-      if (draftLayers) {
-        showToast('Konfigurasi terakhir desain ini dipulihkan dari perangkat ini.');
-      }
       if (skipAutomaticWhiteUnderbase && extracted.some(
         (layer) => layer.kind === 'white-underbase' || isWhiteColor(layer.color),
       )) {
